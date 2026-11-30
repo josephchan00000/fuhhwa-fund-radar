@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-22",
+  "as_of": "2026-11-30",
   "note": "新策略候選（docs/lab_ia_v5_plan.md 第 6、24 節；框架規格 arm/lab/candspec.py）。一條一筆，程式在 arm/lab/cands/{編號}.py；寫定之後一字不改，要改就用新的編號（prev 指到舊的）。使用者的決定記在 config/strategy_board.json 的 cand。",
   "items": [
     {
@@ -459,6 +459,99 @@
       },
       "note": "原論文：槓桿用長期負債 ÷ 平均總資產，這裡沒有長期負債欄位、用總負債 ÷ 總資產；原論文只看帳面市值比最高的五分之一，這裡全部大型股都排，帳面市值比只決定同分時的先後；股本會因配股增加，⑦ 那一項配股的公司拿不到分。金融業（沒有營業毛利）不排。財報是公開資訊觀測站彙總表回補的數字（可能含之後的更正）。",
       "sha": "58fba6b22fdec47c0ec607d406d4eb20cb25fcf560dcd22c3fe647042f133873"
+    },
+    {
+      "id": "c010",
+      "found": "2026-11-30",
+      "name": "單日最大漲幅低（大型股）",
+      "mk": "tw",
+      "engine": "tw_stock",
+      "kind": "per",
+      "how": "每個月底，大型股依過去一個月漲最多的五天日報酬平均排序，買最低的兩成，抱到下一個月底",
+      "src": [
+        {
+          "t": "Bali, Cakici & Whitelaw, Maxing Out: Stocks as Lotteries and the Cross-Section of Expected Returns（Journal of Financial Economics 2011，99(2)）",
+          "u": "https://econpapers.repec.org/RePEc:eee:jfinec:v:99:y:2011:i:2:p:427-446"
+        },
+        {
+          "t": "Hung & Yang, The MAX effect: Lottery stocks with price limits and limits to arbitrage（Journal of Financial Markets 2018，台股）",
+          "u": "https://econpapers.repec.org/RePEc:eee:finmar:v:41:y:2018:i:c:p:77-91"
+        },
+        {
+          "t": "Alpha Architect：Maxing Out Your Returns",
+          "u": "https://alphaarchitect.com/hot-off-the-jfe-press-maxing-out-your-returns/"
+        }
+      ],
+      "why": "過去一個月曾經單日大漲的股票（像彩券，有機會一天賺很多），之後的報酬較低；單日最大漲幅最低的十分之一比最高的十分之一每月多賺 1% 以上（美國 1962–2005 年），控制規模、帳面市值比、動能、短期反轉、流動性之後仍成立；作者認為是投資人偏好彩券型股票、把價格買貴。台股有漲跌幅限制，Hung & Yang 改用多天平均後在台股也看到同樣的關係。頁面上的個股策略沒有看單日最大漲幅的這一類（c003 看一年的整體波動，原論文指出加入最大漲幅之後，波動高報酬低的關係會反過來）。原論文 k＝1；台股很多股票一個月的最大漲幅都卡在漲停，這裡原本那一組用漲最多的 5 天平均（原論文的穩健版）。",
+      "p": {
+        "n": 21,
+        "k": 5
+      },
+      "grid": {
+        "k": [
+          1,
+          3,
+          5
+        ],
+        "pick": [
+          [
+            0.1,
+            5
+          ],
+          [
+            0.2,
+            5
+          ],
+          [
+            0.3,
+            5
+          ]
+        ]
+      },
+      "b": "L",
+      "pick": {
+        "top": 0.2,
+        "nmin": 5,
+        "asc": true
+      },
+      "note": "價格是還原權息後的收盤（長歷史面板 2013 起）；漲跌幅限制 2015-06 前 7%、之後 10%，k＝1 時同分的股票多、照代號排；原論文是美國全市場，這裡只有台股大型股，大型股的效應通常比小型股弱。",
+      "sha": "5ca570b3d7a979ddbd64ae35fbfe5c2b171a52de3924f62fc11660c9e1cc9791"
+    },
+    {
+      "id": "c011",
+      "found": "2026-11-30",
+      "name": "假日前效應",
+      "mk": "spx",
+      "engine": "index",
+      "kind": "trade",
+      "how": "美股每一次國定假日休市前的最後一個交易日拿 S&P 500（再前一天收盤買、休市前最後一天收盤賣），其他時間空手",
+      "src": [
+        {
+          "t": "Ariel, High Stock Returns before Holidays: Existence and Evidence on Possible Causes（Journal of Finance 1990，45(5)）",
+          "u": "https://ideas.repec.org/a/bla/jfinan/v45y1990i5p1611-26.html"
+        },
+        {
+          "t": "Quantpedia：Pre-Holiday Effect",
+          "u": "https://quantpedia.com/Screener/Details/83"
+        },
+        {
+          "t": "Ko & Yang, Pre-holiday effect 的重做與延伸（Critical Finance Review 2024）",
+          "u": "https://cfr.ivo-welch.info/published/papers/ko2021pre.pdf"
+        }
+      ],
+      "why": "休市前最後一個交易日，美股上漲的比例特別高、平均報酬是其他日子的 9～14 倍；1963–1982 年每年只有約 8 天的假日前，就賺到大盤三分之一以上的報酬。常見的解釋是假日前的樂觀情緒與空單回補。後續研究（Ko & Yang 2024）重做到 2019 年，發現 1990 年後大型股的假日前報酬和其他日子已經差不多，只剩小型股明顯——這裡照原規則驗大盤現在還有沒有用。頁面上的季節性策略只有月底月初、Halloween、聖誕老人行情、選舉年，沒有看假日前的這一類。日曆排定，照排定那天收盤進出（同月底月初）。",
+      "p": {
+        "d": 1
+      },
+      "grid": {
+        "d": [
+          1,
+          2,
+          3
+        ]
+      },
+      "note": "休市日照 NYSE 規則用日期推算（1971 起；臨時休市如 911、颶風、國葬不算），和資料裡 1971 年以後的休市日逐日比對過：規則推出來的休市日沒有一天有交易，有交易所以外的休市只剩 15 天臨時休市。一律照 ETF 成本。寫規格時檢查程式順手印過 d＝1、1990 年起的粗略次數與勝率（323 次、約 57%、未扣成本），參數照原論文的休市前一天、沒有因此改。",
+      "sha": "046a911d7a3344101dea2ec6288bbd9c6e0591f3f6b092c7864b03a4c1dc746d"
     }
   ]
 }
