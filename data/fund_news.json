@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/11/30 08:12",
+  "as_of": "2026/11/30 10:00",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [],
@@ -107,7 +107,22 @@
       "short_names": [
         "00418A"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "00418A 主動復華台灣新星- 超弱女戰神。玉山都回9元了。 你去跟毒藥經理人結拜吧- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/189947212",
+          "source": "CMoney",
+          "date": "2026-11-26 10:46",
+          "datetime": "2026-11-26T10:46:16+08:00"
+        },
+        {
+          "title": "主動復華台灣新星（00418A）6字頭還能低接嗎－熱門話題｜股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/stock/00418A?trending=1",
+          "source": "CMoney",
+          "date": "2026-11-23 14:35",
+          "datetime": "2026-11-23T14:35:15+08:00"
+        }
+      ]
     },
     {
       "base": "復華台美策略精準高息股債平衡ETF基金",
@@ -318,7 +333,15 @@
         "台灣科技高股息A",
         "台灣科技高股息B"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "00929 復華台灣科技優息 - 走勢與討論 - 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/stock/00929",
+          "source": "CMoney",
+          "date": "2026-11-27 16:00",
+          "datetime": "2026-11-27T16:00:00+08:00"
+        }
+      ]
     },
     {
       "base": "復華傳家基金",
@@ -414,6 +437,13 @@
   "social": [
     {
       "platform": "fundhot",
+      "board": "資產配置",
+      "title": "今天我還完第二個信貸了",
+      "url": "https://fundhot.com/forum/%E8%B3%87%E7%94%A2%E9%85%8D%E7%BD%AE/%E4%BB%8A%E5%A4%A9%E6%88%91%E9%82%84%E5%AE%8C%E7%AC%AC%E4%BA%8C%E5%80%8B%E4%BF%A1%E8%B2%B8%E4%BA%86/14089",
+      "date": "2026-11-30"
+    },
+    {
+      "platform": "fundhot",
       "board": "天使",
       "title": "大家忙選舉，我在忙抄底！費半重現三十年來的關鍵進場訊號",
       "url": "https://fundhot.com/forum/%E5%A4%A9%E4%BD%BF/%E5%A4%A7%E5%AE%B6%E5%BF%99%E9%81%B8%E8%88%89%EF%BC%8C%E6%88%91%E5%9C%A8%E5%BF%99%E6%8A%84%E5%BA%95%EF%BC%81%E8%B2%BB%E5%8D%8A%E9%87%8D%E7%8F%BE%E4%B8%89%E5%8D%81%E5%B9%B4%E4%BE%86%E7%9A%84%E9%97%9C%E9%8D%B5%E9%80%B2%E5%A0%B4%E8%A8%8A%E8%99%9F/14088",
@@ -462,19 +492,12 @@
       "first_seen": "2026-11-26"
     },
     {
-      "platform": "fundhot",
-      "board": "天使",
-      "title": "恐慌情緒飆到歷史極端之後，股市接下來發生了什麼事",
-      "url": "https://fundhot.com/forum/%E5%A4%A9%E4%BD%BF/%E6%81%90%E6%85%8C%E6%83%85%E7%B7%92%E9%A3%86%E5%88%B0%E6%AD%B7%E5%8F%B2%E6%A5%B5%E7%AB%AF%E4%B9%8B%E5%BE%8C%EF%BC%8C%E8%82%A1%E5%B8%82%E6%8E%A5%E4%B8%8B%E4%BE%86%E7%99%BC%E7%94%9F%E4%BA%86%E4%BB%80%E9%BA%BC%E4%BA%8B/14080",
-      "first_seen": "2026-11-26"
-    },
-    {
       "platform": "youtube",
       "title": "00406A幹掉00929、00918搶下ETF第九大！規模破1706億，全場集體溢價現在能追嗎？｜11/24 盤後日報｜存股翊點通 #00406A #存股 #高股息ETF #被動收入 #存股翊點通",
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=hPInR2mWUZ4",
       "date": "2026-11-24",
-      "views": 4474
+      "views": 4475
     },
     {
       "platform": "youtube",
@@ -490,7 +513,7 @@
       "channel": "財金小書僮",
       "url": "https://www.youtube.com/watch?v=zEhOD-oOCCU",
       "date": "2026-11-24",
-      "views": 1581
+      "views": 1585
     },
     {
       "platform": "youtube",
@@ -498,9 +521,29 @@
       "channel": "Everbright Securities International",
       "url": "https://www.youtube.com/watch?v=II_WHnryWUY",
       "date": "2026-11-26",
-      "views": 394150,
+      "views": 396452,
       "peer": true,
       "cat": "綜合"
+    },
+    {
+      "platform": "youtube",
+      "title": "師父商學院 EP85 - 吳淡如談 2027 投資佈局，新的生意機會、陷阱在哪裡？該買房還是買 ETF？ft.人生實用商學院 吳淡如 @betty_wu",
+      "channel": "陳修平的師父商學院",
+      "url": "https://www.youtube.com/watch?v=LanprZY-ePc",
+      "date": "2026-11-26",
+      "views": 364718,
+      "peer": true,
+      "cat": "綜合"
+    },
+    {
+      "platform": "youtube",
+      "title": "美股重演2008年股災？台股被外資搞？選後大V轉？｜#黃斐瑜｜#游庭皓樂｜#金臨天下 20261128 美股金週報  @TVBSFinanceLive #美股 #台股 #股災",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=tneKFzvx7tY",
+      "date": "2026-11-28",
+      "views": 299638,
+      "peer": true,
+      "cat": "市場趨勢"
     },
     {
       "platform": "youtube",
@@ -508,29 +551,9 @@
       "channel": "裝修小武郎",
       "url": "https://www.youtube.com/watch?v=K0ZHORzgrOU",
       "date": "2026-11-28",
-      "views": 294039,
+      "views": 299409,
       "peer": true,
       "cat": "市場趨勢"
-    },
-    {
-      "platform": "youtube",
-      "title": "【錢鏡你家緊急加映】台股狂瀉14000點還沒完？杜金龍曝2大短底訊號、1空頭警訊 ft.台股老先覺 杜金龍",
-      "channel": "鏡發財",
-      "url": "https://www.youtube.com/watch?v=KRxd-R7DoZA",
-      "date": "2026-11-25",
-      "views": 292218,
-      "peer": true,
-      "cat": "市場趨勢"
-    },
-    {
-      "platform": "youtube",
-      "title": "「台灣人沒這麼有錢過」被華爾街狼王盯上！台人「努力儲蓄」成弱點遭狙殺：金融股也被砸盤！ -【關鍵時刻】 張炤和",
-      "channel": "關鍵時刻",
-      "url": "https://www.youtube.com/watch?v=ZcuoHgJ_btw",
-      "date": "2026-11-26",
-      "views": 228684,
-      "peer": true,
-      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -538,19 +561,9 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=ydX2wHSGnjE",
       "date": "2026-11-25",
-      "views": 191239,
+      "views": 191784,
       "peer": true,
       "cat": "高股息"
-    },
-    {
-      "platform": "youtube",
-      "title": "當沖ETF慘遭鎖喉畢業！00981A炸1.04億違約 誤把避風港玩成火葬場｜#寰宇財經新聞 @globalmoneytv",
-      "channel": "寰宇財經新聞",
-      "url": "https://www.youtube.com/watch?v=95gmfsBCXwk",
-      "date": "2026-11-27",
-      "views": 173254,
-      "peer": true,
-      "cat": "主動式"
     },
     {
       "platform": "youtube",
@@ -558,9 +571,19 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=NVhRkLQowiE",
       "date": "2026-11-28",
-      "views": 171358,
+      "views": 175265,
       "peer": true,
       "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "當沖ETF慘遭鎖喉畢業！00981A炸1.04億違約 誤把避風港玩成火葬場｜#寰宇財經新聞 @globalmoneytv",
+      "channel": "寰宇財經新聞",
+      "url": "https://www.youtube.com/watch?v=95gmfsBCXwk",
+      "date": "2026-11-27",
+      "views": 173400,
+      "peer": true,
+      "cat": "主動式"
     },
     {
       "platform": "youtube",
@@ -568,7 +591,7 @@
       "channel": "鉅亨Fund大鏡",
       "url": "https://www.youtube.com/watch?v=hUc4YnvYMT8",
       "date": "2026-11-25",
-      "views": 83330,
+      "views": 84272,
       "peer": true,
       "cat": "市值型"
     },
@@ -588,14 +611,14 @@
       "channel": "關我什麼事",
       "url": "https://www.youtube.com/watch?v=oBf1CRGEp7k",
       "date": "2026-11-27",
-      "views": 67234,
+      "views": 67274,
       "peer": true,
       "cat": "主動式"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00929、00991A（詳下方新聞標籤）",
-    "社群聲量最高：大家忙選舉，我在忙抄底！費半重現三十年來的關鍵進場訊號（0 推）",
-    "YouTube 熱片：【一Pair傾】爲何堅持只租不買？｜以全球多元化旨在分散風險的投資策略｜買澳洲樓損手、長線黃金部署｜Lorey｜湯麗鴻｜EP5（Everbright Securities International・394,150 次觀看）"
+    "近 7 天有專屬報導的基金／ETF：00929、00991A、00418A、台灣科技高股息（詳下方新聞標籤）",
+    "社群聲量最高：今天我還完第二個信貸了（0 推）",
+    "YouTube 熱片：【一Pair傾】爲何堅持只租不買？｜以全球多元化旨在分散風險的投資策略｜買澳洲樓損手、長線黃金部署｜Lorey｜湯麗鴻｜EP5（Everbright Securities International・396,452 次觀看）"
   ]
 }
