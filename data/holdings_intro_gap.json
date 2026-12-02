@@ -1,49 +1,8 @@
 {
- "as_of": "2026-12-02 15:17",
- "count": 4,
+ "as_of": "2026-12-02 15:34",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 4,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "永擎",
-   "ticker": "7711",
-   "count": 1,
-   "etfs": [
-    "00984A"
-   ],
-   "weight": 0.77
-  },
-  {
-   "src": "etf",
-   "name": "和泰車",
-   "ticker": "2207",
-   "count": 1,
-   "etfs": [
-    "00984A"
-   ],
-   "weight": 0.54
-  },
-  {
-   "src": "etf",
-   "name": "中保科",
-   "ticker": "9917",
-   "count": 1,
-   "etfs": [
-    "00984A"
-   ],
-   "weight": 0.25
-  },
-  {
-   "src": "etf",
-   "name": "正達",
-   "ticker": "3149",
-   "count": 1,
-   "etfs": [
-    "00984A"
-   ],
-   "weight": 0.23
-  }
- ]
+ "items": []
 }
