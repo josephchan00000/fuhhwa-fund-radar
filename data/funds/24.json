@@ -11,10 +11,10 @@
   "risk_level": "RR5",
   "mgmt_fee": "1.80%",
   "size_twd": 13925944205.0,
-  "nav": 48.06,
-  "nav_date": "2026/11/30",
-  "nav_change": 2.34,
-  "nav_change_pct": "5.12%",
+  "nav": 49.09,
+  "nav_date": "2026/12/01",
+  "nav_change": 1.03,
+  "nav_change_pct": "2.14%",
   "returns": {
     "ytd": "4.66%",
     "3m": "-34.13%",
@@ -135,13 +135,13 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-02 06:43",
+  "fetched_at": "2026-12-03 02:14",
   "returns_daily": {
-    "1m": -19.28116,
-    "3m": -33.98352,
-    "6m": -49.11055,
-    "1y": 8.26763,
-    "ytd": 4.66028
+    "1m": -17.55123,
+    "3m": -31.40981,
+    "6m": -49.3343,
+    "1y": 12.12883,
+    "ytd": 6.90331
   },
-  "returns_daily_asof": "2026/11/30"
+  "returns_daily_asof": "2026/12/01"
 }
