@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/03 02:14",
+  "as_of": "2026/12/03 06:44",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -32,11 +32,25 @@
       "datetime": "2026-12-01T16:23:22+08:00"
     },
     {
+      "title": "HOLD住了！00929配息維持0.38元 年配率逼近20%",
+      "url": "https://tech.tvbs.com.tw/money/4059113",
+      "source": "TVBS新聞",
+      "date": "2026-12-01 16:08",
+      "datetime": "2026-12-01T16:08:00+08:00"
+    },
+    {
       "title": "00929年終除息出爐！連6次配息0.38元 全年殖利率逾15%",
       "url": "https://n.yam.com/Article/20261201739151",
       "source": "蕃新聞",
       "date": "2026-12-01 15:41",
       "datetime": "2026-12-01T15:41:53+08:00"
+    },
+    {
+      "title": "2026 年 12 月除息 ETF 一覽｜00919、00939、00406A 配息金額、除息日、最後買進日總整理",
+      "url": "https://www.managertoday.com.tw/articles/view/73451",
+      "source": "經理人",
+      "date": "2026-12-01 08:30",
+      "datetime": "2026-12-01T08:30:00+08:00"
     }
   ],
   "funds": [
@@ -87,11 +101,11 @@
           "datetime": "2026-12-02T18:41:50+08:00"
         },
         {
-          "title": "台股第4季天崩開局！00991A、00981A、00406A、0050比一比，抄底買誰賺最多？這2檔飆30%，選股教練首選它",
-          "url": "https://www.businesstoday.com.tw/article/category/183013/post/202612010037/",
-          "source": "今周刊",
-          "date": "2026-12-01 16:44",
-          "datetime": "2026-12-01T16:44:00+08:00"
+          "title": "2317 鴻海 - 【00991A】12/02 操作日報｜經理人重手砍金融，逆勢加碼這兩檔- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/190377866",
+          "source": "CMoney",
+          "date": "2026-12-02 17:44",
+          "datetime": "2026-12-02T17:44:17+08:00"
         }
       ]
     },
@@ -104,18 +118,18 @@
       ],
       "items": [
         {
-          "title": "高息ETF的配息哪來？00998A靠金融本業 年化配息率9.46%",
-          "url": "https://www.watchmedia01.com/archives/575891",
-          "source": "觀傳媒",
-          "date": "2026-12-02 09:16",
-          "datetime": "2026-12-02T09:16:06+08:00"
+          "title": "00998A配息來自金融本業 每次0.38至0.42元 1/14入帳 新年前後現金入袋",
+          "url": "https://www.moneyweekly.com.tw/ArticleData/Info/Article/266819/",
+          "source": "理財周刊",
+          "date": "2026-12-02 09:47",
+          "datetime": "2026-12-02T09:47:43+08:00"
         },
         {
-          "title": "00998A年底配息0.38元 年化9.46% 12/16前買進 連3季領息",
-          "url": "https://www.watchmedia01.com/archives/575887",
-          "source": "觀傳媒",
-          "date": "2026-12-02 09:14",
-          "datetime": "2026-12-02T09:14:34+08:00"
+          "title": "高息ETF的配息哪來？00998A靠金融本業 年化配息率9.46%",
+          "url": "https://www.watchmedia01.com/archives/575891",
+          "source": "Yahoo股市",
+          "date": "2026-12-02 09:16",
+          "datetime": "2026-12-02T09:16:06+08:00"
         },
         {
           "title": "AI股大怒神嚇夠了？布局金融股ETF 00998A 今年含息報酬逆勢繳出逾5% 人氣高息主動式ETF仍虧逾2成",
@@ -526,7 +540,7 @@
       "channel": "懶得變有錢",
       "url": "https://www.youtube.com/shorts/FndTbICWcuc",
       "date": "2026-11-30",
-      "views": 884,
+      "views": 883,
       "short": true
     },
     {
@@ -535,7 +549,7 @@
       "channel": "AutoIP財經新聞",
       "url": "https://www.youtube.com/watch?v=sGRHq4ErvYg",
       "date": "2026-11-30",
-      "views": 453
+      "views": 547
     },
     {
       "platform": "youtube",
@@ -543,7 +557,7 @@
       "channel": "AutoIP財經新聞",
       "url": "https://www.youtube.com/watch?v=jG-0ihFz8Qw",
       "date": "2026-11-29",
-      "views": 451
+      "views": 464
     },
     {
       "platform": "youtube",
@@ -551,7 +565,7 @@
       "channel": "裝修小武郎",
       "url": "https://www.youtube.com/watch?v=K0ZHORzgrOU",
       "date": "2026-11-28",
-      "views": 340838,
+      "views": 341097,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -561,7 +575,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=tneKFzvx7tY",
       "date": "2026-11-28",
-      "views": 334459,
+      "views": 334742,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -571,7 +585,7 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=NVhRkLQowiE",
       "date": "2026-11-28",
-      "views": 233321,
+      "views": 233884,
       "peer": true,
       "cat": "市值型"
     },
@@ -581,7 +595,7 @@
       "channel": "學吧（LearningPa）",
       "url": "https://www.youtube.com/watch?v=AAtZtp82g5o",
       "date": "2026-11-28",
-      "views": 112931,
+      "views": 114082,
       "peer": true,
       "cat": "高股息"
     },
@@ -591,7 +605,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/watch?v=5cgRS0u8sJs",
       "date": "2026-11-28",
-      "views": 85254,
+      "views": 85303,
       "peer": true,
       "cat": "市值型"
     },
@@ -601,7 +615,7 @@
       "channel": "MTF CHANNEL",
       "url": "https://www.youtube.com/watch?v=T0h6pTI7aTk",
       "date": "2026-11-29",
-      "views": 66495,
+      "views": 66669,
       "peer": true,
       "cat": "債券"
     },
@@ -611,7 +625,7 @@
       "channel": "關我什麼事",
       "url": "https://www.youtube.com/watch?v=XFSZ8IA1kBU",
       "date": "2026-11-28",
-      "views": 51603,
+      "views": 51737,
       "peer": true,
       "cat": "高股息"
     },
@@ -621,7 +635,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/shorts/G1PWAGNJygY",
       "date": "2026-12-02",
-      "views": 45778,
+      "views": 48127,
       "peer": true,
       "short": true,
       "cat": "綜合"
@@ -632,7 +646,7 @@
       "channel": "永豐金證券",
       "url": "https://www.youtube.com/watch?v=IatJ6hhqgdQ",
       "date": "2026-12-02",
-      "views": 28230,
+      "views": 33926,
       "peer": true,
       "cat": "綜合"
     },
@@ -642,7 +656,7 @@
       "channel": "下班後的投資所",
       "url": "https://www.youtube.com/watch?v=N6sXauj8Wpc",
       "date": "2026-11-29",
-      "views": 24094,
+      "views": 24195,
       "peer": true,
       "cat": "主動式"
     }
@@ -651,6 +665,6 @@
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00998A、00418A（詳下方新聞標籤）",
     "品牌焦點：7檔台股基金衝 周漲逾2成（工商時報）",
     "社群聲量最高：有強友要一起去中租基金平台的高雄理財說明會嗎？（0 推）",
-    "YouTube 熱片：傾家蕩產，台股有大事情要發生？韓國股市槓桿遭反噬，選舉後還護盤？【武哥聊時事】（裝修小武郎・340,838 次觀看）"
+    "YouTube 熱片：傾家蕩產，台股有大事情要發生？韓國股市槓桿遭反噬，選舉後還護盤？【武哥聊時事】（裝修小武郎・341,097 次觀看）"
   ]
 }

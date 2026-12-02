@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-03 02:16",
+ "as_of": "2026-12-03 06:45",
  "source": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule；https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=20270101&response=json",
  "years": {
   "2026": {

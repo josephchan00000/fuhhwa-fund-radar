@@ -1,19 +1,8 @@
 {
- "as_of": "2026-12-03 05:11",
- "count": 1,
+ "as_of": "2026-12-03 06:45",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 1,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "日本電氣公司",
-   "ticker": "6701",
-   "count": 1,
-   "etfs": [
-    "00420A"
-   ],
-   "weight": 2.83
-  }
- ]
+ "items": []
 }
