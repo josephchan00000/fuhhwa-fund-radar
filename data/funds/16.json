@@ -139,7 +139,7 @@
     }
   ],
   "group": "global_balanced",
-  "fetched_at": "2026-12-03 19:10",
+  "fetched_at": "2026-12-03 21:21",
   "returns_daily": {
     "1m": -11.00649,
     "3m": -19.00118,
@@ -147,5 +147,5 @@
     "1y": 33.96872,
     "ytd": 26.95692
   },
-  "returns_daily_asof": "2026/12/01"
+  "returns_daily_asof": "2026/12/02"
 }
