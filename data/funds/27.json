@@ -11,10 +11,10 @@
   "risk_level": "RR4",
   "mgmt_fee": "2.00%",
   "size_twd": 617278102.0,
-  "nav": 10.91,
-  "nav_date": "2026/12/02",
-  "nav_change": 0.05,
-  "nav_change_pct": "0.46%",
+  "nav": 11.32,
+  "nav_date": "2026/12/03",
+  "nav_change": 0.41,
+  "nav_change_pct": "3.76%",
   "returns": {
     "ytd": "-16.47%",
     "3m": "-26.28%",
@@ -151,7 +151,7 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-04 06:42",
+  "fetched_at": "2026-12-04 19:01",
   "returns_daily": {
     "1m": -6.67237,
     "3m": -21.73601,
