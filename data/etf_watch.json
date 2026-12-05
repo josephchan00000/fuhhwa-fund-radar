@@ -1,8 +1,8 @@
 {
   "as_of": "2026-12-04",
   "perf_asof": "2026-12-04",
-  "fetched_at": "2026/12/05 03:43",
-  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（3 檔，另 5 檔金額待公告）。正式對外前以各投信官網核對",
+  "fetched_at": "2026/12/05 12:24",
+  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（2 檔，另 6 檔金額待公告）。正式對外前以各投信官網核對",
   "items": [
     {
       "code": "0056",
@@ -94,12 +94,12 @@
       "ret_1m": -10.27,
       "last_div": 1.1,
       "last_div_date": "2026-09-16",
-      "est_div": 1.25,
-      "est_div_date": "2026-12-16",
-      "est_pend": null,
-      "est_from": "今周刊",
-      "est_url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxNM0FERGdOUC02ODNsc1NtOWNsd19NRFFYRlNTQnZkc0o2Z3dDR0FEVUI4dFcxdGhBSGd1OWJqTTRkSEpXMnFDbGxxOUVCMmpRWlp1cmlReFE5b1ZpNnBlNEUydjNsX3hYMFhNcFdKYW0tM3BPRzAwNFJQLURHczNxNg?oc=5",
-      "yield_pct": 17.83,
+      "est_div": null,
+      "est_div_date": null,
+      "est_pend": "2026-12-16",
+      "est_from": null,
+      "est_url": null,
+      "yield_pct": 15.69,
       "freq": "季配",
       "chg_pct": -2.09,
       "chg_amt": -0.6,
@@ -119,8 +119,7 @@
       "ret_1m_base": "2026-11-04=31.26",
       "ret_1w_div": null,
       "ret_1m_div": null,
-      "est_src": "news",
-      "yield_is_est": true
+      "yield_is_est": false
     },
     {
       "code": "00929",
