@@ -1,9 +1,9 @@
 {
- "as_of": "2026-12-05 12:24",
- "count": 2,
+ "as_of": "2026-12-06 02:26",
+ "count": 4,
  "fund_count": 0,
  "etf_count": 2,
- "usqm_count": 0,
+ "usqm_count": 2,
  "items": [
   {
    "src": "etf",
@@ -24,6 +24,16 @@
     "00999A"
    ],
    "weight": 0.39
+  },
+  {
+   "src": "usqm",
+   "name": "Eton Pharmaceuticals Inc.",
+   "ticker": "ETON"
+  },
+  {
+   "src": "usqm",
+   "name": "A10 Networks Inc.",
+   "ticker": "ATEN"
   }
  ]
 }
