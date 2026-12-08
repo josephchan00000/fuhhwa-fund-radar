@@ -5,16 +5,16 @@
   "en_name": "FUH-HWA LIFE GOAL BALANCE FUND",
   "category": "國內平衡型",
   "region": "台灣",
-  "asset_kind": "平衡型",
+  "asset_kind": "",
   "currency": "新臺幣",
   "inception": "2003/03/03",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
   "size_twd": 14457028879.0,
-  "nav": 122.8135,
-  "nav_date": "2026/12/03",
-  "nav_change": 6.893,
-  "nav_change_pct": "5.95%",
+  "nav": 109.1277,
+  "nav_date": "2026/12/07",
+  "nav_change": -9.1676,
+  "nav_change_pct": "-7.75%",
   "returns": {
     "ytd": "22.62%",
     "3m": "-24.70%",
@@ -130,13 +130,13 @@
     }
   ],
   "group": "tw_balanced",
-  "fetched_at": "2026-12-04 06:08",
+  "fetched_at": "2026-12-08 16:14",
   "returns_daily": {
-    "1m": -5.18265,
-    "3m": -15.96733,
-    "6m": -24.8033,
-    "1y": 38.74708,
-    "ytd": 30.9057
+    "1m": -3.7442,
+    "3m": -28.53196,
+    "6m": -31.16696,
+    "1y": 22.46623,
+    "ytd": 16.31814
   },
-  "returns_daily_asof": "2026/12/03"
+  "returns_daily_asof": "2026/12/07"
 }

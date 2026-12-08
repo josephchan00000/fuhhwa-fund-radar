@@ -5,16 +5,16 @@
   "en_name": "FUH-HWA AEGIS FUND",
   "category": "國內平衡型",
   "region": "台灣",
-  "asset_kind": "平衡型",
+  "asset_kind": "",
   "currency": "新臺幣",
   "inception": "2004/04/20",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
   "size_twd": 6154568265.0,
-  "nav": 89.3352,
-  "nav_date": "2026/12/03",
-  "nav_change": 4.5108,
-  "nav_change_pct": "5.32%",
+  "nav": 79.8392,
+  "nav_date": "2026/12/07",
+  "nav_change": -6.1981,
+  "nav_change_pct": "-7.20%",
   "returns": {
     "ytd": "26.84%",
     "3m": "-22.97%",
@@ -130,13 +130,13 @@
     }
   ],
   "group": "tw_balanced",
-  "fetched_at": "2026-12-04 06:08",
+  "fetched_at": "2026-12-08 16:14",
   "returns_daily": {
-    "1m": -4.12415,
-    "3m": -15.29471,
-    "6m": -22.18642,
-    "1y": 42.39635,
-    "ytd": 34.79391
+    "1m": -2.10494,
+    "3m": -27.1602,
+    "6m": -28.06093,
+    "1y": 26.5768,
+    "ytd": 20.46581
   },
-  "returns_daily_asof": "2026/12/03"
+  "returns_daily_asof": "2026/12/07"
 }
