@@ -5,16 +5,16 @@
   "en_name": "Fuh-Hwa Heirloom Balance Fund",
   "category": "國內平衡型",
   "region": "台灣",
-  "asset_kind": "平衡型",
+  "asset_kind": "",
   "currency": "新臺幣",
   "inception": "1999/08/10",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
   "size_twd": 8539734988.0,
-  "nav": 73.5788,
-  "nav_date": "2026/12/04",
-  "nav_change": -2.8615,
-  "nav_change_pct": "-3.74%",
+  "nav": 68.2126,
+  "nav_date": "2026/12/07",
+  "nav_change": -5.3662,
+  "nav_change_pct": "-7.29%",
   "returns": {
     "ytd": "28.79%",
     "3m": "-23.45%",
@@ -130,13 +130,13 @@
     }
   ],
   "group": "tw_balanced",
-  "fetched_at": "2026-12-07 12:18",
+  "fetched_at": "2026-12-08 16:13",
   "returns_daily": {
-    "1m": -7.42057,
-    "3m": -20.69293,
-    "6m": -23.41118,
-    "1y": 41.44982,
-    "ytd": 31.98086
+    "1m": -1.94873,
+    "3m": -27.50104,
+    "6m": -27.93944,
+    "1y": 29.39958,
+    "ytd": 22.35532
   },
-  "returns_daily_asof": "2026/12/04"
+  "returns_daily_asof": "2026/12/07"
 }

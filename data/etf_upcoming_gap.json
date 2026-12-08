@@ -1,19 +1,20 @@
 {
- "as_of": "2026-12-07 12:19",
- "count": 0,
- "items": [],
- "pipeline_n": 2,
- "pipeline": [
+ "as_of": "2026-12-08 16:15",
+ "count": 1,
+ "items": [
   {
    "code": null,
    "name": "群益動態增益非投資等級債券主動式ETF基金",
    "first_seen": null,
    "kind": "offering",
    "src": "cnyes",
-   "stage": "applied",
+   "stage": "approved",
    "cat": "主動式ETF",
    "approve": "115.12.8申報生效"
-  },
+  }
+ ],
+ "pipeline_n": 1,
+ "pipeline": [
   {
    "code": null,
    "name": "凱基全球AI生態系主動式ETF基金",
