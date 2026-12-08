@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/09 06:42",
+  "as_of": "2026/12/09 06:51",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -573,7 +573,7 @@
       "channel": "財富閒叔跡",
       "url": "https://www.youtube.com/watch?v=ORlwb0Diiso",
       "date": "2026-12-06",
-      "views": 1905
+      "views": 1909
     },
     {
       "platform": "youtube",
@@ -590,7 +590,7 @@
       "channel": "理財小安",
       "url": "https://www.youtube.com/watch?v=VtIz5vzxYys",
       "date": "2026-12-06",
-      "views": 867
+      "views": 819
     },
     {
       "platform": "youtube",
@@ -608,7 +608,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=eX71OvFvU_8",
       "date": "2026-12-07",
-      "views": 155728,
+      "views": 155764,
       "peer": true,
       "cat": "綜合"
     },
@@ -618,7 +618,7 @@
       "channel": "SHIN LI",
       "url": "https://www.youtube.com/watch?v=oxt53A0YdlY",
       "date": "2026-12-05",
-      "views": 140741,
+      "views": 140747,
       "peer": true,
       "cat": "主動式"
     },
@@ -628,7 +628,7 @@
       "channel": "謝晨彥分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=UE3XUkpGdBQ",
       "date": "2026-12-07",
-      "views": 137618,
+      "views": 137623,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -638,7 +638,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=1WqpGzDbO3k",
       "date": "2026-12-06",
-      "views": 94648,
+      "views": 94681,
       "peer": true,
       "cat": "市值型"
     },
@@ -648,7 +648,7 @@
       "channel": "MVP財經生活頻道",
       "url": "https://www.youtube.com/watch?v=lI6nmeX4QgQ",
       "date": "2026-12-05",
-      "views": 81648,
+      "views": 81651,
       "peer": true,
       "cat": "主動式"
     },
@@ -658,7 +658,7 @@
       "channel": "三立財經iNEWS",
       "url": "https://www.youtube.com/watch?v=GQCJIJlMly0",
       "date": "2026-12-06",
-      "views": 68809,
+      "views": 68749,
       "peer": true,
       "cat": "高股息"
     },
@@ -668,7 +668,7 @@
       "channel": "57東森財經新聞",
       "url": "https://www.youtube.com/watch?v=CaLAWJRrSRk",
       "date": "2026-12-06",
-      "views": 63896,
+      "views": 63895,
       "peer": true,
       "cat": "基金"
     },
@@ -689,7 +689,7 @@
       "channel": "知美JiMMY",
       "url": "https://www.youtube.com/watch?v=o6QNYAFcJcU",
       "date": "2026-12-05",
-      "views": 58318,
+      "views": 58306,
       "peer": true,
       "cat": "高股息"
     }
