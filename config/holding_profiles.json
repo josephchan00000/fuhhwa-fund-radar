@@ -4329,6 +4329,60 @@
    "ticker": "2355",
    "country": "台灣",
    "verified": true
+  },
+  "UBS 9.016 11/15/33": {
+   "intro": "瑞銀集團（UBS Group）發行之金融債；該集團總部設於瑞士，為全球大型財富管理與投資銀行機構。",
+   "ticker": "USH3698DDW14",
+   "country": "瑞士",
+   "verified": true
+  },
+  "ROBLOX CORP -CLASS A": {
+   "intro": "美國 Roblox，線上遊戲與虛擬社群平台；用戶在平台上遊玩與自行創作遊戲，營收主要來自虛擬貨幣 Robux 的銷售，並有廣告與創作者分潤機制。",
+   "ticker": "RBLX",
+   "country": "美國",
+   "verified": true
+  },
+  "大世科": {
+   "intro": "台灣大同世界科技，大同集團旗下資訊服務公司；業務含企業系統整合、軟體與技術服務、資料中心建置、資安與網路，以及 AI 算力與應用方案，客戶涵蓋金融、製造、醫療與政府。",
+   "ticker": "8099",
+   "country": "台灣",
+   "verified": true
+  },
+  "F5 INC": {
+   "intro": "美國 F5，應用程式交付與資安公司；產品涵蓋應用程式交付控制器（ADC）、網頁應用程式防火牆、API 與機器人防護，以硬體、軟體與 SaaS 形式供企業與電信業者使用。",
+   "ticker": "FFIV",
+   "country": "美國",
+   "verified": true
+  },
+  "亞幕住宅不動產投資信託公司": {
+   "intro": "美國亞幕住宅不動產投資信託（ARMOUR Residential REIT），抵押債權型 REIT；主要投資政府機構擔保的住宅房貸抵押證券（Agency MBS），以附買回協議融資、運用槓桿賺取利差。",
+   "ticker": "ARR",
+   "country": "美國",
+   "verified": true
+  },
+  "ISUPETASYS CO LTD": {
+   "intro": "韓國 ISU Petasys，印刷電路板（PCB）製造商；專精高層數多層板，用於資料中心伺服器、AI 加速器、網通設備與電信系統，總部在大邱，並於中國湖南設廠。",
+   "ticker": "007660",
+   "country": "韓國",
+   "verified": true
+  },
+  "AES-KY": {
+   "intro": "台灣 AES-KY（新普科技轉投資），鋰電池模組廠；產品以資料中心與基地台用備援電池（BBU）、工業儲能及輕型電動載具電池為主，生產據點在台灣新竹、中國常熟與越南。",
+   "ticker": "6781",
+   "country": "台灣",
+   "verified": true
+  },
+  "Eton Pharmaceuticals Inc.": {
+   "intro": "美國 Eton Pharmaceuticals，罕見疾病藥廠；以兒科內分泌用藥為主，產品含 ALKINDI SPRINKLE、KHINDIVI（腎上腺功能不全）、INCRELEX、HEMANGEOL 等。",
+   "ticker": "ETON",
+   "country": "美國",
+   "verified": true
+  },
+  "A10 Networks Inc.": {
+   "intro": "美國 A10 Networks，網路資安與應用程式交付公司；產品含應用程式交付控制器、DDoS 防護、網頁應用程式防火牆與電信級網路方案，客戶以電信業者、雲端服務商與大型企業為主。",
+   "ticker": "ATEN",
+   "country": "美國",
+   "verified": true
   }
  }
 }

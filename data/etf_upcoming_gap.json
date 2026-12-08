@@ -1,18 +1,7 @@
 {
- "as_of": "2026-12-08 16:15",
- "count": 1,
- "items": [
-  {
-   "code": null,
-   "name": "群益動態增益非投資等級債券主動式ETF基金",
-   "first_seen": null,
-   "kind": "offering",
-   "src": "cnyes",
-   "stage": "approved",
-   "cat": "主動式ETF",
-   "approve": "115.12.8申報生效"
-  }
- ],
+ "as_of": "2026-12-08 18:00",
+ "count": 0,
+ "items": [],
  "pipeline_n": 1,
  "pipeline": [
   {
