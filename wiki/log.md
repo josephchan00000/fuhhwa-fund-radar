@@ -177,3 +177,6 @@
 
 ## [2026-12-09] 收錄 | 改頁面程式的 PR 併進 main 不會建頁
 - PR #503／#505 併進 main 後網頁沒變：只動 `arm/**` 不觸發任何 workflow；併完要 dispatch `daily.yml`。改了 [部署](ops/deploy.md)；策略探勘週報加步驟 6 盤前估計檢討，改了 [策略探勘](ops/strategy-scouting.md)、[排程](ops/routines.md)。
+
+## [2026-12-09] 收錄 | 排程會話沒有 github MCP，dispatch 被擋
+- 搬家後四班沒觸發：`.claude/settings.json` 加 `gh api` dispatch 與 .ping 備援的 Bash 允許規則；改了 [MCP 審批](env/mcp-approval.md)。

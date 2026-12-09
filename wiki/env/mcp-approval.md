@@ -16,7 +16,10 @@
 
 1. **`.claude/settings.json`（2026-08-10 入庫）`permissions.allow` 預先核准**：官方文件確認 `mcp__<伺服器>__<工具>` 允許規則可免互動核准
    （伺服器名的連字號／空白會正規化成底線、比對不分大小寫）。清單＝claude-code-remote 六個 trigger 工具＋github actions 四工具
-   （後者目前沒被擋，一併免疫）。
+   （後者目前沒被擋，一併免疫）。2026-12-09 起另加 Bash 規則：`gh api -X POST …/actions/workflows/*/dispatches`、
+   `.ping/afterhours` 備援的 `git add -f`／`git commit -m "chore: ping afterhours…"`／`git push -u origin claude/*`。
+   起因：12/9 搬家後的新視窗沒有 github MCP 工具，`gh api` dispatch 與 .ping push 都被自動模式擋下，
+   15:33／18:58／21:47／05:08 四班都沒觸發。
    **生效條件＝排程會話 checkout 的分支上要有這支檔**：先 merge 進 main，再做一次「排程搬家」（新會話自最新 main 分岔）才會被讀到——
    與步驟 9⑦ YOUTUBE_API_KEY workflow 檔同型的傳播機制（見 [排程與「排程搬家」](../ops/routines.md)、[全部更新](../ops/daily-update.md)）。
 2. **無 MCP 自驗備援**（Routine prompt ②③④ 原文已補同一句）：send_later 回 -32003 → 改用 `Bash run_in_background` 背景 until 迴圈
@@ -39,3 +42,4 @@
 ## 歷史
 
 - 2026-08-10：踩坑、同日診斷、`.claude/settings.json` 入庫。
+- 2026-12-09：新視窗沒有 github MCP，dispatch 改走 `gh api`；settings.json 補 Bash 允許規則。
