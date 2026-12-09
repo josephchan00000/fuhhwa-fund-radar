@@ -155,3 +155,10 @@
 
 ## [2026-11-25] 收錄 | 證交所 2027 年休市表已自動進來
 - 11/01 排的提醒到期：`data/tw_holidays.json` 已有 2027（20 天），`twholidays.provisional()` 空，12/1 期限測試不會紅。改了 [行事曆](main/calendar.md) 那一句與債務帳 `docs/code_debt.md` 的 twholidays 列。
+
+## [2026-11-27] 收錄 | 週六週日排程暫停
+- 使用者：「週六週日暫停週一早上再執行」。06:35 改週一～五、05:08 改週二～五、策略探勘週報改週一 09:47；改了 [排程](ops/routines.md)、[時點地圖](ops/schedule.md)、[策略探勘週報](ops/strategy-scouting.md)。
+
+## [2026-12-09] 收錄 | daily.yml 時間上限 35 分、00419A 轉正
+- daily.yml `timeout-minutes` 20→35：抓取那步已要 16～18.5 分，commit 重試的 rebase＋重建會超過 20 分被取消（12/1 兩次、12/2 一次）。
+- 00419A 主動施羅德AI台股（11/26 掛牌、季配、成立日 11/13）轉正進 WATCHLIST，免得 12/10 [即將登場](main/etf-upcoming.md) 的轉正守門測試變紅。
