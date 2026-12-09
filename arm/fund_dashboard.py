@@ -1065,6 +1065,11 @@ def _md_row_html(mc: dict, key: str, label: str, kind: str, digits: int, unit: s
         s5 = macrochips.sum_n(mc, key, 5)
         chg_html = _md_delta(s5, digits, "") if s5 is not None else '<span class="na">—</span>'
         spark = _spark_bars(macrochips.points(mc, key, 20))
+    elif macrochips.rolling(mc, key):
+        # 期貨換月（2026-12-09；macrochips.roll_dirty）：這幾天的價格在兩個合約之間跳，日漲跌不算
+        chg_html = ('<span class="mdroll" title="近月合約快到期，這幾天的價格在近月和次月兩個合約之間跳，'
+                    '價差不是真的漲跌；漲跌請看媒體報的結算價">換月中</span>')
+        spark = _spark(macrochips.points(mc, key, 30))
     else:
         chg_html = _md_delta(macrochips.day_change(mc, key), digits, "", bp=bp)
         spark = _spark(macrochips.points(mc, key, 30))
@@ -2691,6 +2696,7 @@ details.calprev .cplate{color:#a35b00}
 /* 資料日過期章：來源暫時抓不到、序列停在舊日期時現形（不再以舊值假裝新值） */
 .mdstale{margin-left:4px;color:#c62828;font-weight:700;white-space:nowrap}  /* 同警示章紅（非漲跌色） */
 .mdopen{font-size:11px;font-weight:600;color:var(--ink2);background:var(--inset);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.mdroll{font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap}
 .mdtbl td.mdchg,.mdtbl th.mdchg{text-align:right}
 .mdn5{display:block;font-size:11.5px;font-weight:400;opacity:.85;margin-top:1px}
 .mdcl{color:var(--mut);font-size:10.5px;font-weight:400;margin-right:3px}  /* 買賣超列：儲存格內自帶「前日／近5日累計」標籤（欄頭的日變化對它不適用）*/  /* 近5日疊在日變化下 */

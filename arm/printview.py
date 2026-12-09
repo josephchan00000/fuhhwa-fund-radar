@@ -164,7 +164,8 @@ def _lvl_row(mc: dict, key: str, label: str, kind: str, digits: int, unit: str) 
         if lv:
             val += f' <span class="pr-lv {lv[1]}">{_esc(lv[0])}</span>'
     bp = kind == "yield"
-    c1 = fd._md_delta(macrochips.day_change(mc, key), digits, "", bp=bp)
+    c1 = ('<span class="na">換月中</span>' if macrochips.rolling(mc, key)        # 期貨換月（macrochips.roll_dirty）
+          else fd._md_delta(macrochips.day_change(mc, key), digits, "", bp=bp))
     c5 = fd._md_delta(macrochips.change_n(mc, key, 5), digits, "", bp=bp)
     return (f'<tr>{_name_cell(label, unit, d)}<td class="v">{val}</td><td>{c1}</td><td>{c5}</td>'
             f'<td class="sp">{fd._spark(macrochips.points(mc, key, 30))}</td></tr>')
