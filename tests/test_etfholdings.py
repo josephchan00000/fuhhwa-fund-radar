@@ -1387,7 +1387,7 @@ def test_etf_detail_holding_intro_is_shared_not_per_etf():
 def test_etf_subnav_matches_sections():
     """ETF 分頁二級選單＝即將登場／ETF 數據追蹤／ETF 持股詳情＆異動（2026-07-31 使用者）。"""
     import re
-    html = fd._topbar()                                          # 2026-12-09 起頂欄不帶參數（持股基準與合規燈移到網頁更新時間列）
+    html = fd._topbar([], True, "2026-07-31", "2026-07-31 08:00")
     nav = re.search(r'<nav class="tb-nav tb-nav-etf">(.*?)</nav>', html, re.S).group(1)
     # 2026-09-01 起二級選單＝分段切換 label（不再是錨點）；名稱與順序不變
     assert re.findall(r'for="(sec-[\w-]+)"', nav) == ["sec-eup", "sec-ewatch", "sec-edet"]

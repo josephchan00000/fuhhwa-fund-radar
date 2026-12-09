@@ -317,15 +317,14 @@ def test_asof_line_merges_same_day_and_flags_lagging():
     assert page.asof_line({}) == "尚無資料"
 
 
-def test_entrance_market_tab_and_hidden_options():
-    """2026-12-09 起市場頁搬進主頁「市場」分頁（使用者：把市場頁搬出來到主畫面），點到才載入；
-    選擇權頁照舊藏著——主頁唯一入口是頁尾的「·」（使用者：選擇權那個隱藏頁還是一樣藏起來）。"""
+def test_entrance_is_low_key_footer_link_only():
+    """入口只在頁尾、不進導覽列（使用者：沒那麼好找到就好）；點了先到市場頁・台股（2026-10-18 使用者：先出現景氣頁面；
+    2026-10-23 IA v5 起景氣頁＝市場頁，頂欄「市場｜配置」的第一格）。"""
     from pathlib import Path
     src = Path(__file__).resolve().parents[1].joinpath("arm", "fund_dashboard.py").read_text("utf-8")
-    assert 'id="mkt-mkt"' in src and 'data-src="x9m.html"' in src
-    assert 'href="x9m.html"' not in src and 'href="x9.html"' not in src
+    assert src.count('href="x9m.html"') == 1 and 'href="x9.html"' not in src
     foot = src.split('<div class="foot">', 1)[1].split("</div>", 1)[0]
-    assert 'href="x9op.html"' in foot and src.count("x9op.html") == 1
+    assert 'href="x9m.html"' in foot
 
 
 # ── 指數調整（臺灣50）與擴充 ETF ─────────────────────────────────────
