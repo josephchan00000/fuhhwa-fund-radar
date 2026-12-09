@@ -171,3 +171,5 @@
 
 ## [2026-12-09] 收錄 | 列印版加「市場位階與雷達」
 - 使用者選放在盤勢總覽前面、台股畫面向雷達、美股四個指數各一列；資料＝市場頁存的摘要 `data/lab/heat/mkt_sum.json`。改了 [列印版](main/print.md)、[市場頁](lab/market-page.md)。
+
+## [2026-12-09] 研究 | 盤前自動挑版本 pmautospec VER 1：四項沒過、沒上線（wiki/lab/txo.md）
