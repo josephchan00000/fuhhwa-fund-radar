@@ -331,6 +331,7 @@ def market_flags(today: date | None = None, chips: dict | None = None) -> dict:
     exp_us = f"{_prev_us_trading_day(us_session_date(d)):%Y-%m-%d}"
     exp_tw = f"{_prev_weekday(d):%Y-%m-%d}"
     opened = (ch or {}).get("open") or {}
+    from . import macrochips                          # 換月判斷（函式內匯入，免得 usnews 一載入就拉進抓取模組）
     out: dict[str, dict] = {}
     for key, (label, unit, th, typ) in _ANCHOR.items():
         pts = sorted((k, v) for k, v in (series.get(key) or {}).items()
@@ -351,6 +352,11 @@ def market_flags(today: date | None = None, chips: dict | None = None) -> dict:
             bp = (last_v - prev_v) * 100
             row["disp"] = f"{last_v:.2f}%（{bp:+.0f}bp）"
             row["flag"] = fresh and abs(bp) >= th
+        elif macrochips.roll_dirty(key, pts[-2][0], last_d):
+            # 期貨換月（2026-12-09；macrochips.roll_dirty）：價格在近月、次月兩個合約之間跳，價差不是漲跌 → 不算、不旗標
+            row["roll"] = True
+            row["disp"] = f"{last_v:,.2f}（換月中，漲跌不算）"
+            row["flag"] = False
         else:
             pct = (last_v - prev_v) / abs(prev_v) * 100
             row["disp"] = f"{last_v:,.2f}（{pct:+.2f}%）"
@@ -381,6 +387,10 @@ def market_anchor(kind: str, today: date | None = None) -> str:
                 if r["flag"] else "")
         stale = "" if r["fresh"] else "（⚠ 未更新至最近交易日，僅供參考、數字請自行查證）"
         lines.append(f"· {r['label']}：{r['disp']}（資料日 {r['date']}）{stale}{mark}")
+        if r.get("roll"):
+            lines.append("  ⚠ 換月中：近月合約快到期，這幾天的價格在近月與次月兩個合約之間跳，和前一天的差是兩個合約的價差、"
+                         "不是漲跌。正文的當日收盤與漲跌幅一律寫主流媒體報的近月結算價（如路透「settled at」），"
+                         "不可拿上面這個價算漲跌。")
         if r.get("open"):
             lines.append("  ⚠ 未結算：正文的當日收盤與漲跌幅一律寫主流媒體報的結算價"
                          "（如路透「settled at」）；上面這個價和媒體結算價不同時，只能寫成結算後的走勢"

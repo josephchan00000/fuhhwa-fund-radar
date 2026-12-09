@@ -94,6 +94,61 @@ _OPEN_BAR: dict[str, str] = {}        # {Yahoo 代碼: 盤中未收盤 bar 的 I
 _UNSETTLED = {"brent", "gold"}
 
 
+# 換月（2026-12-09 使用者回「好」）：Yahoo 的 BZ=F／GC=F 是把近月、次月接起來的連續價格，近月快到期那幾天
+# 會在兩個合約之間跳——11/26～11/30 布蘭特 91.73、95.44、90.63、95.66 來回（路透 11/26 結算 96.57、+1.96），
+# 差的 4～5 美元是兩個合約的價差、不是油價漲跌。換月期間＝到期日前 3 個交易日到到期日；
+# 只要比較的兩天碰到換月期間（或跨過它），漲跌就不算（寧缺勿錯）——所以到期後第 1 個交易日也不算。
+# 到期日（交易所規則，只算平日、不扣假日；差一天由前 3 天的緩衝吸收）：
+# · 布蘭特：每個月的最後一個營業日（ICE Brent／NYMEX BZ：交割月前第二個月的最後一個營業日，每個月都有合約到期）。
+#   https://www.ice.com/products/219/Brent-Crude-Futures
+# · 黃金：2、4、6、8、10、12 月合約的第一通知日＝交割月前一個月的最後一個營業日（1、3、5、7、9、11 月底）。
+#   https://www.cmegroup.com/markets/metals/precious/gold.contractSpecs.html
+_ROLL_PRE = 3
+_ROLL_MONTHS = {"brent": frozenset(range(1, 13)), "gold": frozenset({1, 3, 5, 7, 9, 11})}
+
+
+def _last_weekday(y: int, m: int) -> date:
+    d = date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def roll_windows(key: str, d0: date, d1: date) -> list[tuple[date, date]]:
+    """d0～d1 碰到的換月期間 [(開始, 到期日)]；不換月的指標回 []。"""
+    months = _ROLL_MONTHS.get(key)
+    if not months:
+        return []
+    out = []
+    y, m = (d0.year, d0.month - 1) if d0.month > 1 else (d0.year - 1, 12)
+    while (y, m) <= (d1.year, d1.month + 1 if d1.month < 12 else 13):
+        if m in months:
+            end = _last_weekday(y, m)
+            st, n = end, 0
+            while n < _ROLL_PRE:
+                st -= timedelta(days=1)
+                if st.weekday() < 5:
+                    n += 1
+            if st <= d1 and end >= d0:
+                out.append((st, end))
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+    return out
+
+
+def roll_dirty(key: str, a: str, b: str) -> bool:
+    """從 a 天比到 b 天（ISO 日期，a < b）有沒有碰到換月期間：碰到＝這段漲跌可能是兩個合約的價差，不算。"""
+    if key not in _ROLL_MONTHS:
+        return False
+    da, db = date.fromisoformat(a), date.fromisoformat(b)
+    return any(da <= end and db >= st for st, end in roll_windows(key, da, db))
+
+
+def rolling(doc: dict | None, key: str) -> bool:
+    """最新一天的日漲跌碰到換月（溫度計改寫「換月中」、新聞錨定不旗標）。"""
+    items = _sorted_items(doc, key)
+    return len(items) >= 2 and roll_dirty(key, items[-2][0], items[-1][0])
+
+
 def _open_day(series: dict[str, float]) -> str | None:
     """期貨序列的最新一天（不一定是結算價，一律標）；序列是空的回 None。"""
     return max(series) if series else None
@@ -673,15 +728,19 @@ def unsettled(doc: dict | None, key: str) -> bool:
 
 
 def day_change(doc: dict | None, key: str) -> float | None:
-    """最新值 − 前一筆值（相鄰交易日）。序列不足 2 筆回 None。"""
+    """最新值 − 前一筆值（相鄰交易日）。序列不足 2 筆、或碰到期貨換月（roll_dirty）回 None。"""
     items = _sorted_items(doc, key)
-    return round(items[-1][1] - items[-2][1], 4) if len(items) >= 2 else None
+    if len(items) < 2 or roll_dirty(key, items[-2][0], items[-1][0]):
+        return None
+    return round(items[-1][1] - items[-2][1], 4)
 
 
 def change_n(doc: dict | None, key: str, n: int = 5) -> float | None:
-    """最新值 − 往回第 n 筆值（近 n 個交易日變化）。史料不足回 None。"""
+    """最新值 − 往回第 n 筆值（近 n 個交易日變化）。史料不足、或中間碰到期貨換月回 None。"""
     items = _sorted_items(doc, key)
-    return round(items[-1][1] - items[-1 - n][1], 4) if len(items) > n else None
+    if len(items) <= n or roll_dirty(key, items[-1 - n][0], items[-1][0]):
+        return None
+    return round(items[-1][1] - items[-1 - n][1], 4)
 
 
 def sum_n(doc: dict | None, key: str, n: int = 5) -> float | None:

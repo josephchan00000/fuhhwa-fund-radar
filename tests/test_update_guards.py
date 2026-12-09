@@ -415,3 +415,21 @@ def test_market_flags_futures_unsettled_day():
     with _m.patch.object(usnews, "_load_chips", lambda: chips):
         txt = usnews.market_anchor("macro", date(2026, 11, 20))
     assert "⚠ 未結算" in txt and "結算價" in txt and "不可寫成當日漲跌幅" in txt
+
+
+def test_market_flags_futures_roll_not_flagged():
+    """2026-12-09：期貨換月那幾天（macrochips.roll_dirty）價格在兩個合約之間跳——不算漲跌、不旗標，
+    提示包寫明「換月中」、正文漲跌寫媒體的近月結算價（11/26 布蘭特落檔 91.73、−3.04%，路透結算 96.57、+1.96）。"""
+    from datetime import date
+    import unittest.mock as _m
+    from arm import usnews
+    chips = {"series": {"brent": {"2026-11-25": 94.61, "2026-11-26": 91.73},
+                        "gold": {"2026-12-01": 3627.7, "2026-12-02": 3679.5}},
+             "open": {"brent": "2026-11-26"}}
+    f = usnews.market_flags(date(2026, 11, 27), chips=chips)
+    assert f["brent"]["roll"] and not f["brent"]["flag"] and "換月中" in f["brent"]["disp"]
+    assert "%" not in f["brent"]["disp"] and not f["brent"].get("open")
+    assert not f["gold"].get("roll") and "+1.43%" in f["gold"]["disp"]
+    with _m.patch.object(usnews, "_load_chips", lambda: chips):
+        txt = usnews.market_anchor("macro", date(2026, 11, 27))
+    assert "⚠ 換月中" in txt and "結算價" in txt and "⚑" not in txt.split("換月中")[0].splitlines()[-1]

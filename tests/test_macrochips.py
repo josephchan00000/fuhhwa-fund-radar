@@ -473,3 +473,50 @@ def test_thermometer_tags_unsettled_futures_day():
     assert html.count('class="mdopen"') == 1                # 只有布蘭特；黃金已結算不標
     d["open"] = {"brent": "2026-11-18"}                     # 標記不是最新一天＝已過期，不標
     assert 'class="mdopen"' not in fd._macro_data_view(d)
+
+
+# 2026-11-26～11-30 布蘭特實際落檔：Yahoo 連續價格在 1 月、2 月兩個合約之間跳（路透 11/26 結算 96.57、+1.96）
+_ROLL_BRENT = {"2026-11-23": 89.37, "2026-11-24": 91.4, "2026-11-25": 94.61, "2026-11-26": 91.73,
+               "2026-11-27": 95.44, "2026-11-29": 90.63, "2026-11-30": 95.66, "2026-12-01": 94.79,
+               "2026-12-02": 95.33, "2026-12-03": 92.94}
+
+
+def test_roll_windows_follow_exchange_expiry():
+    """換月期間＝到期日前 3 個交易日到到期日（2026-12-09 使用者回「好」）：布蘭特每月最後一個營業日、
+    黃金 1、3、5、7、9、11 月底（偶數月合約的第一通知日）；其他指標不換月。"""
+    from datetime import date
+    from arm import macrochips as mc
+    assert mc.roll_windows("brent", date(2026, 11, 20), date(2026, 12, 31)) == [
+        (date(2026, 11, 25), date(2026, 11, 30)), (date(2026, 12, 28), date(2026, 12, 31))]
+    assert mc.roll_windows("gold", date(2026, 11, 1), date(2027, 2, 10)) == [
+        (date(2026, 11, 25), date(2026, 11, 30)), (date(2027, 1, 26), date(2027, 1, 29))]
+    assert mc.roll_windows("gold", date(2026, 12, 1), date(2026, 12, 31)) == []   # 12 月底黃金不換
+    assert mc.roll_windows("vix", date(2026, 11, 1), date(2026, 12, 31)) == []
+    assert mc._last_weekday(2027, 1) == date(2027, 1, 29) and mc._last_weekday(2026, 10) == date(2026, 10, 30)
+
+
+def test_roll_dirty_blanks_changes_around_expiry():
+    """比較的兩天碰到換月期間（或跨過它）漲跌就不算；到期後第 1 個交易日也不算、第 2 個起照算。"""
+    from arm import macrochips as mc
+    ks = sorted(_ROLL_BRENT)
+    dirty = [b for a, b in zip(ks, ks[1:]) if mc.roll_dirty("brent", a, b)]
+    assert dirty == ["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-29", "2026-11-30", "2026-12-01"]
+    assert not mc.roll_dirty("vix", "2026-11-26", "2026-11-27")
+    assert mc.roll_dirty("brent", "2026-11-20", "2026-12-02")              # 跨過整個換月期間也不算
+    doc = {"series": {"brent": {k: v for k, v in _ROLL_BRENT.items() if k <= "2026-11-26"}}}
+    assert mc.rolling(doc, "brent") and mc.day_change(doc, "brent") is None and mc.change_n(doc, "brent", 2) is None
+    doc = {"series": {"brent": _ROLL_BRENT}}
+    assert not mc.rolling(doc, "brent") and mc.day_change(doc, "brent") == -2.39
+    assert mc.change_n(doc, "brent", 1) == -2.39 and mc.change_n(doc, "brent", 5) is None   # 近 5 日跨過換月
+
+
+def test_thermometer_and_print_show_roll_not_change():
+    """溫度計與列印版：換月中的日漲跌寫灰字「換月中」，不寫數字。"""
+    from arm import printview
+    d = _doc({"brent": {k: v for k, v in _ROLL_BRENT.items() if k <= "2026-11-26"},
+              "gold": {"2026-12-01": 3627.7, "2026-12-02": 3679.5}})
+    html = fd._macro_data_view(d)
+    assert html.count('class="mdroll"') == 1 and ">-2.88<" not in html
+    assert ".mdroll{" in fd._CSS
+    assert "換月中" in printview._lvl_row(d, "brent", "布蘭特原油", "level", 2, "美元/桶")
+    assert "換月中" not in printview._lvl_row(d, "gold", "黃金期貨", "level", 1, "美元/盎司")
