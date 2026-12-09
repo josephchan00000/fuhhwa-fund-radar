@@ -432,15 +432,16 @@ def test_fetch_returns_none_when_all_sources_empty(monkeypatch):
 
 def test_watchlist_matches_weekly_report():
     codes = [c for c, *_ in etfwatch.WATCHLIST]
-    assert len(codes) == len(set(codes)) == 42
+    assert len(codes) == len(set(codes)) == 43
     passive = [c for c, _, k, *_ in etfwatch.WATCHLIST if k == "passive"]
     active = [c for c, _, k, *_ in etfwatch.WATCHLIST if k == "active"]
     assert set(passive) == {"0056", "00878", "00919", "00929", "0050", "006208"}
-    assert "00991A" in active and len(active) == 36    # 含本家主動復華未來50／全球未來50＋上櫃 4 檔
+    assert "00991A" in active and len(active) == 37    # 含本家主動復華未來50／全球未來50＋上櫃 4 檔
     assert "00412A" in active                          # 2026-10-13 掛牌當天轉正（安聯亞洲半導體）
     assert "00415A" in active                          # 2026-10-20 掛牌當天轉正（群益台灣核心50）
     assert {"00416A", "00413A", "00418A"} <= set(active)   # 2026-11-16 轉正（台新中小、玉山關鍵科技、本家復華台灣新星）
     assert "00420A" in active                          # 2026-11-22 轉正（野村亞洲科技，11/19 掛牌）
+    assert "00419A" in active                          # 2026-12-09 轉正（施羅德AI台股，11/26 掛牌）
     # 2026-07-06 新增熱門／新募集主動式 ETF 皆在清單中
     assert {"00988A", "00990A", "00403A", "00407A"} <= set(active)
     # 2026-08-05 使用者指示補齊缺檔（兩批；00410A 為「即將登場」畢業轉正的第一例）

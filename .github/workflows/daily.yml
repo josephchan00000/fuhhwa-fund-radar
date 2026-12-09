@@ -50,7 +50,7 @@ permissions:
 jobs:
   routine:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35       # 2026-12-09 由 20 放寬：抓取那步已要 16～18.5 分，加上 commit 重試的 rebase＋重建會超過 20 分被取消（12/1 兩次、12/2 一次）
     env:
       TZ: Asia/Taipei          # commit 訊息 $(date +%F) 與所有腳本時戳一律台北時間（防 UTC 跨日錯置）
       # 新聞來源分支：push 事件＝被推的分支；workflow_dispatch＝input；schedule＝空（只重刷資料）
