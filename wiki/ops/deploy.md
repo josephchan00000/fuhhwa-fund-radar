@@ -2,7 +2,7 @@
 
 > 線上沒更新時照順序診斷（資料日期、產表時戳、部署步驟日誌、Vercel 部署上限，最後才查 Vercel Deployments）；「內容在 main」不等於線上已部署；Deploy Hook、網頁沒變不部署與部署儲存、對時哨兵、煙霧測試、快取。
 > 原始資料：CLAUDE.md「全部更新」步驟 9 的「內容在 main ≠ 線上已部署」條、「每日固定時間自動更新」段的「部署」「Vercel 免費方案每日部署上限」「多人化硬化」三條；規劃 `docs/multi_user_plan.md`；程式：`scripts/check_live_deploy.py`、`scripts/smoke_dashboard.py`、兩支 `vercel.json`。
-> 最後更新：2026-11-04
+> 最後更新：2026-12-09
 > CLAUDE.md 仍留著對應的指令段落（排程照它執行）：那一段改了，這一頁也要跟著改（`python3 scripts/wiki_facts.py` 會檢查）；其他內容以這一頁為準。
 
 ## 現在怎麼運作
@@ -13,7 +13,7 @@
 **哨兵紅≠資料有問題**（資料多半已入 main）。
 
 1. `git show origin/main:data/macro_chips.json` 看序列最後日期 → 是今日就不是抓取問題。
-2. 儀表板產表時戳是否為該班時間 → 是就不是建表問題。
+2. 儀表板產表時戳是否為該班時間 → 是就不是建表問題；**時戳比改頁面程式的 PR 合併時間早＝還沒重建**（併 PR 不會觸發建頁），dispatch `daily.yml`（ref=main、`news_ref` 留空）。
 3. **讀該班 run 部署步驟（「觸發 Vercel 部署」）的日誌**（`mcp__github__get_job_logs`）：
    - 印「未設…跳過」＝secret 沒生效（被刪或失效）。當下緩解與根治見下方「Deploy Hook」。
    - 印 `HTTP 2xx` 才算真的打出去。
@@ -91,6 +91,7 @@ CI 分鐘帳（私有時期的帳；2026-10-16 起 repo 已公開，一般機器
 
 ## 踩過的坑
 
+- **改版面的 PR 併進 main，網頁卻沒變（2026-12-09 使用者：「你本來的有上了嗎我看網頁排版還沒更新」）**：PR #503／#505 只動程式（`arm/**`），不在任何 workflow 的觸發路徑裡；main 上的網頁還是合併前 08:39 那次建的。修法：改頁面程式的 PR 併進 main 之後，**同一輪就 dispatch `daily.yml`**（ref=main、`news_ref` 留空）建頁＋部署，不要等隔天的排程。
 - **「內容在 main」被當成「線上已部署」（2026-07-17）**：舊架構一天兩筆 commit，徵狀是「新聞會動、淨值不動」；
   同日我只憑「main 檔已更新」就宣稱「線上已生效」，是誤報。修法：單一 commit 架構（步驟 7）＋上面的完成定義；同時規劃 Deploy Hook。
 - **secret 一直沒建 →「資料準時進 main、線上停在舊版」（2026-08-13 使用者回報「今天 15:40 的還沒更新」）**：
