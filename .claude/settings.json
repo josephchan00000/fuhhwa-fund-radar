@@ -10,7 +10,9 @@
       "mcp__github__actions_run_trigger",
       "mcp__github__actions_list",
       "mcp__github__actions_get",
-      "mcp__github__get_job_logs"
+      "mcp__github__get_job_logs",
+      "Bash(gh api -X POST repos/josephchan00000/fuhhwa-fund-radar/actions/workflows/*/dispatches *)",
+      "Bash(git add -f .ping/afterhours)"
     ]
   }
 }
