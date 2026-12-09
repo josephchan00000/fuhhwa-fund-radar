@@ -433,7 +433,8 @@ def test_entry_link_and_workflow_add_lines():
     from arm.lab import page
     assert "{{APPTAB}}" in page._HTML and "{{APPTAB}}" in P._HTML              # 兩頁共用頂欄（arm/lab/appnav.py）
     root = Path(__file__).resolve().parents[1]
-    assert (root / "arm" / "fund_dashboard.py").read_text(encoding="utf-8").count('href="x9m.html"') == 1   # 主頁只有頁尾的「·」
+    fd = (root / "arm" / "fund_dashboard.py").read_text(encoding="utf-8")
+    assert 'data-src="x9m.html"' in fd and fd.count('href="x9m.html"') == 0   # 2026-12-09 起市場頁是主頁「市場」分頁（點到才載入）
     for wf in ("afterhours_refresh.yml", "daily.yml", "etf_holdings.yml"):
         t = (root / ".github" / "workflows" / wf).read_text(encoding="utf-8")
         assert t.count("git add -f dashboard/x9m.html 2>/dev/null || true") == 2, wf   # 一般與重試迴圈各一、分開 add

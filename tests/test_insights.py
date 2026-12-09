@@ -271,7 +271,8 @@ def test_render_market_views():
     html = fund_dashboard.render()
     assert 'class="mkswitch"' in html                  # 左上台股/全球切換
     assert html.count('data-mkt="tw"') >= 5 and html.count('data-mkt="gl"') >= 5  # 焦點個股區移除後少一組雙視圖
-    assert 'id="mkt-tw" checked' in html and 'id="mkt-gl"' in html   # 純 CSS radio（JS 停用也能切）
+    assert 'id="mkt-macro" checked' in html and 'id="mkt-tw"' in html and 'id="mkt-gl"' in html   # 純 CSS radio（JS 停用也能切）；2026-12-09 起預設總經
+    assert 'id="mkt-tw" checked' not in html and 'id="mkt-mkt"' in html
     assert '#mkt-gl:checked ~ * .mkt[data-mkt="tw"]{display:none}' in html
     assert 'class="nglink"' in html or "無原文連結" in html   # 新聞重點卡的來源連結
     assert "可講素材" not in html                       # 話術已移除

@@ -208,7 +208,8 @@ def _pct_span(v: float | None, digits: int = 2, chip: bool = False, unit: str = 
 
 # ── ⓪ Sticky 頂欄（含台股/全球切換） ─────────────────────────
 
-def _topbar(banned_hits: list[str], has_news: bool, as_of: str, now: str) -> str:
+def _meta_chips(banned_hits: list[str], has_news: bool, as_of: str) -> str:
+    """持股基準與合規燈（2026-12-09 起從頂欄移到「網頁更新時間」那一列，頂欄只留分頁與列印）。"""
     if not has_news:
         lamp = '<span class="dot off"></span>尚無新聞'
     elif not banned_hits:
@@ -216,14 +217,27 @@ def _topbar(banned_hits: list[str], has_news: bool, as_of: str, now: str) -> str
     else:
         lamp = ('<span class="dot err"></span>禁用詞：'
                 + _esc("、".join(sorted(set(banned_hits)))))
+    return (f'<span class="chip fresh"><b>持股基準</b>　{_esc(as_of)}</span> '
+            f'<span class="tb-lamp">{lamp}</span>')
+
+
+# 市場分頁（2026-12-09 使用者：「把現在的市場頁搬出來到主畫面」）：整頁放在框裡、點到才下載；
+# 第二列＝台股｜美股四個指數（heatpage.MK_ROW 同一組）。
+MKT_ROW = (("tw", "台股"), ("spx", "S&P 500"), ("ixic", "那斯達克"), ("ndx", "那斯達克 100"), ("sox", "費半"))
+
+
+def _topbar() -> str:
+    """頂欄兩列（2026-12-09 使用者選「兩列分開」）：第一列品牌＋五個主分頁＋列印；第二列＝這個分頁的小目錄。"""
+    mrow = "".join(f'<button type="button" class="sl" data-mix="{k}">{_esc(nm)}</button>' for k, nm in MKT_ROW)
     return f"""
 <div class="topbar">
   <div class="tb-in">
     <span class="tb-brand">復華基金雷達</span>
-    <span class="mkswitch"><label class="mk" for="mkt-macro">總經</label><label class="mk" for="mkt-tw">台股</label><label class="mk" for="mkt-gl">全球</label><label class="mk" for="mkt-etf">ETF</label></span>
-    <span class="tb-meta">持股基準 {_esc(as_of)}｜產表 {_esc(now)}</span>
-    <span class="tb-lamp">{lamp}</span>
-    <button type="button" class="tb-print" id="pbtn" title="列印或另存 PDF——列印版只含五組重點：本週行事曆・市場數據・盤勢總覽・8分以上新聞（總經台股全球各至少一則）・基金ETF報酬率（A4 直式）">{_ic("printer", plain=True)}<span class="tb-pl">列印／PDF</span></button><button type="button" class="tb-print tb-pv" data-pv="1" title="在螢幕預覽列印版的版面（Esc 或「返回網頁版」關閉）">預覽</button>
+    <span class="mkswitch"><label class="mk" for="mkt-mkt">市場</label><label class="mk" for="mkt-macro">總經</label><label class="mk" for="mkt-tw">台股</label><label class="mk" for="mkt-gl">全球</label><label class="mk" for="mkt-etf">ETF</label></span>
+    <span class="tb-tools"><button type="button" class="tb-print" id="pbtn" title="列印或另存 PDF——列印版只含重點：本週行事曆・市場數據・市場位階與雷達・盤勢總覽・8分以上新聞（總經台股全球各至少一則）・基金ETF報酬率（A4 直式）">{_ic("printer", plain=True)}<span class="tb-pl">列印／PDF</span></button><button type="button" class="tb-print tb-pv" data-pv="1" title="在螢幕預覽列印版的版面（Esc 或「返回網頁版」關閉）">預覽</button></span>
+  </div>
+  <div class="tb-in2">
+    <nav class="tb-nav tb-nav-mkt" aria-label="市場">{mrow}</nav>
     <nav class="tb-nav tb-nav-fund">
       <label class="sl" for="sec-brief">今日重點</label><label class="sl" for="sec-news">新聞</label>
       <label class="sl" for="sec-fnews">復華新聞</label>
@@ -2370,9 +2384,18 @@ a{color:var(--acc)} code{background:var(--inset);padding:1px 6px;border-radius:5
 #mkt-tw:checked ~ * .macroview,#mkt-gl:checked ~ * .macroview,#mkt-etf:checked ~ * .macroview{display:none}
 #mkt-macro:checked ~ * .etfview,#mkt-tw:checked ~ * .etfview,#mkt-gl:checked ~ * .etfview{display:none}
 /* 導覽子項隨分頁切換：各分頁顯示各自專屬導覽 */
-#mkt-macro:checked ~ .topbar .tb-nav-fund,#mkt-etf:checked ~ .topbar .tb-nav-fund{display:none}
-#mkt-tw:checked ~ .topbar .tb-nav-macro,#mkt-gl:checked ~ .topbar .tb-nav-macro,#mkt-etf:checked ~ .topbar .tb-nav-macro{display:none}
-#mkt-macro:checked ~ .topbar .tb-nav-etf,#mkt-tw:checked ~ .topbar .tb-nav-etf,#mkt-gl:checked ~ .topbar .tb-nav-etf{display:none}
+#mkt-macro:checked ~ .topbar .tb-nav-fund,#mkt-etf:checked ~ .topbar .tb-nav-fund,#mkt-mkt:checked ~ .topbar .tb-nav-fund{display:none}
+#mkt-tw:checked ~ .topbar .tb-nav-macro,#mkt-gl:checked ~ .topbar .tb-nav-macro,#mkt-etf:checked ~ .topbar .tb-nav-macro,#mkt-mkt:checked ~ .topbar .tb-nav-macro{display:none}
+#mkt-macro:checked ~ .topbar .tb-nav-etf,#mkt-tw:checked ~ .topbar .tb-nav-etf,#mkt-gl:checked ~ .topbar .tb-nav-etf,#mkt-mkt:checked ~ .topbar .tb-nav-etf{display:none}
+/* 市場分頁（2026-12-09）：整頁在框裡，其他分頁的內容與頁尾都收起來；第二列換成台股｜美股四個指數 */
+.tb-nav.tb-nav-mkt,.mktview{display:none}
+#mkt-mkt:checked ~ .topbar .tb-nav-mkt{display:flex}
+#mkt-mkt:checked ~ .mktview{display:block}
+#mkt-mkt:checked ~ .wrap,#mkt-mkt:checked ~ .backtop,#mkt-mkt:checked ~ .rprog{display:none}
+.mktview iframe{display:block;width:100%;border:0;min-height:320px;background:var(--bg)}
+.mktload{color:var(--mut);font-size:13px;padding:16px 18px;max-width:1240px;margin:0 auto}
+.tb-nav button.sl{border:0;background:none;font:inherit;font-size:13.5px}
+.tb-nav .sl.on{color:var(--acc);background:var(--card2);font-weight:700}
 /* 主分頁＝文字頁籤＋底線（富途式），去掉框與填色 */
 .mkswitch{display:flex;gap:4px;border:0;background:none;border-radius:0;padding:0}
 .mk{background:transparent;color:var(--mut);border:0;border-radius:0;padding:7px 10px 9px;cursor:pointer;font-size:16px;font-weight:800;user-select:none;transition:color .15s,box-shadow .15s}
@@ -2380,17 +2403,26 @@ a{color:var(--acc)} code{background:var(--inset);padding:1px 6px;border-radius:5
 #mkt-macro:checked ~ .topbar .mk[for="mkt-macro"],
 #mkt-tw:checked ~ .topbar .mk[for="mkt-tw"],
 #mkt-gl:checked ~ .topbar .mk[for="mkt-gl"],
-#mkt-etf:checked ~ .topbar .mk[for="mkt-etf"]{background:none;color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+#mkt-etf:checked ~ .topbar .mk[for="mkt-etf"],
+#mkt-mkt:checked ~ .topbar .mk[for="mkt-mkt"]{background:none;color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
 /* ⓪ topbar */
 .topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(20,50,100,.06)}
-.tb-in{max-width:1240px;margin:0 auto;padding:9px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tb-in{max-width:1240px;margin:0 auto;padding:9px 18px 4px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tb-in2{max-width:1240px;margin:0 auto;padding:0 18px 6px;display:flex;align-items:center;min-height:32px}
+.tb-tools{margin-left:auto;display:flex;align-items:center;gap:6px}
+@media(max-width:720px){
+  /* 手機（2026-12-09 示意圖）：第一行品牌＋列印鈕，第二行五個分頁，第三行小目錄 */
+  .tb-in{row-gap:2px;padding-bottom:2px}
+  .tb-tools{order:1}.mkswitch{order:2;width:100%;justify-content:space-between}
+  .mk{padding:6px 8px 8px}
+}
 .tb-brand{font-weight:800;font-size:16px;color:#0b4f9e;letter-spacing:.02em}
 .tb-meta{color:var(--mut);font-size:11.5px}
 .tb-lamp{font-size:11.5px;color:var(--mut);display:inline-flex;align-items:center;gap:5px}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .dot.ok{background:#34c07c;box-shadow:0 0 5px rgba(52,192,124,.7)}
 .dot.err{background:#e5534b}.dot.off{background:#8fa1bd}
-.tb-nav{margin-left:auto;display:flex;gap:2px;flex-wrap:wrap}
+.tb-nav{display:flex;gap:2px;flex-wrap:wrap}
 .tb-nav a{color:var(--ink2);text-decoration:none;font-size:13.5px;padding:5px 9px;border-radius:0;background:none;border:0;transition:color .15s}
 .tb-nav a:hover{color:var(--acc)}
 /* ── 分頁內各段（2026-09-24 使用者：「要點才會出現對應資訊不好用」）──
@@ -2986,13 +3018,35 @@ a.fntag:hover{color:var(--acc);text-decoration:underline;text-underline-offset:2
 
 _JS = r"""
 // 台股/全球切換本體為純 CSS radio（JS 停用也能按）；JS 只負責記住選擇＋錨點自動切換
-function curMkt(){for(const m of['macro','tw','gl','etf']){const r=document.getElementById('mkt-'+m);
-  if(r&&r.checked)return m}return 'tw'}
+function curMkt(){for(const m of['mkt','macro','tw','gl','etf']){const r=document.getElementById('mkt-'+m);
+  if(r&&r.checked)return m}return 'macro'}
 function setMkt(m){document.getElementById('mkt-'+m).checked=true;
   try{localStorage.setItem('mkt',m)}catch(e){}}
 document.querySelectorAll('.mkradio').forEach(r=>r.addEventListener('change',()=>{
   try{localStorage.setItem('mkt',curMkt())}catch(e){}}));
 (function(){try{const m=localStorage.getItem('mkt');if(m)setMkt(m)}catch(e){}})();
+// 市場分頁（2026-12-09）：點到才下載框裡的市場頁（x9m.html／x9mu.html）；框高＝視窗扣掉頂欄，捲動在框裡；
+// 第二列切台股／美股四個指數：美股之間按框裡（已藏起來的）那排按鈕換指數，不重新下載整頁
+(function(){const f=document.getElementById('mktf'),r=document.getElementById('mkt-mkt');if(!f||!r)return;
+  const ld=document.getElementById('mktload');let cur=null;
+  try{cur=localStorage.getItem('mktix')}catch(e){}
+  if(!/^(tw|spx|ixic|ndx|sox)$/.test(cur||''))cur='tw';
+  const url=k=>k==='tw'?'x9m.html':'x9mu.html#ix='+k;
+  const mark=()=>document.querySelectorAll('.tb-nav-mkt .sl').forEach(b=>b.classList.toggle('on',b.dataset.mix===cur));
+  function fit(){if(!r.checked)return;const top=f.getBoundingClientRect().top;
+    f.style.height=Math.max(320,innerHeight-Math.max(0,top))+'px'}
+  function wait(){if(ld)ld.hidden=false;f.addEventListener('load',()=>{if(ld)ld.hidden=true;fit()},{once:true})}
+  function load(){if(!f.getAttribute('src')){wait();f.src=url(cur)}mark();fit()}
+  function go(k){if(k===cur&&f.getAttribute('src'))return;cur=k;mark();
+    try{localStorage.setItem('mktix',k)}catch(e){}
+    let d=null;try{d=f.contentDocument}catch(e){}
+    if(k!=='tw'&&d&&/x9mu\.html$/.test(d.location.pathname)){
+      const b=d.querySelector('.ixsw button[data-ix="'+k+'"]');if(b){b.click();return}}
+    wait();f.src=url(k)}
+  document.querySelectorAll('.tb-nav-mkt .sl').forEach(b=>b.addEventListener('click',()=>go(b.dataset.mix)));
+  r.addEventListener('change',()=>{if(r.checked)setTimeout(load,0)});
+  addEventListener('resize',fit);
+  if(r.checked)load();})();
 // 錨點捲動精準化：sticky 頂欄在窄幕會折 2~3 行，固定 64px 偏移會蓋住目標——
 // 量實際高度寫入 --tbh（載入/縮放/分頁切換都重算）
 (function(){const tb=document.querySelector('.topbar');
@@ -3524,7 +3578,8 @@ def render() -> str:
                              default="") or None, 2, True),
         ("總經・籌碼數據", mc_asof, 4),
     ] + ([("多期報酬(鉅亨)", ret_asof, 3, True)] if ret_asof else []),
-        extra=_cal_late_chip(cal_late_count(cal, clock.today_tw())))
+        extra=(_meta_chips(banned, bool(news or tw or macro), as_of) + " "
+               + _cal_late_chip(cal_late_count(cal, clock.today_tw()))))
 
     # ① 今日重點（雙視圖）；台股盤前速覽自新聞頭段抽出、直接顯示於此（不再埋於收合塊）
     premkt_md, tw_md_news = _extract_premarket(tw_md)
@@ -3666,8 +3721,9 @@ def render() -> str:
 <title>復華基金雷達 · 台股/全球雙視圖</title>
 <style>{_CSS}{printview.CSS}</style></head>
 <body>
-<input class="mkradio" type="radio" name="mkt" id="mkt-macro">
-<input class="mkradio" type="radio" name="mkt" id="mkt-tw" checked>
+<input class="mkradio" type="radio" name="mkt" id="mkt-mkt">
+<input class="mkradio" type="radio" name="mkt" id="mkt-macro" checked>
+<input class="mkradio" type="radio" name="mkt" id="mkt-tw">
 <input class="mkradio" type="radio" name="mkt" id="mkt-gl">
 <input class="mkradio" type="radio" name="mkt" id="mkt-etf">
 <input class="secradio" type="radio" name="secf" id="sec-brief" checked>
@@ -3683,7 +3739,8 @@ def render() -> str:
 <input class="secradio" type="radio" name="sece" id="sec-ewatch">
 <input class="secradio" type="radio" name="sece" id="sec-edet">
 <div class="rprog" id="rprog"></div>
-{_topbar(banned, bool(news or tw or macro), as_of, now)}
+{_topbar()}
+<div class="mktview"><div class="mktload" id="mktload">市場頁載入中…</div><iframe id="mktf" title="市場" data-src="x9m.html"></iframe></div>
 <div class="wrap">
 {sec_fresh}
 <div class="macroview">
@@ -3708,7 +3765,7 @@ def render() -> str:
   基金投資有風險，申購前應詳閱公開說明書／投資人須知；過去績效不代表未來表現，淨值可能因市場變動而上下。
   境外基金涉及匯率與國際市場風險；使用衍生性商品者另涉及槓桿、流動性與對手風險。
   投資人申購本基金係持有基金受益憑證，非本文提及之投資資產或標的。
-  本版本不呈現「每天持股變化」（共同基金無逐日持股張數）。<a class="fx" href="x9m.html" aria-label="·">·</a>
+  本版本不呈現「每天持股變化」（共同基金無逐日持股張數）。<a class="fx" href="x9op.html" aria-label="·">·</a>
 </div>
 </div>
 {sec_print}
