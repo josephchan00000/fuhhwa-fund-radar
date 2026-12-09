@@ -199,7 +199,7 @@ EMBED_JS = ('(function(){if(window.self===window.top)return;var d=document.docum
               'if(!a||a.target)return;var u;try{u=new URL(a.getAttribute("href"),location.href)}catch(x){return}'
               'if(u.origin!==location.origin||u.pathname!==location.pathname)a.target="_top"},true)})();')
 NAV_HEAD = NAV_HEAD.replace("</script>", EMBED_JS + "</script>")   # 框裡的處理併進記住上次位置那一段（同一個 <script>）
-EMBED_CSS = ".inop .apptab,.inop .top>.back,.inop .top .thm,.inop .opq{display:none}.inop .top{padding-top:6px}"
+EMBED_CSS = ".inop .apptab,.inop .top>.back,.inop .top .thm,.inop .opq,.inop .ixsw{display:none}.inop .top{padding-top:6px}"   # 主頁市場分頁：市場切換在主頁第二列（2026-12-09）
 
 
 def finish(page: str, note: str = "") -> str:
