@@ -23,6 +23,11 @@ OUT = ROOT / "dashboard" / "index.html"
 
 def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from arm.lab import mktsum
+        msum0 = mktsum.load()
+    except Exception:                                     # noqa: BLE001
+        msum0 = None
     OUT.write_text(fund_dashboard.render(), encoding="utf-8")
     print(f"[儀表板] 已寫入 {OUT}")
     # 籌碼雷達獨立頁（dashboard/x9.html＋個股走勢序列 x9s.json；主頁頁尾右下角小點進入）。失敗不影響主頁。
@@ -46,6 +51,14 @@ def main() -> None:
         print(f"[美股景氣] {'已更新' if changed else '無變更'} {heatpage_us.OUT}")
     except Exception as e:                                # noqa: BLE001
         print(f"[美股景氣] 建頁失敗（不影響其他頁）：{type(e).__name__}: {e}")
+    # 主頁列印版的「市場位階與雷達」讀市場頁剛存的摘要（arm/lab/mktsum.py；2026-12-09）——市場頁在主頁之後才建，摘要有變就再寫一次主頁
+    try:
+        from arm.lab import mktsum
+        if mktsum.load() != msum0:
+            OUT.write_text(fund_dashboard.render(), encoding="utf-8")
+            print(f"[儀表板] 市場位階摘要更新，重寫 {OUT}")
+    except Exception as e:                                # noqa: BLE001
+        print(f"[儀表板] 重寫失敗（沿用前面寫的主頁）：{type(e).__name__}: {e}")
     # 泡沫頁 dashboard/x9b.html：2026-10-23 起是轉址頁（泡沫在市場頁最下面、驗證與方法在研究紀錄頁；docs/lab_ia_v5_plan.md）。分開建、分開失敗。
     try:
         from arm.lab import bubpage

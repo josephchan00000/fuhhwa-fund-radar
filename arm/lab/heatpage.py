@@ -395,6 +395,11 @@ def view(B: dict | None = None, R: dict | None = None) -> dict:
         out["viz"] = VZ.pack(B, out)
         out["sigitems"] = VZ.sig_items(B, out)     # 訊號總覽「依指標」的現在（docs/lab_sigview_plan.md）
         out["ks"] = VZ.key_states(B, out, we)
+        try:                                       # 主頁列印版「市場位階與雷達」的摘要（arm/lab/mktsum.py；2026-12-09）
+            from . import mktsum
+            out["psum"] = mktsum.summarize(out)
+        except Exception as e:                     # noqa: BLE001 —— 算不出來：列印版那一塊少這個市場，頁面照建
+            print(f"[市場頁] 列印摘要算不出來：{type(e).__name__}: {e}")
     return out
 
 
@@ -1407,6 +1412,9 @@ def build(out: Path = OUT, data_out: Path = OUT_DATA) -> bool:
         from . import mpos
         mpos.record(V["mpos"], mpos.read_log(mpos.log_path("tw")), mpos.log_path("tw"))
         mpos.publish(V.get("mpos_detail") or {}, V.get("mpos_csv") or "")     # 研究紀錄頁的算式、每天的數字（CSV）
+    if out == OUT and V.get("psum"):                      # 主頁列印版的摘要（arm/lab/mktsum.py）
+        from . import mktsum
+        mktsum.save({"tw": V["psum"]})
     return HC.write(HC.build_data(B, R), data_out) or changed
 
 
