@@ -9,7 +9,7 @@ from datetime import date
 from arm import etfwatch, fund_dashboard as fd, fund_insights, fund_intro, macrochips
 from arm import printview as pv
 
-_SECS = ("p-cal", "p-mkt", "p-ov", "p-news", "p-ret")
+_SECS = ("p-cal", "p-mkt", "p-pos", "p-ov", "p-news", "p-ret")
 
 
 def _tree(html: str) -> str:
@@ -153,3 +153,55 @@ def test_market_block_subrows_and_stale_guard():
     stale = pv._etf_chg({"chg_pct": 2.07, "as_of": "2026-09-02", "perf_asof": "2026-09-01"})
     assert "⚠" in stale and "2.07" not in stale
     assert "+2.07%" in pv._etf_chg({"chg_pct": 2.07, "as_of": "2026-09-02", "chg_asof": "2026-09-02"})
+
+
+_MSUM = {
+    "tw": {"mk": "tw", "asof": "2026-12-08", "px": "加權指數", "close": 38976.81, "t": "2026-12-08",
+           "dims": [{"n": "基本面", "s": 91.3, "a": 93.2, "b": "過熱"}, {"n": "籌碼", "s": 51.4, "a": 50.8, "b": "中性"},
+                    {"n": "全球資金", "s": 14.1, "a": 15.5, "b": "過冷"}, {"n": "台灣資金", "s": 25.4, "a": 26.9, "b": "偏冷"},
+                    {"n": "技術", "s": 13.0, "a": 22.1, "b": "過冷"}],
+           "mpos": {"d": "2026-12-08", "v": 0.5, "lab": "極端低位", "prev": 0.5, "w4": 1.0,
+                    "g": [{"n": "價格位置", "s": 9.7, "b": "過冷", "none": False}, {"n": "廣度", "s": 25.4, "b": "偏冷", "none": False}]},
+           "dd": {"peak": "2026-10-06", "pct": -21.8, "bottom": "落底訊號 7／10 出現"},
+           "bub": {"L": 2, "n": "漲勢過熱"}, "ind": "產業泡沫 2 金融保險", "mr": "融資維持率 160.9%",
+           "th": [{"n": "短線", "h": "1 個月", "w": 30, "u": 9, "unit": "個", "lean": "even"},
+                  {"n": "長線", "h": "12 個月", "w": 19, "u": 14, "unit": "個", "lean": "warn"}]},
+    "spx": {"mk": "spx", "asof": "2026-12-08", "px": "S&P 500", "close": 7257.08, "t": "2026-12-08",
+            "dims": [{"n": "基本面", "s": 56.2, "a": 55.0, "b": "中性"}, {"n": "資金", "s": None, "a": None, "b": None}],
+            "mpos": {"d": "2026-12-08", "v": 3.1, "lab": "中間", "prev": 3.0, "w4": 4.0, "g": []}, "dd": {"dd60": -7.2}},
+}
+
+
+def test_position_block_tw_radar_and_us_rows():
+    """③ 市場位階與雷達（2026-12-09 使用者：「每日列印的時候也幫我把市場頁最重要的雷達面向跟重要指標重點列出來」；
+    選了放在盤勢總覽前面、台股畫面向雷達、美股各一行）：資料＝市場頁存的摘要（arm/lab/mktsum.py）。"""
+    h = pv.position_block(_MSUM, date(2026, 12, 9))
+    assert 'id="p-pos"' in h and "③ 市場位階與雷達" in h and "資料到 12/08" in h
+    assert h.count('class="pr-radar"') == 1 and h.count("<polygon") == 5 + 2       # 五圈＋一週前＋現在
+    assert "var(" not in h                                                        # SVG 不靠 CSS 變數（列印固定顏色）
+    for s in ("加權指數 38,977", "比 10/06 高點 -21.8%", "落底訊號 7／10 出現", "股市位階 0.5", "極端低位",
+              "昨天 0.5・20 個交易日前 1", "基本面", "（-2）", "（-9）", "警示 30・偏多 9", "偏警示",
+              "泡沫 2 漲勢過熱", "產業泡沫 2 金融保險", "融資維持率 160.9%"):
+        assert s in h, s
+    assert "<b>S&amp;P 500</b>" in h and "7,257" in h and "<b>3.1</b> 中間" in h and "-7.2%" in h
+    assert "⚠ 過期" not in h
+    assert "⚠ 過期" in pv.position_block(_MSUM, date(2026, 12, 31))               # 市場頁停更：標過期
+    assert "還沒有產生" in pv.position_block({}) and 'id="p-pos"' in pv.position_block(None)
+    assert "一段大跌中" not in pv.position_block({"spx": _MSUM["spx"]})            # 只有美股：不出台股那一段
+
+
+def test_print_order_puts_position_before_overview():
+    tree = _tree(fd.render())
+    ids = [m.group(1) for m in re.finditer(r'<section class="pr-sec[^"]*" id="(p-[a-z]+)"', tree)]
+    assert ids == list(_SECS), ids
+
+
+def test_mktsum_save_merges_markets(tmp_path):
+    from arm.lab import mktsum
+    f = tmp_path / "s.json"
+    assert mktsum.save({"tw": {"a": 1}}, f) and mktsum.load(f) == {"tw": {"a": 1}}
+    assert mktsum.save({"spx": {"b": 2}, "ixic": None}, f)
+    assert mktsum.load(f) == {"tw": {"a": 1}, "spx": {"b": 2}}                    # 台股、美股分開寫，互不蓋掉
+    assert not mktsum.save({"spx": {"b": 2}}, f)                                  # 沒變不改寫
+    assert not mktsum.save({"spx": None}, f) and mktsum.load(tmp_path / "x.json") == {}
+    assert mktsum._txt('<span class="a"><b>融資維持率</b> 160.9&#37;</span>') == "融資維持率 160.9%"

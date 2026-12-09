@@ -208,6 +208,15 @@ def _pct_span(v: float | None, digits: int = 2, chip: bool = False, unit: str = 
 
 # ── ⓪ Sticky 頂欄（含台股/全球切換） ─────────────────────────
 
+def _mkt_sum() -> dict:
+    """列印版「市場位階與雷達」的資料：市場頁建頁時存的摘要（arm/lab/mktsum.py）；讀不到回 {}。"""
+    try:
+        from .lab import mktsum
+        return mktsum.load()
+    except Exception:                                    # noqa: BLE001 —— 列印版那一塊寫「還沒有資料」
+        return {}
+
+
 def _meta_chips(banned_hits: list[str], has_news: bool, as_of: str) -> str:
     """持股基準與合規燈（2026-12-09 起從頂欄移到「網頁更新時間」那一列，頂欄只留分頁與列印）。"""
     if not has_news:
@@ -3717,6 +3726,7 @@ def render() -> str:
         # 報告順序＝使用者列舉的「總經、台股、全球」；同分時依此排（printview.pick_cards）
         "lanes": [("macro", "總經", macro_md), ("tw", "台股", tw_md), ("us", "美股", us_md)],
         "rows_tw": rows_tw, "rows_gl": rows_gl, "marks": leaders, "etf_doc": etf_doc,
+        "msum": _mkt_sum(),                          # ③ 市場位階與雷達（市場頁建頁時存的摘要；2026-12-09）
     })
     pvbar = ('<div class="pvbar"><span class="pvt">列印版預覽（A4 直式；實際分頁以列印對話框為準）</span>'
              f'<button type="button" id="pvprint">{_ic("printer", plain=True)} 列印／存 PDF</button>'

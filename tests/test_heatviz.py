@@ -228,6 +228,8 @@ def test_us_page_items_use_us_wording():
     assert page.count('<script type="application/json" class="hviz">') == 1           # 頁面只放預設指數的雷達資料
     assert sum(d.get("main", "").count('<script type="application/json" class="hviz">') for d in panes.values()) == len(U.INDEX_ORDER) - 1
     assert "來源：證交所" not in page and all("來源：證交所" not in d["tpl"] for d in panes.values())   # 台股項目的來源表不用在美股頁
+    ps = {k: P0.get("psum") for k, P0 in pages.items()}                       # 列印版摘要：每個指數各一份，名稱是美股的
+    assert all(v and v["mk"] == k and "台灣資金" not in [d["n"] for d in v["dims"]] for k, v in ps.items()), ps
     assert S.MARKET == "tw" and P.MK["mkt"] == "台股"
 
 

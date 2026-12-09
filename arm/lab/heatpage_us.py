@@ -135,6 +135,7 @@ def index_page(idx: str, B: dict, R: dict) -> dict:
     if V.get("mpos"):
         P["mpos"] = V["mpos"]                             # 股市位階（build 拿去記公布的數字、寫算式與 CSV，再拿掉）
         P["mpos_detail"], P["mpos_csv"] = V.get("mpos_detail") or {}, V.get("mpos_csv") or ""
+    P["psum"] = V.get("psum")                             # 主頁列印版的摘要（arm/lab/mktsum.py；build 拿去存，再拿掉）
     return P
 
 
@@ -338,18 +339,22 @@ def build(out: Path = OUT, data_dir: Path | None = None) -> bool:
     D = CU.load()
     SH = CU.shared(D)
     RA = load_research()
-    pages, changed = {}, False
+    pages, changed, psum = {}, False, {}
     for idx in U.INDEX_ORDER:
         B = CU.build(idx, D, SH)
         R = ((RA.get("idx") or {}).get(idx)) or {}
         pages[idx] = index_page(idx, B, R)
         X = pages[idx].pop("mpos", None)
         det, csv = pages[idx].pop("mpos_detail", None), pages[idx].pop("mpos_csv", None)
+        psum[idx] = pages[idx].pop("psum", None)
         if out == OUT and X:                              # 股市位階：正式頁才記「公布的數字」、寫算式與每天的數字（arm/lab/mpos.py）
             from . import mpos
             mpos.record(X, mpos.read_log(mpos.log_path(idx)), mpos.log_path(idx))
             mpos.publish(det or {}, csv or "")
         changed = HC.write(chart_data(idx, B, R), data_dir / data_name(idx)) or changed
+    if out == OUT:                                        # 主頁列印版的摘要（arm/lab/mktsum.py）：正式頁才寫
+        from . import mktsum
+        mktsum.save(psum)
     html, P = assemble(pages)
     for name, d in P.items():
         changed = HC.write(d, data_dir / name) or changed

@@ -467,3 +467,14 @@ def test_bubble_dimension_moved_to_bubble_page(built):
     assert "x9b.html" not in page2
     for w in BANNED:
         assert w not in page2, w
+
+
+def test_view_has_print_summary(built):
+    """主頁列印版「市場位階與雷達」的摘要（arm/lab/mktsum.py；2026-12-09）：五個面向、和一週前比、今天的訊號。"""
+    _, _, V, _ = built
+    s = V["psum"]
+    assert s["mk"] == "tw" and s["asof"] == V["asof"] and s["px"] == "加權指數"
+    assert [d["n"] for d in s["dims"]] == ["基本面", "籌碼", "全球資金", "台灣資金", "技術"]
+    assert all(set(d) == {"n", "s", "a", "b"} for d in s["dims"])
+    import json
+    json.dumps(s, ensure_ascii=False)                                         # 存得進 JSON

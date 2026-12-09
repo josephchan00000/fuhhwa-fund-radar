@@ -3,17 +3,18 @@
 為什麼是獨立的 #print 樹、而不是把螢幕版硬套 @media print：
   螢幕版是四分頁×二級分段的 radio 切換（display:none）、新聞卡 <details> 預設收合、
   表格橫向捲動、方塊圖／社群等大量非列印內容——直接列印只會印出「當下那一段」
-  （實測現行頁面 print 只有 2 頁、多半空白）。列印版另建一份精簡 DOM：只放五組重點資訊，
+  （實測現行頁面 print 只有 2 頁、多半空白）。列印版另建一份精簡 DOM：只放六組重點資訊，
   資料全部沿用 fund_dashboard.render() 已載入的物件，零新增抓取、零外部請求。
 
 版面（A4 直式、邊界 8–10mm；字 7–8.5pt——使用者：「我可以接受字很小只要清楚就好」）：
   第 1 頁      ① 本週行事曆 ＋ ② 市場數據追蹤（兩塊各自 break-inside:avoid；行事曆過長時 ② 整塊順延）
-  第 2 頁起    ③ 盤勢總覽（總經／台股／全球三欄並排、一整塊不切）
-               ④ 重要度 8 分以上新聞（三報合併；**每報至少 1 則**——該報當天沒有 8 分卡時補其最高分
+  第 2 頁起    ③ 市場位階與雷達（2026-12-09：台股雷達＋重點、美股四個指數各一行；資料＝arm/lab/mktsum.py）
+               ④ 盤勢總覽（總經／台股／全球三欄並排、一整塊不切）
+               ⑤ 重要度 8 分以上新聞（三報合併；**每報至少 1 則**——該報當天沒有 8 分卡時補其最高分
                  事件卡並標灰章「本報最高 N 分」；每卡不切、卡與卡之間可換頁）
-  最後一頁     ⑤ 基金・ETF 報酬率：break-before:page 獨立一頁，基金（左）／ETF（右）並排，
+  最後一頁     ⑥ 基金・ETF 報酬率：break-before:page 獨立一頁，基金（左）／ETF（右）並排，
                字級依單側列數自動收斂（fit_pt）確保一頁塞得下（使用者：「這個單獨全部擠在一頁」）。
-「同一資訊不可切到兩頁」＝ CSS break-inside:avoid（區塊／卡片／表格）＋ 只在 ⑤ 前強制分頁，
+「同一資訊不可切到兩頁」＝ CSS break-inside:avoid（區塊／卡片／表格）＋ 只在 ⑥ 前強制分頁，
   不靠固定高度；區塊塞不進本頁餘白時整塊順延到下一頁。
 輸出 PDF ＝ 頂欄「列印／PDF」→ window.print() → 瀏覽器對話框選「儲存為 PDF」（桌機／Android
   Chrome／iOS Safari 皆走此路，零外掛、CJK 字型由瀏覽器處理）；「預覽」把同一份版面以 A4 寬度
@@ -209,7 +210,152 @@ def market_block(mc: dict | None) -> str:
     return _section("p-mkt", title, f'抓取 {_esc(mc.get("as_of") or "—")}', body)
 
 
-# ── ③ 盤勢總覽（總經／台股／全球三欄） ──────────────────────────
+# ── ③ 市場位階與雷達（2026-12-09；資料＝市場頁建頁時存的摘要 arm/lab/mktsum.py） ──
+
+_ZCLS = {"過冷": "z0", "偏冷": "z1", "中性": "z2", "偏熱": "z3", "過熱": "z4"}
+_LEAN = {"up": "偏多", "warn": "偏警示", "even": "差不多"}
+
+
+def _n0(x) -> str:
+    return "—" if x is None else f"{x:.0f}"
+
+
+def _score(s, b) -> str:
+    """分數＋區（過冷…過熱），依區上色；沒有分數寫 —。"""
+    if s is None:
+        return '<span class="na">—</span>'
+    return f'<b class="pr-z {_ZCLS.get(b, "z2")}">{_n0(s)}</b><span class="pr-zb">{_esc(b or "")}</span>'
+
+
+def _chg(s, a) -> str:
+    """和一週前比（四捨五入到整數；沒有就不寫）。"""
+    if s is None or a is None:
+        return ""
+    d = round(s) - round(a)
+    return f'<span class="pr-zc">（{"+" if d > 0 else ""}{d}）</span>' if d else '<span class="pr-zc">（0）</span>'
+
+
+def radar_svg(dims: list[dict], w: int = 230, h: int = 150) -> str:
+    """面向雷達（列印用，固定顏色不靠 CSS 變數）：0～100 五圈、現在＝藍色實心、一週前＝灰色虛線。
+    有面向沒有分數時那一軸畫在 0、標「—」。"""
+    import math
+    n = len(dims)
+    if n < 3:
+        return ""
+    cx, cy, r = w / 2, h / 2 + 4, h / 2 - 22            # 左右留寬給「台灣資金 25」這類標籤（2026-12-09 首版 150 寬被切掉）
+    ang = [-math.pi / 2 + 2 * math.pi * i / n for i in range(n)]
+    pt = lambda i, v: (cx + r * (v or 0) / 100 * math.cos(ang[i]), cy + r * (v or 0) / 100 * math.sin(ang[i]))  # noqa: E731
+    poly = lambda vs: " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt(i, v) for i, v in enumerate(vs)))  # noqa: E731
+    rings = "".join(f'<polygon points="{poly([lv] * n)}" fill="none" stroke="#d5dbe4" stroke-width=".6"/>'
+                    for lv in (20, 40, 60, 80, 100))
+    axes = "".join(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{pt(i, 100)[0]:.1f}" y2="{pt(i, 100)[1]:.1f}" '
+                   'stroke="#d5dbe4" stroke-width=".6"/>' for i in range(n))
+    ago = [d.get("a") for d in dims]
+    old = (f'<polygon points="{poly(ago)}" fill="none" stroke="#8a94a6" stroke-width="1" stroke-dasharray="3 2"/>'
+           if all(a is not None for a in ago) else "")
+    now = f'<polygon points="{poly([d.get("s") for d in dims])}" fill="#2563c9" fill-opacity=".22" stroke="#2563c9" stroke-width="1.4"/>'
+    labs = []
+    for i, d in enumerate(dims):
+        x, y = pt(i, 118)
+        anc = "middle" if abs(x - cx) < 4 else ("start" if x > cx else "end")
+        labs.append(f'<text x="{x:.1f}" y="{y + 3:.1f}" text-anchor="{anc}" font-size="8.5" fill="#222">{_esc(d["n"])}'
+                    f'<tspan font-weight="800" fill="#173460"> {_n0(d.get("s"))}</tspan></text>')
+    return (f'<svg class="pr-radar" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
+            f'aria-label="面向雷達">{rings}{axes}{old}{now}{"".join(labs)}</svg>')
+
+
+def _dd_line(s: dict) -> str:
+    dd = s.get("dd") or {}
+    if dd.get("peak"):
+        return (f'一段大跌中：比 {_esc(_mmdd(dd["peak"]))} 高點 {dd["pct"]:+.1f}%'
+                + (f'　{_esc(dd["bottom"])}' if dd.get("bottom") else ""))
+    if dd.get("dd60") is not None:
+        return f'離 60 日高點 {dd["dd60"]:+.1f}%'
+    return ""
+
+
+def _close(s: dict) -> str:
+    c = s.get("close")
+    return "—" if c is None else f"{c:,.2f}" if c < 1000 else f"{c:,.0f}"
+
+
+def _tw_lines(s: dict) -> str:
+    rows = []
+    head = f'<b>{_esc(s.get("px") or "加權指數")} {_close(s)}</b>（{_esc(_mmdd(s.get("t")))} 收盤）'
+    dd = _dd_line(s)
+    rows.append(head + (f'　{dd}' if dd else ""))
+    m = s.get("mpos")
+    if m:
+        sub = "・".join(x for x in (f'昨天 {m["prev"]:g}' if m.get("prev") is not None else "",
+                                   f'20 個交易日前 {m["w4"]:g}' if m.get("w4") is not None else "") if x)
+        rows.append(f'<b>股市位階 {m["v"]:g}</b>／10 <b class="pr-pos">{_esc(m["lab"])}</b>'
+                    + (f'<span class="pr-zc">（{sub}）</span>' if sub else ""))
+        gs = "｜".join(f'{_esc(g["n"])} ' + ("沒有算分的項目" if g.get("none") else _score(g.get("s"), g.get("b")))
+                      for g in m.get("g") or [])
+        if gs:
+            rows.append(f'<span class="pr-lab">四組</span>{gs}')
+    fs = "｜".join(f'{_esc(d["n"])} {_score(d.get("s"), d.get("b"))}{_chg(d.get("s"), d.get("a"))}' for d in s.get("dims") or [])
+    if fs:
+        rows.append(f'<span class="pr-lab">五個面向</span>{fs}<span class="pr-zc">　括號＝和一週前比</span>')
+    th = s.get("th") or []
+    if th:
+        ts = "｜".join(f'{_esc(t["n"])}（{_esc(t["h"])}）警示 {t.get("w") or 0}・偏多 {t.get("u") or 0}　'
+                      f'<b>{_esc(_LEAN.get(t.get("lean")) or "中性")}</b>' for t in th)
+        rows.append(f'<span class="pr-lab">今天的訊號</span>{ts}')
+    extra = []
+    if s.get("bub"):
+        extra.append(f'泡沫 {s["bub"]["L"]} {_esc(s["bub"]["n"])}')
+    extra += [_esc(s[k]) for k in ("ind", "mr") if s.get(k)]
+    if extra:
+        rows.append("｜".join(extra))
+    return "".join(f'<div class="pr-pl">{r}</div>' for r in rows)
+
+
+def _us_table(S: dict) -> str:
+    from .lab import mktsum
+    us = [S[k] for k in mktsum.ORDER[1:] if S.get(k)]
+    if not us:
+        return ""
+    names = [d["n"] for d in us[0].get("dims") or []]
+    head = ('<th class="l">美股</th><th>收盤</th><th class="l">股市位階</th>'
+            + "".join(f'<th class="l">{_esc(n)}</th>' for n in names) + '<th class="l">離高點</th>')
+    body = []
+    for s in us:
+        m = s.get("mpos") or {}
+        pos = f'<b>{m["v"]:g}</b> {_esc(m.get("lab") or "")}' if m.get("v") is not None else "—"
+        ds = {d["n"]: d for d in s.get("dims") or []}
+        cells = "".join(f'<td class="l">{_score((ds.get(n) or {}).get("s"), (ds.get(n) or {}).get("b"))}</td>' for n in names)
+        dd = s.get("dd") or {}
+        ddt = (f'大跌中 {dd["pct"]:+.1f}%' if dd.get("peak") else
+               f'{dd["dd60"]:+.1f}%' if dd.get("dd60") is not None else "—")
+        body.append(f'<tr><td class="l"><b>{_esc(s.get("px") or s.get("mk"))}</b></td><td>{_close(s)}</td>'
+                    f'<td class="l">{pos}</td>{cells}<td class="l">{_esc(ddt)}</td></tr>')
+    return (f'<table class="pr-tbl pr-ust"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>')
+
+
+def position_block(S: dict | None, today: date | None = None) -> str:
+    """③ 市場位階與雷達：台股（雷達＋位階、四組、五個面向、今天的訊號、泡沫與融資維持率）＋美股四個指數各一行。
+    只搬市場頁的讀數（只描述現在在哪裡）；摘要檔讀不到時整塊寫「還沒有資料」。"""
+    title = "③ 市場位階與雷達"
+    S = S or {}
+    tw = S.get("tw")
+    if not tw and not any(S.get(k) for k in ("spx", "ixic", "ndx", "sox")):
+        return _section("p-pos", title, "", '<div class="pr-empty">市場頁的摘要還沒有產生</div>')
+    d = (tw or {}).get("asof") or next((S[k]["asof"] for k in ("spx", "ixic", "ndx", "sox") if S.get(k)), "")
+    stale = fd._md_stale_badge(d, today) if d else ""
+    sub = f'資料到 {_esc(_mmdd(d))}{stale}・市場頁的讀數，只描述現在在哪裡'
+    top = ""
+    if tw:
+        top = (f'<div class="pr-pos2"><div class="pr-rad">{radar_svg(tw.get("dims") or [])}'
+               '<div class="pr-rleg"><i class="nw"></i>現在　<i class="ag"></i>一週前</div></div>'
+               f'<div class="pr-pls"><div class="pr-sub">台股</div>{_tw_lines(tw)}</div></div>')
+    us = _us_table(S)
+    return _section("p-pos", title, sub, top + (f'<div class="pr-sub">美股四個指數</div>{us}' if us else "")
+                    + '<div class="pr-note">分數 0～100（和自己過去比的排名）：過冷・偏冷・中性・偏熱・過熱；股市位階 0～10。'
+                    '今天的訊號＝亮著的訊號數。完整內容見網頁「市場」分頁。</div>')
+
+
+# ── ④ 盤勢總覽（總經／台股／全球三欄） ──────────────────────────
 
 _US_TRADE = re.compile(r"對應美股交易日\s*(\d{4})[/-](\d{1,2})[/-](\d{1,2})")
 
@@ -235,11 +381,11 @@ def overview_block(cols: list[tuple]) -> str:
         body = f'<div class="pr-doc">{fd._md(md)}</div>' if (md or "").strip() else \
                '<div class="pr-empty">（今日無此段）</div>'
         parts.append(f'<div class="pr-col"><h3>{_esc(name)}<small>{_mmdd(d)}{note}</small></h3>{body}</div>')
-    return _section("p-ov", "③ 盤勢總覽", "總經・政策／台股／全球（昨夜美股）・取自各報告總覽段",
+    return _section("p-ov", "④ 盤勢總覽", "總經・政策／台股／全球（昨夜美股）・取自各報告總覽段",
                     f'<div class="pr-ov">{"".join(parts)}</div>')
 
 
-# ── ④ 重要度 8 分以上新聞（每報至少 1 則） ──────────────────────────
+# ── ⑤ 重要度 8 分以上新聞（每報至少 1 則） ──────────────────────────
 
 def _sort_key(c: dict):
     """重要度高→低；同分依 lanes 順序、同報告內維持原序；【深度】精選殿後（同螢幕版 _news_view）。"""
@@ -294,7 +440,7 @@ def _card(c: dict) -> str:
 
 
 def news_block(picked: list[dict], min_sev: int = MIN_SEV) -> str:
-    title = f"④ 重要度 {min_sev} 分以上新聞"
+    title = f"⑤ 重要度 {min_sev} 分以上新聞"
     if not picked:
         return _section("p-news", title, "今日 0 則", '<div class="pr-empty">今日無新聞卡</div>')
     n_fill = sum(1 for c in picked if c.get("fill"))
@@ -305,7 +451,7 @@ def news_block(picked: list[dict], min_sev: int = MIN_SEV) -> str:
     return _section("p-news", title, sub, "".join(_card(c) for c in picked), flow=True)
 
 
-# ── ⑤ 基金・ETF 報酬率（獨立一頁） ────────────────────────────────
+# ── ⑥ 基金・ETF 報酬率（獨立一頁） ────────────────────────────────
 
 _F_COLS = [("nav", "NAV", 0), ("chg", "日變動", 1), ("w1", "1週", 1), ("m1", "1月", 1),
            ("ytd", "YTD", 1), ("y1", "1年", 1), ("y3", "3年", 1)]
@@ -433,7 +579,7 @@ def returns_block(rows_tw: list[dict], rows_gl: list[dict], marks: dict, etf_doc
             f'<div class="pr-note">{fnote}</div></div>'
             f'<div><div class="pr-sub">ETF 數據追蹤・{len(items)} 檔</div>{e_html}'
             f'<div class="pr-note">{enote}</div></div></div>')
-    return (f'<section class="pr-sec pr-break" id="p-ret"><h2>⑤ 基金・ETF 報酬率'
+    return (f'<section class="pr-sec pr-break" id="p-ret"><h2>⑥ 基金・ETF 報酬率'
             f'<small>單頁總表・字級依列數自動收斂（{pt}pt）</small></h2>{body}</section>')
 
 
@@ -447,7 +593,7 @@ _FOOT = ('資料來源：復華投信官網基金淨值／持股揭露（月度�
 
 def render(ctx: dict) -> str:
     """ctx 由 fund_dashboard.render() 組：today(date)、now、nav_date、as_of、cal、mc、
-    overviews=[(名, md, 日期)×3]、lanes=[(key, label, md)×3]、rows_tw、rows_gl、marks、etf_doc。"""
+    overviews=[(名, md, 日期)×3]、lanes=[(key, label, md)×3]、rows_tw、rows_gl、marks、etf_doc、msum（市場位階摘要）。"""
     today = ctx.get("today") or clock.today_tw()
     head = (f'<header class="pr-head"><div class="pr-brand">復華<b>基金雷達</b>'
             f'<small>每日晨報・列印版</small></div>'
@@ -457,6 +603,7 @@ def render(ctx: dict) -> str:
     picked, _allc = pick_cards(ctx.get("lanes") or [])
     return (f'<div id="print" class="pr">{head}'
             f'{calendar_block(ctx.get("cal"), ctx.get("tw_held"), today)}{market_block(ctx.get("mc"))}'
+            f'{position_block(ctx.get("msum"), today)}'
             f'{overview_block(ctx.get("overviews") or [])}{news_block(picked)}'
             f'{returns_block(ctx.get("rows_tw") or [], ctx.get("rows_gl") or [], ctx.get("marks") or {}, ctx.get("etf_doc"), ctx.get("nav_date"))}'
             f'<footer class="pr-foot">{_FOOT}</footer></div>')
@@ -528,7 +675,21 @@ CSS = """
 .pr-lv{display:inline-block;font-size:6.3pt;font-weight:800;padding:0 4px;border-radius:3px;margin-left:3px;vertical-align:1px}
 .pr-lv.calm{color:#1d4f9c;background:#dce7fa}.pr-lv.norm{color:#1d6b3a;background:#dff3e6}
 .pr-lv.elev{color:#8a5410;background:#fdecc8}.pr-lv.panic{color:#a02c2c;background:#fbe1e1}
-/* ③ 三欄總覽 */
+/* ③ 市場位階與雷達（2026-12-09） */
+.pr-pos2{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:start}
+.pr-rad{text-align:center}
+.pr-radar{display:block}
+.pr-rleg{font-size:6.5pt;color:#555;margin-top:-2px}
+.pr-rleg i{display:inline-block;width:12px;height:0;vertical-align:middle;margin-right:2px}
+.pr-rleg i.nw{border-top:2px solid #2563c9}.pr-rleg i.ag{border-top:1.5px dashed #8a94a6}
+.pr-pl{font-size:7.8pt;line-height:1.55;margin:0 0 1px}
+.pr-lab{display:inline-block;font-weight:800;color:#173460;margin-right:5px}
+.pr-pos{color:#173460}
+.pr-z{font-weight:800}.pr-z.z0{color:#1d4f9c}.pr-z.z1{color:#3f7dc9}.pr-z.z2{color:#444}.pr-z.z3{color:#b45309}.pr-z.z4{color:#c62828}
+.pr-zb{font-size:6.8pt;color:#555;margin-left:2px}
+.pr-zc{font-size:6.8pt;color:#666}
+.pr-ust{margin-top:1px}
+/* ④ 三欄總覽 */
 .pr-ov{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px;align-items:start}
 .pr-col{border-top:2px solid #2563c9;padding-top:3px}
 .pr-col h3{font-size:9pt;margin:0 0 3px;font-weight:800;color:#173460}
@@ -544,7 +705,7 @@ CSS = """
 /* 螢幕版全域樣式會漏進來（.klabel/.tag/.nln/.nwatch/.sub 都是無前綴的全域規則）——逐一壓回列印字級 */
 .pr .klabel{color:#1c4fa8;font-weight:700;margin-right:4px;letter-spacing:0}
 .pr .tag{font-size:inherit;font-weight:700;padding:0 3px;border-radius:3px;background:#eef2f8;color:#173460}
-/* ④ 新聞卡 */
+/* ⑤ 新聞卡 */
 .pr-card{break-inside:avoid;page-break-inside:avoid;border:1px solid #d5dbe5;border-radius:4px;
   padding:5px 8px 6px;margin:0 0 6px;font-size:8pt;line-height:1.5}
 .pr-ch{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin-bottom:1px}
@@ -563,7 +724,7 @@ CSS = """
 .pr .nwatch{display:block;color:#444;border-top:1px dotted #ccc;margin-top:1px;padding-top:1px;font-size:inherit}
 .pr-links{margin-top:3px;font-size:7pt;line-height:1.5}
 .pr-links a{display:inline-block;color:#1c4fa8;border-bottom:1px dotted #1c4fa8;margin-right:9px}
-/* ⑤ 報酬率單頁 */
+/* ⑥ 報酬率單頁 */
 .pr-break{break-before:page;page-break-before:always}
 .pr-ret{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start;break-inside:avoid;page-break-inside:avoid}
 .pr-ret .pr-tbl{font-size:var(--prpt,7.5pt)}
