@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/09 09:54",
+  "as_of": "2026/12/09 15:42",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -55,13 +55,6 @@
         "00929"
       ],
       "items": [
-        {
-          "title": "整理包／年底除息潮！00981A、00918、00929配多少？殖利率排名、股息入帳日一次看| 整理包| 專題",
-          "url": "https://money.udn.com/money/story/124512/9915894",
-          "source": "經濟日報",
-          "date": "2026-12-02 16:29",
-          "datetime": "2026-12-02T16:29:56+08:00"
-        },
         {
           "title": "除息當日秒填息再失守7元！國家隊搶吃甜甜價掃貨00406A破6萬張再砸26億入手「高股息三本柱」與00929",
           "url": "https://tw.stock.yahoo.com/news/%E9%99%A4%E6%81%AF%E7%95%B6%E6%97%A5%E7%A7%92%E5%A1%AB%E6%81%AF%E5%86%8D%E5%A4%B1%E5%AE%887%E5%85%83-%E5%9C%8B%E5%AE%B6%E9%9A%8A%E6%90%B6%E5%90%83%E7%94%9C%E7%94%9C%E5%83%B9%E6%8E%83%E8%B2%A800406a%E7%A0%B46%E8%90%AC%E5%BC%B5-%E5%86%8D%E7%A0%B826%E5%84%84%E5%85%A5%E6%89%8B-%E9%AB%98%E8%82%A1%E6%81%AF%E4%B8%89%E6%9C%AC%E6%9F%B1-%E8%88%8700929-020000192.html",
@@ -523,7 +516,7 @@
       "board": "其他",
       "title": "強勢通現金今天申請比例和D組調整比例差異？",
       "url": "https://fundhot.com/forum/%E5%85%B6%E4%BB%96/%E5%BC%B7%E5%8B%A2%E9%80%9A%E7%8F%BE%E9%87%91%E4%BB%8A%E5%A4%A9%E7%94%B3%E8%AB%8B%E6%AF%94%E4%BE%8B%E5%92%8CD%E7%B5%84%E8%AA%BF%E6%95%B4%E6%AF%94%E4%BE%8B%E5%B7%AE%E7%95%B0%EF%BC%9F/14104",
-      "date": "2026-12-08"
+      "first_seen": "2026-12-09"
     },
     {
       "platform": "fundhot",
@@ -569,11 +562,31 @@
     },
     {
       "platform": "youtube",
+      "title": "台股高股息有半年淡季，誰來補缺口？｜00983T 高股息3.0 收益策略再升級！",
+      "channel": "復華投信",
+      "url": "https://www.youtube.com/shorts/bcLqKDf9Zdo",
+      "date": "2026-12-09",
+      "views": 128,
+      "official": true,
+      "short": true
+    },
+    {
+      "platform": "youtube",
+      "title": "高股息ETF最怕的不是不配息，而是沒息進帳？｜00983T台美雙引擎破解淡旺季！ #00983T",
+      "channel": "復華投信",
+      "url": "https://www.youtube.com/shorts/goBapR0X7KI",
+      "date": "2026-12-09",
+      "views": 38,
+      "official": true,
+      "short": true
+    },
+    {
+      "platform": "youtube",
       "title": "00929：月領一萬只需64萬？。#財富自由 #被動收入",
       "channel": "財富閒叔跡",
       "url": "https://www.youtube.com/watch?v=ORlwb0Diiso",
       "date": "2026-12-06",
-      "views": 1937
+      "views": 2051
     },
     {
       "platform": "youtube",
@@ -590,7 +603,7 @@
       "channel": "理財小安",
       "url": "https://www.youtube.com/watch?v=VtIz5vzxYys",
       "date": "2026-12-06",
-      "views": 892
+      "views": 911
     },
     {
       "platform": "youtube",
@@ -598,9 +611,19 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=aI6GefkJCsc",
       "date": "2026-12-04",
-      "views": 204895,
+      "views": 204921,
       "peer": true,
       "cat": "市場趨勢"
+    },
+    {
+      "platform": "youtube",
+      "title": "恐慌之月0050卻破400萬人 二大訊號看極端情境😲 千億ETF在AI利空扮演什麼角色？[國民ETF人氣榜2026年12月號]",
+      "channel": "柴鼠兄弟 ZRBros",
+      "url": "https://www.youtube.com/watch?v=BCY1YAd-Bvc",
+      "date": "2026-12-06",
+      "views": 191399,
+      "peer": true,
+      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -608,7 +631,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=eX71OvFvU_8",
       "date": "2026-12-07",
-      "views": 160206,
+      "views": 167734,
       "peer": true,
       "cat": "綜合"
     },
@@ -618,19 +641,9 @@
       "channel": "SHIN LI",
       "url": "https://www.youtube.com/watch?v=oxt53A0YdlY",
       "date": "2026-12-05",
-      "views": 141449,
+      "views": 143112,
       "peer": true,
       "cat": "主動式"
-    },
-    {
-      "platform": "youtube",
-      "title": "【小心踩雷】AI三大危機,台股誰最危險? #鐵板神授 謝晨彥分析師",
-      "channel": "謝晨彥分析師-摩爾證券投顧",
-      "url": "https://www.youtube.com/watch?v=UE3XUkpGdBQ",
-      "date": "2026-12-07",
-      "views": 139257,
-      "peer": true,
-      "cat": "市場趨勢"
     },
     {
       "platform": "youtube",
@@ -638,7 +651,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=1WqpGzDbO3k",
       "date": "2026-12-06",
-      "views": 96722,
+      "views": 101844,
       "peer": true,
       "cat": "市值型"
     },
@@ -648,7 +661,7 @@
       "channel": "MVP財經生活頻道",
       "url": "https://www.youtube.com/watch?v=lI6nmeX4QgQ",
       "date": "2026-12-05",
-      "views": 81952,
+      "views": 82542,
       "peer": true,
       "cat": "主動式"
     },
@@ -658,9 +671,19 @@
       "channel": "三立財經iNEWS",
       "url": "https://www.youtube.com/watch?v=GQCJIJlMly0",
       "date": "2026-12-06",
-      "views": 69819,
+      "views": 71931,
       "peer": true,
       "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "台股失守4萬量縮價跌！杜金龍夫婦撿這檔佈局｜全球股市線上【精華】#杜金龍 #應佳臻 #欣興 #資安概念股 #ABF載板",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=criV7CvqAuw",
+      "date": "2026-12-07",
+      "views": 67765,
+      "peer": true,
+      "cat": "市場趨勢"
     },
     {
       "platform": "youtube",
@@ -668,7 +691,7 @@
       "channel": "57東森財經新聞",
       "url": "https://www.youtube.com/watch?v=CaLAWJRrSRk",
       "date": "2026-12-06",
-      "views": 63896,
+      "views": 63980,
       "peer": true,
       "cat": "基金"
     },
@@ -678,26 +701,16 @@
       "channel": "MVP財經生活頻道",
       "url": "https://www.youtube.com/shorts/SH7UFQuDLAg",
       "date": "2026-12-04",
-      "views": 60431,
+      "views": 61039,
       "peer": true,
       "short": true,
       "cat": "基金"
-    },
-    {
-      "platform": "youtube",
-      "title": "【00919殖利率突破17%！】｜想要月領1萬元配息，需要幾張？｜價格下跌，現在可以進場參加除息嗎？｜00919（群益台灣精選高息）｜知美JiMMY",
-      "channel": "知美JiMMY",
-      "url": "https://www.youtube.com/watch?v=o6QNYAFcJcU",
-      "date": "2026-12-05",
-      "views": 58589,
-      "peer": true,
-      "cat": "高股息"
     }
   ],
   "highlights": [
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00998A、00986D、00409A、00418A 等 9 檔（詳下方新聞標籤）",
     "品牌焦點：高股息收益再進化 復華精準高息00983T 1/6開募（Yahoo新聞）",
     "社群聲量最高：用AI拆解強勢通，找到大跌前先拉高三成現金的關鍵指標（0 推）",
-    "YouTube 熱片：【主力出貨】4萬2有壓.下週反彈快賣！這幾檔投信作帳股能撐盤!資安股還能漲嗎?║何基鼎、楊惠宇、陳唯泰║#台股 #解盤（瘋狂股市福利社Free Free Free!・204,895 次觀看）"
+    "YouTube 熱片：【主力出貨】4萬2有壓.下週反彈快賣！這幾檔投信作帳股能撐盤!資安股還能漲嗎?║何基鼎、楊惠宇、陳唯泰║#台股 #解盤（瘋狂股市福利社Free Free Free!・204,921 次觀看）"
   ]
 }
