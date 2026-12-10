@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/11 06:50",
+  "as_of": "2026/12/11 07:06",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -155,18 +155,18 @@
       ],
       "items": [
         {
-          "title": "主動復華台灣新星(00418A)配息、現金股利發放日總覽",
-          "url": "https://www.pocket.tw/etf/tw/00418A/cashdividend/",
-          "source": "口袋證券",
-          "date": "2026-12-05 19:05",
-          "datetime": "2026-12-05T19:05:58+08:00"
-        },
-        {
           "title": "主動復華台灣新星 00418A",
           "url": "https://www.pocket.tw/etf/tw/00418A/cashdividend?page&parent=&source=",
           "source": "口袋證券",
           "date": "2026-12-05 13:29",
           "datetime": "2026-12-05T13:29:24+08:00"
+        },
+        {
+          "title": "主動復華台灣新星(00418A)配息、現金股利發放日總覽",
+          "url": "https://www.pocket.tw/etf/tw/00418A/cashdividend/",
+          "source": "口袋證券",
+          "date": "2026-12-05 19:05",
+          "datetime": "2026-12-05T19:05:58+08:00"
         }
       ]
     },
@@ -567,7 +567,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/goBapR0X7KI",
       "date": "2026-12-09",
-      "views": 37519,
+      "views": 37541,
       "official": true,
       "short": true
     },
@@ -577,7 +577,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/bcLqKDf9Zdo",
       "date": "2026-12-09",
-      "views": 11538,
+      "views": 11559,
       "official": true,
       "short": true
     },
@@ -587,7 +587,7 @@
       "channel": "財富閒叔跡",
       "url": "https://www.youtube.com/watch?v=ORlwb0Diiso",
       "date": "2026-12-06",
-      "views": 2468
+      "views": 2471
     },
     {
       "platform": "youtube",
@@ -603,7 +603,7 @@
       "channel": "股市基友",
       "url": "https://www.youtube.com/shorts/FVi3BBwf4vQ",
       "date": "2026-12-09",
-      "views": 961,
+      "views": 958,
       "short": true
     },
     {
@@ -612,7 +612,7 @@
       "channel": "統一投顧",
       "url": "https://www.youtube.com/shorts/pH-EBk03xTM",
       "date": "2026-12-09",
-      "views": 222640,
+      "views": 222876,
       "peer": true,
       "short": true,
       "cat": "市場趨勢"
@@ -633,7 +633,7 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=QmDtrZd8xwQ",
       "date": "2026-12-09",
-      "views": 195037,
+      "views": 195072,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -643,7 +643,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=eX71OvFvU_8",
       "date": "2026-12-07",
-      "views": 188581,
+      "views": 188593,
       "peer": true,
       "cat": "綜合"
     },
@@ -653,7 +653,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=AiBiunXnzzc",
       "date": "2026-12-10",
-      "views": 177296,
+      "views": 179354,
       "peer": true,
       "cat": "綜合"
     },
@@ -663,7 +663,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=1WqpGzDbO3k",
       "date": "2026-12-06",
-      "views": 119270,
+      "views": 119318,
       "peer": true,
       "cat": "市值型"
     },
@@ -673,7 +673,7 @@
       "channel": "絕世好CHEN – Tony的理財日常",
       "url": "https://www.youtube.com/watch?v=zoXfOo2roio",
       "date": "2026-12-08",
-      "views": 112862,
+      "views": 112986,
       "peer": true,
       "cat": "高股息"
     },
@@ -683,7 +683,7 @@
       "channel": "三立財經iNEWS",
       "url": "https://www.youtube.com/watch?v=GQCJIJlMly0",
       "date": "2026-12-06",
-      "views": 82633,
+      "views": 82690,
       "peer": true,
       "cat": "高股息"
     },
@@ -693,7 +693,7 @@
       "channel": "中國信託投信",
       "url": "https://www.youtube.com/watch?v=JTq-2sKo6bo",
       "date": "2026-12-09",
-      "views": 73727,
+      "views": 73753,
       "peer": true,
       "cat": "主動式"
     },
@@ -712,6 +712,6 @@
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00998A、00986D、00409A、00418A 等 10 檔（詳下方新聞標籤）",
     "品牌焦點：AI投資只看晶片夠嗎？00409A主動復華全球50，如何尋找下一波全球贏家？（鉅亨網）",
     "社群聲量最高：等抄底也賺錢！台幣2．55％、美元5．2％高利定存一次看（0 推）",
-    "YouTube 熱片：台股恐下探 33,000？明年上半年卡關重重，女王急勸 : 別跑太快！（統一投顧・222,640 次觀看）"
+    "YouTube 熱片：台股恐下探 33,000？明年上半年卡關重重，女王急勸 : 別跑太快！（統一投顧・222,876 次觀看）"
   ]
 }
