@@ -1,8 +1,159 @@
 {
- "as_of": "2026-12-10 06:49",
- "count": 0,
+ "as_of": "2026-12-11 05:11",
+ "count": 15,
  "fund_count": 0,
- "etf_count": 0,
+ "etf_count": 15,
  "usqm_count": 0,
- "items": []
+ "items": [
+  {
+   "src": "etf",
+   "name": "思科",
+   "ticker": "CSCO",
+   "count": 1,
+   "etfs": [
+    "00409A"
+   ],
+   "weight": 1.19
+  },
+  {
+   "src": "etf",
+   "name": "叡揚",
+   "ticker": "6752",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.11
+  },
+  {
+   "src": "etf",
+   "name": "萬在",
+   "ticker": "4543",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "金雨",
+   "ticker": "4503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.49
+  },
+  {
+   "src": "etf",
+   "name": "科際精密",
+   "ticker": "4568",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.48
+  },
+  {
+   "src": "etf",
+   "name": "國際商業機器公司",
+   "ticker": "IBM",
+   "count": 1,
+   "etfs": [
+    "00409A"
+   ],
+   "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "零壹",
+   "ticker": "3029",
+   "count": 1,
+   "etfs": [
+    "00404A"
+   ],
+   "weight": 0.43
+  },
+  {
+   "src": "etf",
+   "name": "山林水",
+   "ticker": "8473",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.31
+  },
+  {
+   "src": "etf",
+   "name": "惠民實業",
+   "ticker": "6971",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.23
+  },
+  {
+   "src": "etf",
+   "name": "永彰",
+   "ticker": "4523",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
+   "name": "德英",
+   "ticker": "4911",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
+   "name": "松和",
+   "ticker": "5016",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.2
+  },
+  {
+   "src": "etf",
+   "name": "南六",
+   "ticker": "6504",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.19
+  },
+  {
+   "src": "etf",
+   "name": "三福化",
+   "ticker": "4755",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.14
+  },
+  {
+   "src": "etf",
+   "name": "晶呈科技",
+   "ticker": "4768",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.12
+  }
+ ]
 }
