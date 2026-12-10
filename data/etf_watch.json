@@ -1,8 +1,8 @@
 {
   "as_of": "2026-12-10",
   "perf_asof": "2026-12-10",
-  "fetched_at": "2026/12/10 21:50",
-  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（3 檔，另 5 檔金額待公告）。正式對外前以各投信官網核對",
+  "fetched_at": "2026/12/11 05:11",
+  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（2 檔，另 5 檔金額待公告）。正式對外前以各投信官網核對",
   "items": [
     {
       "code": "0056",
@@ -1032,12 +1032,12 @@
       "ret_1m": -7.73,
       "last_div": 0.138,
       "last_div_date": "2026-11-13",
-      "est_div": null,
-      "est_div_date": null,
-      "est_pend": "2026-12-14",
+      "est_div": 0.133,
+      "est_div_date": "2026-12-14",
+      "est_pend": null,
       "est_from": null,
       "est_url": null,
-      "yield_pct": 14.75,
+      "yield_pct": 14.21,
       "freq": "月配",
       "chg_pct": 1.45,
       "chg_amt": 0.16,
@@ -1057,7 +1057,7 @@
       "ret_1m_base": "2026-11-10=12.32",
       "ret_1w_div": null,
       "ret_1m_div": 0.138,
-      "yield_is_est": false
+      "yield_is_est": true
     },
     {
       "code": "00402A",
@@ -1227,12 +1227,12 @@
       "ret_1m": -4.23,
       "last_div": 0.424,
       "last_div_date": "2026-09-17",
-      "est_div": 0.38,
-      "est_div_date": "2026-12-17",
-      "est_pend": null,
-      "est_from": "Yahoo新聞",
-      "est_url": "https://news.google.com/rss/articles/CBMi-AFBVV95cUxQczFFTTVCMFl0ZHpudk91YkJNenVTX042Yk41MVUwSUlDQVpaVmZ1dHJicWJjRDBoMnBoOGM1djVJdm9aZW95V3NQT0hKRVpqaHEtWFR2c2hLSjRpM3FabG1CMk5JM0ZiMmhxUGVHOGZVZXpab2NDUDRxQThMNnB5X1VDRjRvZ3N0WEdsQ1JFZlJKUk5NUklLYjQ3VlNvOEd2SmdxNWtteWVub3k3OGtkUXllR1IzWGIwX09UUm5CMDItTEpadmRkZkVDRHFLaDB0ZVZ5anV4WmRYZzBQMFZGeXRiMTg3QlNXVHNhSHZQci1HYllqQms3RQ?oc=5",
-      "yield_pct": 9.45,
+      "est_div": null,
+      "est_div_date": null,
+      "est_pend": "2026-12-17",
+      "est_from": null,
+      "est_url": null,
+      "yield_pct": 10.54,
       "freq": "季配",
       "chg_pct": 0.63,
       "chg_amt": 0.1,
@@ -1252,8 +1252,7 @@
       "ret_1m_base": "2026-11-10=16.8",
       "ret_1w_div": null,
       "ret_1m_div": null,
-      "est_src": "news",
-      "yield_is_est": true
+      "yield_is_est": false
     },
     {
       "code": "00986D",
