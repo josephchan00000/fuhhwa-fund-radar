@@ -4383,6 +4383,456 @@
    "ticker": "ATEN",
    "country": "美國",
    "verified": true
+  },
+  "MITSUBISHI UFJ FINANCIAL GRO": {
+   "country": "日本",
+   "intro": "日本三菱日聯金融集團（MUFG），日本資產規模最大的金融控股公司；旗下有三菱日聯銀行、信託、證券等子公司，海外據點遍及逾 50 國，業務涵蓋企業金融、零售、資產管理與全球市場。",
+   "ticker": "8306",
+   "verified": true
+  },
+  "TOYOTA MOTOR CORP": {
+   "country": "日本",
+   "intro": "日本豐田汽車（Toyota Motor），全球大型汽車製造商；營運分汽車、金融服務與其他三大部門，汽車業務占營收約九成，產品涵蓋燃油、油電混合、插電與純電車款，旗下品牌含 Lexus。",
+   "ticker": "7203",
+   "verified": true
+  },
+  "SONY GROUP CORP": {
+   "country": "日本",
+   "intro": "日本索尼集團（Sony Group），影音娛樂與電子綜合集團；業務涵蓋遊戲與網路服務（PlayStation）、音樂、電影、娛樂科技（電視、相機、音響）及影像感測器，CMOS 影像感測器為手機相機關鍵元件。",
+   "ticker": "6758",
+   "verified": true
+  },
+  "HITACHI LTD": {
+   "country": "日本",
+   "intro": "日本日立製作所（Hitachi），綜合工業與資訊科技集團；營運分數位系統與服務（Lumada 數位平台）、綠能與移動（電網、核能、鐵道系統）、互聯產業（電梯、工業設備）三大板塊。",
+   "ticker": "6501",
+   "verified": true
+  },
+  "SUMITOMO MITSUI FINANCIAL GR": {
+   "country": "日本",
+   "intro": "日本三井住友金融集團（SMFG），日本三大金控之一；核心子公司為三井住友銀行（SMBC），另有日興證券、信用卡、消費金融與租賃事業，營運分批發、零售、全球與市場四大事業單位。",
+   "ticker": "8316",
+   "verified": true
+  },
+  "ITOCHU CORP": {
+   "country": "日本",
+   "intro": "日本伊藤忠商事（ITOCHU），日本五大綜合商社之一；營運分纖維、機械、金屬礦產、能源化學、食品、一般商品與不動產、資通訊與金融、第8公司等八大部門，以非資源類消費相關業務為強項。",
+   "ticker": "8001",
+   "verified": true
+  },
+  "MITSUBISHI CORP": {
+   "country": "日本",
+   "intro": "日本三菱商事（Mitsubishi Corporation），日本最大綜合商社；屬三菱集團，事業涵蓋天然氣與能源、金屬礦產資源、化學材料、汽車與移動、食品、電力與基礎建設等，兼具貿易與事業投資經營。",
+   "ticker": "8058",
+   "verified": true
+  },
+  "MITSUI & CO LTD": {
+   "country": "日本",
+   "intro": "日本三井物產（Mitsui & Co.），日本大型綜合商社；營運分金屬資源、鋼鐵產品、能源、移動、數位與基礎建設、化學品、健康生活等部門，澳洲鐵礦砂與全球 LNG 專案為主要獲利來源。",
+   "ticker": "8031",
+   "verified": true
+  },
+  "KDDI CORP": {
+   "country": "日本",
+   "intro": "日本 KDDI，日本三大電信業者之一；以 au 品牌經營行動通訊，並有 UQ mobile、povo 副品牌，另提供固網寬頻、企業網路與雲端服務，以及支付、金融、能源等生活服務。",
+   "ticker": "9433",
+   "verified": true
+  },
+  "SOFTBANK GROUP CORP": {
+   "country": "日本",
+   "intro": "日本軟銀集團（SoftBank Group），策略投資控股公司；透過願景基金（Vision Fund）投資全球科技企業，並持有晶片架構設計商 Arm 多數股權，另持有日本電信商軟銀等事業。",
+   "ticker": "9984",
+   "verified": true
+  },
+  "MITSUBISHI ELECTRIC CORP": {
+   "country": "日本",
+   "intro": "日本三菱電機（Mitsubishi Electric），綜合電機製造商；營運分基礎建設（電力、公共、國防太空）、產業與移動（工廠自動化 FA、車用設備）、生活（空調、家電、電梯）、商業平台及半導體元件。",
+   "ticker": "6503",
+   "verified": true
+  },
+  "SHIN-ETSU CHEMICAL CO LTD": {
+   "country": "日本",
+   "intro": "日本信越化學（Shin-Etsu Chemical），化工與半導體材料大廠；為全球主要 PVC（聚氯乙烯）與半導體矽晶圓供應商，另有矽利光（有機矽）、光罩基板、光阻與稀土磁石等產品。",
+   "ticker": "4063",
+   "verified": true
+  },
+  "HONDA MOTOR CO LTD": {
+   "country": "日本",
+   "intro": "日本本田技研工業（Honda Motor），汽機車製造商；為全球最大機車製造商，汽車業務約占營收六成五，另有通用動力產品（發電機、船外機、園藝機具）與金融服務。",
+   "ticker": "7267",
+   "verified": true
+  },
+  "CENTRAL JAPAN RAILWAY CO": {
+   "country": "日本",
+   "intro": "日本東海旅客鐵道（JR東海，Central Japan Railway），鐵路營運商；主力為東京至新大阪的東海道新幹線，並自費興建東京至名古屋、大阪的中央新幹線超導磁浮鐵路，另有零售與不動產事業。",
+   "ticker": "9022",
+   "verified": true
+  },
+  "KAO CORP": {
+   "country": "日本",
+   "intro": "日本花王（Kao），民生消費品與化學品製造商；消費品分衛生生活護理、健康美容護理、化妝品等領域（品牌含 Bioré、Merries、Attack），化學品事業生產界面活性劑、香料與碳粉材料。",
+   "ticker": "4452",
+   "verified": true
+  },
+  "MITSUBISHI HEAVY INDUSTRIES": {
+   "country": "日本",
+   "intro": "日本三菱重工（Mitsubishi Heavy Industries），重工業與國防製造商；營運分能源系統（燃氣渦輪、核能）、工廠與基礎建設、物流冷熱與驅動系統、航空國防與太空（含 H3 火箭）四大部門。",
+   "ticker": "7011",
+   "verified": true
+  },
+  "TOYOTA TSUSHO CORP": {
+   "country": "日本",
+   "intro": "日本豐田通商（Toyota Tsusho），豐田集團旗下綜合商社；業務涵蓋汽車零組件與整車銷售、金屬、化學、能源與基礎建設，並透過全資子公司 CFAO 在非洲 54 國經營汽車、醫藥與消費事業。",
+   "ticker": "8015",
+   "verified": true
+  },
+  "AJINOMOTO CO INC": {
+   "country": "日本",
+   "intro": "日本味之素（Ajinomoto），食品與胺基酸大廠；調味料與食品為主要獲利來源，並以胺基酸技術衍生出 ABF 增層絕緣膜（Ajinomoto Build-up Film），為高階 CPU／GPU 封裝載板關鍵材料。",
+   "ticker": "2802",
+   "verified": true
+  },
+  "SUZUKI MOTOR CORP": {
+   "country": "日本",
+   "intro": "日本鈴木汽車（Suzuki Motor），汽機車製造商；以小型車、輕型車與機車為主，印度子公司 Maruti Suzuki 為印度最大車廠，印度是其營收最大市場，另生產船外機。",
+   "ticker": "7269",
+   "verified": true
+  },
+  "ORIX CORP": {
+   "country": "日本",
+   "intro": "日本歐力士（ORIX），多元金融服務集團；起家於租賃，現有約 10 個事業部門，涵蓋企業金融與汽車租賃、不動產開發管理、壽險、銀行與信貸、飛機船舶、私募投資、再生能源及海外事業。",
+   "ticker": "8591",
+   "verified": true
+  },
+  "SUMITOMO REALTY & DEVELOPMEN": {
+   "country": "日本",
+   "intro": "日本住友不動產（Sumitomo Realty & Development），不動產開發商；以東京都心辦公大樓出租為主要營收來源，持有約 220 棟東京辦公樓，另經營公寓大廈開發銷售、房屋仲介與住宅翻新。",
+   "ticker": "8830",
+   "verified": true
+  },
+  "JAPAN TOBACCO INC": {
+   "country": "日本",
+   "intro": "日本菸草（Japan Tobacco），全球大型菸草公司；菸草事業占集團營收約九成，海外由 JTI 經營，品牌含 Winston、Camel、Mevius，另有加工食品事業（冷凍麵、米飯、調味料）。",
+   "ticker": "2914",
+   "verified": true
+  },
+  "T&D HOLDINGS INC": {
+   "country": "日本",
+   "intro": "日本 T&D 控股（T&D Holdings），日本首家壽險控股公司（2004 年成立）；旗下有太陽生命（家庭市場）、大同生命（中小企業市場）、T&D 金融生命（代理通路），提供壽險、醫療與照護保險。",
+   "ticker": "8795",
+   "verified": true
+  },
+  "FANUC CORP": {
+   "country": "日本",
+   "intro": "日本發那科（FANUC），工廠自動化設備大廠；三大事業為 FA（CNC 數值控制器與伺服馬達）、機器人（工業機器人）、ROBOMACHINE（小型加工中心機、電動射出成型機、線切割放電加工機）。",
+   "ticker": "6954",
+   "verified": true
+  },
+  "FUJIFILM HOLDINGS CORP": {
+   "country": "日本",
+   "intro": "日本富士軟片控股（FUJIFILM Holdings），影像與醫療科技集團；營運分醫療健康（影像診斷、內視鏡、生技藥品委託製造）、電子材料（半導體材料）、商業創新（事務機與文件方案）、影像四大部門。",
+   "ticker": "4901",
+   "verified": true
+  },
+  "MITSUI OSK LINES LTD": {
+   "country": "日本",
+   "intro": "日本商船三井（Mitsui O.S.K. Lines），大型航運公司；船隊涵蓋乾散貨船、LNG 運輸船、油輪、汽車運輸船與貨櫃船，貨櫃業務透過與日本郵船、川崎汽船合資的 ONE 經營，LNG 船隊規模居前。",
+   "ticker": "9104",
+   "verified": true
+  },
+  "IHI CORP": {
+   "country": "日本",
+   "intro": "日本 IHI（石川島播磨重工），重工業製造商；營運分資源能源環境、社會基礎設施、產業系統與通用機械、航空引擎太空與國防四大部門，與 GE、普惠、勞斯萊斯合作生產民航引擎零件。",
+   "ticker": "7013",
+   "verified": true
+  },
+  "KAJIMA CORP": {
+   "country": "日本",
+   "intro": "日本鹿島建設（Kajima），日本大型綜合營造商；業務涵蓋土木工程、建築營造、不動產開發與建築設計，海外承攬蘇伊士運河大橋、杜拜地鐵等工程，為日經225成分股。",
+   "ticker": "1812",
+   "verified": true
+  },
+  "MITSUI FUDOSAN CO LTD": {
+   "country": "日本",
+   "intro": "日本三井不動產（Mitsui Fudosan），日本大型不動產開發商；主力為辦公大樓與商場出租、住宅與投資性物業銷售、物業管理仲介，另經營飯店度假村，海外布局美、英、台灣等地。",
+   "ticker": "8801",
+   "verified": true
+  },
+  "EAST JAPAN RAILWAY CO": {
+   "country": "日本",
+   "intro": "日本東日本旅客鐵道（JR East），日本規模最大的鐵路業者；主力為東京都會區與東日本的鐵路及新幹線運輸，另經營車站零售服務、不動產與飯店等非運輸事業。",
+   "ticker": "9020",
+   "verified": true
+  },
+  "KUBOTA CORP": {
+   "country": "日本",
+   "intro": "日本久保田（Kubota），農業與建設機械製造商；主力產品為曳引機、插秧機、收割機等農機與小型建設機械，另有引擎、水管與水處理設備，北美為重要市場。",
+   "ticker": "6326",
+   "verified": true
+  },
+  "BANDAI NAMCO HOLDINGS INC": {
+   "country": "日本",
+   "intro": "日本萬代南夢宮（Bandai Namco），娛樂內容控股公司；業務涵蓋鋼彈模型等玩具與收藏品、家用與手機遊戲、動畫等IP製作及遊樂場經營，以自有與授權IP跨媒體經營。",
+   "ticker": "7832",
+   "verified": true
+  },
+  "SUMITOMO CORP": {
+   "country": "日本",
+   "intro": "日本住友商事（Sumitomo Corp），日本五大綜合商社之一；從事進出口與三國間貿易及事業投資，領域涵蓋鋼鐵、礦產資源、化學、運輸與建機、能源、零售與醫療等，屬住友集團。",
+   "ticker": "8053",
+   "verified": true
+  },
+  "NIPPON TELEGRAPH & TELEPHONE": {
+   "country": "日本",
+   "intro": "日本電信電話（NTT），日本最大電信集團控股公司；旗下有行動通訊NTT docomo、區域固網NTT東日本與西日本，以及資料中心與IT服務NTT DATA，日本政府為主要股東。",
+   "ticker": "9432",
+   "verified": true
+  },
+  "MARUBENI CORP": {
+   "country": "日本",
+   "intro": "日本丸紅（Marubeni），日本綜合商社；從事進出口、三國間與國內貿易及事業投資，領域涵蓋糧食、農業、化學品、能源、金屬、電力與基礎建設，穀物與紙漿貿易具領先地位。",
+   "ticker": "8002",
+   "verified": true
+  },
+  "OTSUKA HOLDINGS CO LTD": {
+   "country": "日本",
+   "intro": "日本大塚控股（Otsuka Holdings），製藥與保健集團控股公司；醫藥事業聚焦中樞神經、腫瘤等處方藥與輸液，營養保健事業有寶礦力水得等機能飲料與營養食品，另有消費品。",
+   "ticker": "4578",
+   "verified": true
+  },
+  "ASICS CORP": {
+   "country": "日本",
+   "intro": "日本亞瑟士（ASICS），神戶起家的運動用品公司；核心為專業跑鞋（GEL緩震技術），另有運動服飾與休閒時尚品牌Onitsuka Tiger，透過直營店、通路與電商全球銷售。",
+   "ticker": "7936",
+   "verified": true
+  },
+  "OBIC CO LTD": {
+   "country": "日本",
+   "intro": "日本歐比克（OBIC），日本企業資訊系統服務商；以自有ERP套裝軟體OBIC7為核心，提供會計、人事薪資、生產管理等系統建置、導入與維運支援，另有辦公自動化事業。",
+   "ticker": "4684",
+   "verified": true
+  },
+  "CHUGAI PHARMACEUTICAL CO LTD": {
+   "country": "日本",
+   "intro": "日本中外製藥（Chugai Pharmaceutical），羅氏（Roche）集團旗下日本藥廠；以抗體藥物見長，代表藥物有血友病藥Hemlibra、類風濕藥Actemra，並擁有自有抗體工程技術平台。",
+   "ticker": "4519",
+   "verified": true
+  },
+  "DAIKIN INDUSTRIES LTD": {
+   "country": "日本",
+   "intro": "日本大金工業（Daikin），全球大型空調製造商；空調與冷凍設備占營收九成以上，另有氟化學事業生產冷媒與氟樹脂，約八成營收來自海外，美國為最大市場。",
+   "ticker": "6367",
+   "verified": true
+  },
+  "JAPAN EXCHANGE GROUP INC": {
+   "country": "日本",
+   "intro": "日本交易所集團（Japan Exchange Group），日本交易所控股公司；2013年由東證與大證合併成立，旗下有東京證券交易所、大阪交易所（衍生性商品）、東京商品交易所與日本證券結算公司。",
+   "ticker": "8697",
+   "verified": true
+  },
+  "BRIDGESTONE CORP": {
+   "country": "日本",
+   "intro": "日本普利司通（Bridgestone），全球大型輪胎製造商；以高階乘用車與卡車輪胎為核心，旗下有Firestone品牌，另有輪胎相關解決方案與多元化橡膠產品，與米其林、固特異並列全球前三大。",
+   "ticker": "5108",
+   "verified": true
+  },
+  "RYOHIN KEIKAKU CO LTD": {
+   "country": "日本",
+   "intro": "日本良品計畫（Ryohin Keikaku），無印良品（MUJI）品牌經營商；自有品牌零售家居用品、服飾與食品，全球設有逾千家門市，另經營Café MUJI、MUJI HOUSE與IDEE品牌。",
+   "ticker": "7453",
+   "verified": true
+  },
+  "NOMURA HOLDINGS INC": {
+   "country": "日本",
+   "intro": "日本野村控股（Nomura Holdings），日本最大證券金融集團；事業分財富管理、投資管理與批發（全球市場交易與投資銀行），提供經紀、承銷、併購顧問與資產管理服務。",
+   "ticker": "8604",
+   "verified": true
+  },
+  "CAPCOM CO LTD": {
+   "country": "日本",
+   "intro": "日本卡普空（Capcom），大阪的電玩遊戲開發與發行商；代表作有《惡靈古堡》《魔物獵人》《快打旋風》等系列，以家用主機與PC遊戲為主，另有授權與遊樂機台事業。",
+   "ticker": "9697",
+   "verified": true
+  },
+  "SOMPO HOLDINGS INC": {
+   "country": "日本",
+   "intro": "日本SOMPO控股（Sompo Holdings），日本大型產物保險集團；旗下有損保Japan，經營國內產險、海外保險與再保險（含收購Aspen Insurance），另有壽險與長照事業。",
+   "ticker": "8630",
+   "verified": true
+  },
+  "NIPPON SANSO HOLDINGS CORP": {
+   "country": "日本",
+   "intro": "日本日本酸素控股（Nippon Sanso），工業氣體公司，三菱化學集團子公司；生產氧、氮、氬及特殊氣體，供應半導體與面板製程用電子氣體，另有醫療氣體與THERMOS保溫瓶事業。",
+   "ticker": "4091",
+   "verified": true
+  },
+  "TOKYO GAS CO LTD": {
+   "country": "日本",
+   "intro": "日本東京瓦斯（Tokyo Gas），日本最大都市燃氣業者；以東京都會區為中心供應都市燃氣與電力，經營LNG採購與銷售、燃氣管網，另有澳洲、北美等海外資源開發與不動產事業。",
+   "ticker": "9531",
+   "verified": true
+  },
+  "NIPPON STEEL CORP": {
+   "country": "日本",
+   "intro": "日本製鐵（Nippon Steel），日本最大鋼鐵公司；生產汽車鋼板、電磁鋼板、鋼管等鋼材，2025年完成收購美國鋼鐵（U.S. Steel），另有工程、化學材料與系統解決方案事業。",
+   "ticker": "5401",
+   "verified": true
+  },
+  "OSAKA GAS CO LTD": {
+   "country": "日本",
+   "intro": "日本大阪瓦斯（Osaka Gas），大阪瓦斯集團（Daigas）核心公司；以關西地區都市燃氣與電力供應為主，經營發電與天然氣價值鏈，另有海外能源事業與不動產、資訊、材料等事業。",
+   "ticker": "9532",
+   "verified": true
+  },
+  "KOMATSU LTD": {
+   "country": "日本",
+   "intro": "日本小松製作所（Komatsu），全球第二大建設與礦業機械製造商；產品有挖土機、推土機、輪式裝載機、礦用卡車等，2017年收購Joy Global強化礦機，另有零件服務、融資與產業機械。",
+   "ticker": "6301",
+   "verified": true
+  },
+  "EBARA CORP": {
+   "country": "日本",
+   "intro": "日本荏原製作所（Ebara），泵浦與半導體設備製造商；精密機械事業生產半導體乾式真空泵與CMP化學機械研磨設備，另有供水、建築用泵浦、壓縮機與環境工程事業。",
+   "ticker": "6361",
+   "verified": true
+  },
+  "ASAHI KASEI CORP": {
+   "country": "日本",
+   "intro": "日本旭化成（Asahi Kasei），日本綜合化學集團；事業分材料（化學品、纖維、電子材料與電池隔離膜）、住宅（Hebel Haus住宅與建材）、醫療照護（醫藥、醫療器材與重症照護）三大領域。",
+   "ticker": "3407",
+   "verified": true
+  },
+  "NOMURA RESEARCH INSTITUTE LT": {
+   "country": "日本",
+   "intro": "日本野村綜合研究所（Nomura Research Institute），管理顧問與資訊服務公司；業務含經營與系統顧問、金融業 IT 系統、產業 IT 解決方案及資料中心等 IT 平台服務，為日本大型系統整合商。",
+   "ticker": "4307",
+   "verified": true
+  },
+  "GOGOLOOK": {
+   "country": "日本",
+   "intro": "日本電裝（DENSO），汽車零組件大廠；豐田集團核心供應商，產品涵蓋熱管理、動力系統、電動化系統、車用電子與車用半導體，豐田集團約占營收五成以上。",
+   "ticker": "6902",
+   "verified": true
+  },
+  "ENEOS HOLDINGS INC": {
+   "country": "日本",
+   "intro": "日本 ENEOS 控股（ENEOS Holdings），日本最大石油煉製與油品銷售集團；本業含煉油、燃油行銷、潤滑油、石化與電力瓦斯，另有石油天然氣上游開發，國內煉油產能逾 160 萬桶／日。",
+   "ticker": "5020",
+   "verified": true
+  },
+  "TAISEI CORP": {
+   "country": "日本",
+   "intro": "日本大成建設（Taisei），綜合營造商；主力為建築工程與土木工程，另有不動產開發業務，與鹿島、清水、竹中、大林並列日本五大「超級營造商」，總部位於東京新宿。",
+   "ticker": "1801",
+   "verified": true
+  },
+  "Z HOLDINGS CORP": {
+   "country": "日本",
+   "intro": "日本 LINE 雅虎（LY Corporation，原 Z Holdings），網路服務公司；經營 LINE 通訊軟體、Yahoo! JAPAN 入口網站、電商與廣告，2023 年與 LINE、雅虎等子公司合併後更名。",
+   "ticker": "4689",
+   "verified": true
+  },
+  "SANRIO CO LTD": {
+   "country": "日本",
+   "intro": "日本三麗鷗（Sanrio），角色 IP 授權公司；以 Hello Kitty 等角色為核心，營收主要來自商品授權與聯名合作，另有直營商品與主題樂園，角色事業遍及約 130 個國家與地區。",
+   "ticker": "8136",
+   "verified": true
+  },
+  "OLYMPUS CORP": {
+   "country": "日本",
+   "intro": "日本奧林巴斯（Olympus），醫療器材廠；主力為消化道內視鏡，另有外科治療器械，全球內視鏡市占居首；已先後出售相機影像與顯微鏡（Evident）事業，轉型為專注醫療科技。",
+   "ticker": "7733",
+   "verified": true
+  },
+  "SOFTBANK CORP": {
+   "country": "日本",
+   "intro": "日本軟銀（SoftBank Corp.），電信營運商；經營 SoftBank 與 Y!mobile 行動通訊及寬頻、企業 IT 服務，並透過合資控股持有 LY Corporation 與 PayPay，母公司為軟銀集團。",
+   "ticker": "9434",
+   "verified": true
+  },
+  "ORIENTAL LAND CO LTD": {
+   "country": "日本",
+   "intro": "日本東方樂園（Oriental Land），東京迪士尼度假區經營者；以授權方式營運東京迪士尼樂園、迪士尼海洋及園區飯店，總部位於千葉縣浦安，與迪士尼公司無資本關係。",
+   "ticker": "4661",
+   "verified": true
+  },
+  "SEVEN & I HOLDINGS CO LTD": {
+   "country": "日本",
+   "intro": "日本 Seven & i 控股（Seven & i Holdings），便利商店集團；經營日本與北美 7-Eleven，北美事業含加油站零售，已出售超市等非核心事業、專注便利商店，正規劃北美事業上市。",
+   "ticker": "3382",
+   "verified": true
+  },
+  "ZENSHO HOLDINGS CO LTD": {
+   "country": "日本",
+   "intro": "日本善商控股（Zensho Holdings），連鎖餐飲集團；旗艦品牌為日本最大牛丼連鎖「すき家」，另經營 Hama 壽司、なか卯、Lotteria、Coco's 等，海外布局遍及亞洲與歐美。",
+   "ticker": "7550",
+   "verified": true
+  },
+  "SHIONOGI & CO LTD": {
+   "country": "日本",
+   "intro": "日本鹽野義製藥（Shionogi），處方藥廠；專長感染症領域（抗病毒、抗菌藥），持有 ViiV Healthcare 股權並收取 HIV 整合酶抑制劑權利金，為其重要獲利來源之一。",
+   "ticker": "4507",
+   "verified": true
+  },
+  "KIRIN HOLDINGS CO LTD": {
+   "country": "日本",
+   "intro": "日本麒麟控股（Kirin Holdings），飲料與健康集團；本業為啤酒與飲料，另有醫藥（協和麒麟）及健康科學（Blackmores、FANCL、協和發酵生化）事業，正加重健康領域比重。",
+   "ticker": "2503",
+   "verified": true
+  },
+  "SEKISUI HOUSE LTD": {
+   "country": "日本",
+   "intro": "日本積水房屋（Sekisui House），住宅建商；本業為獨棟住宅、出租公寓與都市開發，2024 年併購美國建商 M.D.C. Holdings，已成為在美交屋量最大的日系建商。",
+   "ticker": "1928",
+   "verified": true
+  },
+  "CHUBU ELECTRIC POWER CO INC": {
+   "country": "日本",
+   "intro": "日本中部電力（Chubu Electric Power），電力公用事業；供電名古屋為主的中部地區，火力發電與燃料採購併入與東京電力合資的 JERA，擁有濱岡核電廠，其重啟審查 2026 年遭暫停。",
+   "ticker": "9502",
+   "verified": true
+  },
+  "NITORI HOLDINGS CO LTD": {
+   "country": "日本",
+   "intro": "日本宜得利（Nitori Holdings），家具與家居用品零售商；以自有品牌製造零售模式經營宜得利門市，另有島忠居家中心與 Deco Home 等通路，海外展店於台灣、中國及東南亞。",
+   "ticker": "9843",
+   "verified": true
+  },
+  "DAIWA HOUSE INDUSTRY CO LTD": {
+   "country": "日本",
+   "intro": "日本大和房屋工業（Daiwa House），住宅與商用不動產集團；業務含獨棟與出租住宅、公寓、商業設施及物流倉儲開發，為日本主要物流中心開發與營運商之一。",
+   "ticker": "1925",
+   "verified": true
+  },
+  "SUMITOMO METAL MINING CO LTD": {
+   "country": "日本",
+   "intro": "日本住友金屬礦山（Sumitomo Metal Mining），非鐵金屬集團；業務含銅、鎳、金礦開採與冶煉，並生產鋰電池正極材料（供應 Panasonic、豐田），另布局電池回收。",
+   "ticker": "5713",
+   "verified": true
+  },
+  "KANSAI ELECTRIC POWER CO INC": {
+   "country": "日本",
+   "intro": "日本關西電力（Kansai Electric Power），電力公用事業；供電大阪、京都、神戶等關西地區，總部大阪，核能比重居日本電力業之冠，2015～2023 年重啟 7 座機組。",
+   "ticker": "9503",
+   "verified": true
+  },
+  "ASAHI GROUP HOLDINGS LTD": {
+   "country": "日本",
+   "intro": "日本朝日集團控股（Asahi Group Holdings），啤酒與飲料集團；旗艦品牌 Super Dry，併購前 SABMiller 歐洲事業後，歐洲成為日本以外最大市場，另有大洋洲與東南亞飲料業務。",
+   "ticker": "2502",
+   "verified": true
+  },
+  "MINEBEA MITSUMI INC": {
+   "country": "日本",
+   "intro": "日本美蓓亞三美（MinebeaMitsumi），精密零組件廠；全球微型與小型滾珠軸承市占第一，另生產馬達、感測器、類比半導體與 HDD 樞軸組件，應用於工業機械、汽車與電子產品。",
+   "ticker": "6479",
+   "verified": true
+  },
+  "DAIWA SECURITIES GROUP INC": {
+   "country": "日本",
+   "intro": "日本大和證券集團（Daiwa Securities Group），證券金融集團；日本第二大券商，業務含零售財富管理、法人與投資銀行業務及資產管理（大和資產管理），1902 年創立。",
+   "ticker": "8601",
+   "verified": true
   }
  }
 }

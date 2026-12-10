@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-10 06:48",
+  "as_of": "2026-12-10 15:39",
   "funds": [
     {
       "id": "47",
@@ -7,8 +7,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "美國",
-      "nav": 26.78,
-      "nav_date": "2026/12/08",
+      "nav": 26.59,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -29,8 +29,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "全球",
-      "nav": 57.64,
-      "nav_date": "2026/12/08",
+      "nav": 57.06,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -40,8 +40,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "大中華地區",
-      "nav": 48.26,
-      "nav_date": "2026/12/08",
+      "nav": 47.48,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -62,8 +62,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "亞太地區",
-      "nav": 34.3,
-      "nav_date": "2026/12/08",
+      "nav": 34.14,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -73,8 +73,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "大中華地區",
-      "nav": 8.13,
-      "nav_date": "2026/12/08",
+      "nav": 8.05,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -84,8 +84,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "大中華地區",
-      "nav": 14.16,
-      "nav_date": "2026/12/08",
+      "nav": 13.95,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -95,8 +95,8 @@
       "group": "global_equity",
       "category": "跨國投資股票型",
       "region": "全球",
-      "nav": 10.77,
-      "nav_date": "2026/12/08",
+      "nav": 10.76,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -161,8 +161,8 @@
       "group": "tw_equity",
       "category": "國內股票型",
       "region": "台灣",
-      "nav": 295.26,
-      "nav_date": "2026/12/09",
+      "nav": 300.23,
+      "nav_date": "2026/12/10",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -304,8 +304,8 @@
       "group": "global_equity",
       "category": "跨國投資指數型",
       "region": "全球",
-      "nav": 25.97,
-      "nav_date": "2026/12/08",
+      "nav": 25.99,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -315,8 +315,8 @@
       "group": "global_equity",
       "category": "跨國投資指數型",
       "region": "全球",
-      "nav": 10.13,
-      "nav_date": "2026/12/08",
+      "nav": 10.11,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
@@ -326,8 +326,8 @@
       "group": "global_equity",
       "category": "跨國投資指數型",
       "region": "全球",
-      "nav": 9.46,
-      "nav_date": "2026/12/08",
+      "nav": 9.45,
+      "nav_date": "2026/12/09",
       "as_of": "2026/10/31",
       "n_top": 10
     },
