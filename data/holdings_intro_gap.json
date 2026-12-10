@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-10 21:51",
- "count": 14,
+ "as_of": "2026-12-11 05:11",
+ "count": 15,
  "fund_count": 0,
- "etf_count": 14,
+ "etf_count": 15,
  "usqm_count": 0,
  "items": [
   {
@@ -23,7 +23,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 1.13
+   "weight": 1.11
   },
   {
    "src": "etf",
@@ -53,7 +53,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.47
+   "weight": 0.48
   },
   {
    "src": "etf",
@@ -64,6 +64,16 @@
     "00409A"
    ],
    "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "零壹",
+   "ticker": "3029",
+   "count": 1,
+   "etfs": [
+    "00404A"
+   ],
+   "weight": 0.43
   },
   {
    "src": "etf",
@@ -113,7 +123,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.21
+   "weight": 0.2
   },
   {
    "src": "etf",
