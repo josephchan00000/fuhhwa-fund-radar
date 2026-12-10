@@ -1,8 +1,879 @@
 {
- "as_of": "2026-12-10 06:49",
- "count": 0,
+ "as_of": "2026-12-10 08:23",
+ "count": 87,
  "fund_count": 0,
- "etf_count": 0,
+ "etf_count": 87,
  "usqm_count": 0,
- "items": []
+ "items": [
+  {
+   "src": "etf",
+   "name": "MITSUBISHI UFJ FINANCIAL GRO",
+   "ticker": "8306",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 4.72
+  },
+  {
+   "src": "etf",
+   "name": "TOYOTA MOTOR CORP",
+   "ticker": "7203",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 4.02
+  },
+  {
+   "src": "etf",
+   "name": "SONY GROUP CORP",
+   "ticker": "6758",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 3.35
+  },
+  {
+   "src": "etf",
+   "name": "HITACHI LTD",
+   "ticker": "6501",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 3.27
+  },
+  {
+   "src": "etf",
+   "name": "SUMITOMO MITSUI FINANCIAL GR",
+   "ticker": "8316",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 3.01
+  },
+  {
+   "src": "etf",
+   "name": "ITOCHU CORP",
+   "ticker": "8001",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.82
+  },
+  {
+   "src": "etf",
+   "name": "MITSUBISHI CORP",
+   "ticker": "8058",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.66
+  },
+  {
+   "src": "etf",
+   "name": "MITSUI & CO LTD",
+   "ticker": "8031",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.58
+  },
+  {
+   "src": "etf",
+   "name": "KDDI CORP",
+   "ticker": "9433",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.53
+  },
+  {
+   "src": "etf",
+   "name": "SOFTBANK GROUP CORP",
+   "ticker": "9984",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.49
+  },
+  {
+   "src": "etf",
+   "name": "MITSUBISHI ELECTRIC CORP",
+   "ticker": "6503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.47
+  },
+  {
+   "src": "etf",
+   "name": "SHIN-ETSU CHEMICAL CO LTD",
+   "ticker": "4063",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.39
+  },
+  {
+   "src": "etf",
+   "name": "叡揚",
+   "ticker": "6752",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.13
+  },
+  {
+   "src": "etf",
+   "name": "HONDA MOTOR CO LTD",
+   "ticker": "7267",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 1.11
+  },
+  {
+   "src": "etf",
+   "name": "CENTRAL JAPAN RAILWAY CO",
+   "ticker": "9022",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.91
+  },
+  {
+   "src": "etf",
+   "name": "KAO CORP",
+   "ticker": "4452",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.89
+  },
+  {
+   "src": "etf",
+   "name": "MITSUBISHI HEAVY INDUSTRIES",
+   "ticker": "7011",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.89
+  },
+  {
+   "src": "etf",
+   "name": "TOYOTA TSUSHO CORP",
+   "ticker": "8015",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.84
+  },
+  {
+   "src": "etf",
+   "name": "AJINOMOTO CO INC",
+   "ticker": "2802",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "SUZUKI MOTOR CORP",
+   "ticker": "7269",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "ORIX CORP",
+   "ticker": "8591",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.73
+  },
+  {
+   "src": "etf",
+   "name": "SUMITOMO REALTY & DEVELOPMEN",
+   "ticker": "8830",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.72
+  },
+  {
+   "src": "etf",
+   "name": "JAPAN TOBACCO INC",
+   "ticker": "2914",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "T&D HOLDINGS INC",
+   "ticker": "8795",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "萬在",
+   "ticker": "4543",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "FANUC CORP",
+   "ticker": "6954",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.67
+  },
+  {
+   "src": "etf",
+   "name": "FUJIFILM HOLDINGS CORP",
+   "ticker": "4901",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.64
+  },
+  {
+   "src": "etf",
+   "name": "MITSUI OSK LINES LTD",
+   "ticker": "9104",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.61
+  },
+  {
+   "src": "etf",
+   "name": "IHI CORP",
+   "ticker": "7013",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.6
+  },
+  {
+   "src": "etf",
+   "name": "KAJIMA CORP",
+   "ticker": "1812",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.58
+  },
+  {
+   "src": "etf",
+   "name": "MITSUI FUDOSAN CO LTD",
+   "ticker": "8801",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.57
+  },
+  {
+   "src": "etf",
+   "name": "EAST JAPAN RAILWAY CO",
+   "ticker": "9020",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.54
+  },
+  {
+   "src": "etf",
+   "name": "KUBOTA CORP",
+   "ticker": "6326",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.52
+  },
+  {
+   "src": "etf",
+   "name": "金雨",
+   "ticker": "4503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.49
+  },
+  {
+   "src": "etf",
+   "name": "科際精密",
+   "ticker": "4568",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "BANDAI NAMCO HOLDINGS INC",
+   "ticker": "7832",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "SUMITOMO CORP",
+   "ticker": "8053",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "NIPPON TELEGRAPH & TELEPHONE",
+   "ticker": "9432",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.46
+  },
+  {
+   "src": "etf",
+   "name": "MARUBENI CORP",
+   "ticker": "8002",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.45
+  },
+  {
+   "src": "etf",
+   "name": "OTSUKA HOLDINGS CO LTD",
+   "ticker": "4578",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.44
+  },
+  {
+   "src": "etf",
+   "name": "ASICS CORP",
+   "ticker": "7936",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.44
+  },
+  {
+   "src": "etf",
+   "name": "OBIC CO LTD",
+   "ticker": "4684",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.42
+  },
+  {
+   "src": "etf",
+   "name": "CHUGAI PHARMACEUTICAL CO LTD",
+   "ticker": "4519",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.41
+  },
+  {
+   "src": "etf",
+   "name": "DAIKIN INDUSTRIES LTD",
+   "ticker": "6367",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.4
+  },
+  {
+   "src": "etf",
+   "name": "JAPAN EXCHANGE GROUP INC",
+   "ticker": "8697",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.4
+  },
+  {
+   "src": "etf",
+   "name": "BRIDGESTONE CORP",
+   "ticker": "5108",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.39
+  },
+  {
+   "src": "etf",
+   "name": "RYOHIN KEIKAKU CO LTD",
+   "ticker": "7453",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.39
+  },
+  {
+   "src": "etf",
+   "name": "NOMURA HOLDINGS INC",
+   "ticker": "8604",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.39
+  },
+  {
+   "src": "etf",
+   "name": "CAPCOM CO LTD",
+   "ticker": "9697",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.38
+  },
+  {
+   "src": "etf",
+   "name": "SOMPO HOLDINGS INC",
+   "ticker": "8630",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.37
+  },
+  {
+   "src": "etf",
+   "name": "NIPPON SANSO HOLDINGS CORP",
+   "ticker": "4091",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.36
+  },
+  {
+   "src": "etf",
+   "name": "TOKYO GAS CO LTD",
+   "ticker": "9531",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.36
+  },
+  {
+   "src": "etf",
+   "name": "NIPPON STEEL CORP",
+   "ticker": "5401",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.34
+  },
+  {
+   "src": "etf",
+   "name": "OSAKA GAS CO LTD",
+   "ticker": "9532",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.34
+  },
+  {
+   "src": "etf",
+   "name": "KOMATSU LTD",
+   "ticker": "6301",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.31
+  },
+  {
+   "src": "etf",
+   "name": "山林水",
+   "ticker": "8473",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.31
+  },
+  {
+   "src": "etf",
+   "name": "EBARA CORP",
+   "ticker": "6361",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.3
+  },
+  {
+   "src": "etf",
+   "name": "ASAHI KASEI CORP",
+   "ticker": "3407",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.29
+  },
+  {
+   "src": "etf",
+   "name": "NOMURA RESEARCH INSTITUTE LT",
+   "ticker": "4307",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.29
+  },
+  {
+   "src": "etf",
+   "name": "GOGOLOOK",
+   "ticker": "6902",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.29
+  },
+  {
+   "src": "etf",
+   "name": "ENEOS HOLDINGS INC",
+   "ticker": "5020",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.28
+  },
+  {
+   "src": "etf",
+   "name": "TAISEI CORP",
+   "ticker": "1801",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.26
+  },
+  {
+   "src": "etf",
+   "name": "Z HOLDINGS CORP",
+   "ticker": "4689",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.26
+  },
+  {
+   "src": "etf",
+   "name": "SANRIO CO LTD",
+   "ticker": "8136",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.25
+  },
+  {
+   "src": "etf",
+   "name": "OLYMPUS CORP",
+   "ticker": "7733",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.24
+  },
+  {
+   "src": "etf",
+   "name": "SOFTBANK CORP",
+   "ticker": "9434",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.24
+  },
+  {
+   "src": "etf",
+   "name": "惠民實業",
+   "ticker": "6971",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.23
+  },
+  {
+   "src": "etf",
+   "name": "永彰",
+   "ticker": "4523",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
+   "name": "ORIENTAL LAND CO LTD",
+   "ticker": "4661",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
+   "name": "德英",
+   "ticker": "4911",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
+   "name": "SEVEN & I HOLDINGS CO LTD",
+   "ticker": "3382",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.21
+  },
+  {
+   "src": "etf",
+   "name": "松和",
+   "ticker": "5016",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.21
+  },
+  {
+   "src": "etf",
+   "name": "ZENSHO HOLDINGS CO LTD",
+   "ticker": "7550",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.21
+  },
+  {
+   "src": "etf",
+   "name": "SHIONOGI & CO LTD",
+   "ticker": "4507",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.19
+  },
+  {
+   "src": "etf",
+   "name": "南六",
+   "ticker": "6504",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.19
+  },
+  {
+   "src": "etf",
+   "name": "KIRIN HOLDINGS CO LTD",
+   "ticker": "2503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.16
+  },
+  {
+   "src": "etf",
+   "name": "SEKISUI HOUSE LTD",
+   "ticker": "1928",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.15
+  },
+  {
+   "src": "etf",
+   "name": "三福化",
+   "ticker": "4755",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.14
+  },
+  {
+   "src": "etf",
+   "name": "CHUBU ELECTRIC POWER CO INC",
+   "ticker": "9502",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.14
+  },
+  {
+   "src": "etf",
+   "name": "NITORI HOLDINGS CO LTD",
+   "ticker": "9843",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.14
+  },
+  {
+   "src": "etf",
+   "name": "DAIWA HOUSE INDUSTRY CO LTD",
+   "ticker": "1925",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.13
+  },
+  {
+   "src": "etf",
+   "name": "晶呈科技",
+   "ticker": "4768",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.12
+  },
+  {
+   "src": "etf",
+   "name": "SUMITOMO METAL MINING CO LTD",
+   "ticker": "5713",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.11
+  },
+  {
+   "src": "etf",
+   "name": "KANSAI ELECTRIC POWER CO INC",
+   "ticker": "9503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.11
+  },
+  {
+   "src": "etf",
+   "name": "ASAHI GROUP HOLDINGS LTD",
+   "ticker": "2502",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.07
+  },
+  {
+   "src": "etf",
+   "name": "MINEBEA MITSUMI INC",
+   "ticker": "6479",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.05
+  },
+  {
+   "src": "etf",
+   "name": "DAIWA SECURITIES GROUP INC",
+   "ticker": "8601",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.05
+  }
+ ]
 }
