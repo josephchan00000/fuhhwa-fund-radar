@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-11",
   "perf_asof": "2026-12-11",
-  "fetched_at": "2026/12/11 20:04",
+  "fetched_at": "2026/12/11 21:52",
   "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（3 檔，另 4 檔金額待公告）。正式對外前以各投信官網核對",
   "items": [
     {
@@ -97,8 +97,8 @@
       "est_div": 1.25,
       "est_div_date": "2026-12-16",
       "est_pend": null,
-      "est_from": "Yahoo股市",
-      "est_url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNUURXWENRMFJXQ3M5eXhxWmE1andINkp2M0dWZE15cVB3Z1BIdnlFSF9kQWtwaTh0VVpJcXdrOHUyTXBxbTZ3dHFsN0dwQ0U0YnFsVHdmU2lrX0poZGxYY1pfTnFsQjNXVlZER013Z3JVZ2ZQYS1KY3dSdDRmM0RYMDlhUXU3QU9SUlB0Vm5kU2FtOUNaVURiMXIwa3I3MlJ3NHI0Y2RQOEo4NmxHOHdfRlc0T0dTY0kzemVCRmp0cTV2STJmZDFoT3M5a3hYMi1zS0dZVlZVTWtsdDZOYVZsRnBoaHBTc3p6cXdOUll0eUd3a1k?oc=5",
+      "est_from": "三立新聞",
+      "est_url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE9CcXU0dDVhajIxNHAzUEpfNkpvdUFIZEpVQi1Ba2YtMDZHR29wSGFUSDIzS2R5R0k0blYtSlZjeWItd3RoMlM5dV8yNA?oc=5",
       "yield_pct": 18.88,
       "freq": "季配",
       "chg_pct": -3.0,
