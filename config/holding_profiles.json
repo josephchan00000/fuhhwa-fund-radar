@@ -4833,6 +4833,24 @@
    "intro": "日本大和證券集團（Daiwa Securities Group），證券金融集團；日本第二大券商，業務含零售財富管理、法人與投資銀行業務及資產管理（大和資產管理），1902 年創立。",
    "ticker": "8601",
    "verified": true
+  },
+  "思科": {
+   "country": "美國",
+   "intro": "美國 思科（Cisco Systems），網路設備與資安大廠；產品涵蓋交換器、路由器（自研 Silicon One 晶片）、資安、可觀測性（併購 Splunk）與協作軟體，客戶遍及 150 國。",
+   "ticker": "CSCO",
+   "verified": true
+  },
+  "國際商業機器公司": {
+   "country": "美國",
+   "intro": "美國 IBM（International Business Machines），企業科技服務商；分軟體（混合雲、Red Hat、AI 平台）、顧問服務、基礎架構（IBM Z 大型主機）三大部門，另投入量子運算。",
+   "ticker": "IBM",
+   "verified": true
+  },
+  "零壹": {
+   "country": "台灣",
+   "intro": "台灣零壹科技（3029），企業 IT 解決方案代理商；代理國際品牌網路資安、IT 基礎架構、雲平台與大數據產品，並提供整合與技術服務，近年服務收入比重上升。",
+   "ticker": "3029",
+   "verified": true
   }
  }
 }

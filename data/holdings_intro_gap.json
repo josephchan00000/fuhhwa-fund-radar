@@ -1,20 +1,10 @@
 {
- "as_of": "2026-12-11 10:54",
- "count": 15,
+ "as_of": "2026-12-11 15:38",
+ "count": 12,
  "fund_count": 0,
- "etf_count": 15,
+ "etf_count": 12,
  "usqm_count": 0,
  "items": [
-  {
-   "src": "etf",
-   "name": "思科",
-   "ticker": "CSCO",
-   "count": 1,
-   "etfs": [
-    "00409A"
-   ],
-   "weight": 1.53
-  },
   {
    "src": "etf",
    "name": "叡揚",
@@ -54,26 +44,6 @@
     "00421A"
    ],
    "weight": 0.48
-  },
-  {
-   "src": "etf",
-   "name": "國際商業機器公司",
-   "ticker": "IBM",
-   "count": 1,
-   "etfs": [
-    "00409A"
-   ],
-   "weight": 0.47
-  },
-  {
-   "src": "etf",
-   "name": "零壹",
-   "ticker": "3029",
-   "count": 1,
-   "etfs": [
-    "00404A"
-   ],
-   "weight": 0.43
   },
   {
    "src": "etf",
