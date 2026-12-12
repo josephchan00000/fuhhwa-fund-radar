@@ -1,10 +1,62 @@
 {
- "as_of": "2026-12-11 21:54",
- "count": 12,
+ "as_of": "2026-12-12 10:53",
+ "count": 124,
  "fund_count": 0,
- "etf_count": 12,
+ "etf_count": 124,
  "usqm_count": 0,
  "items": [
+  {
+   "src": "etf",
+   "name": "AMGEN INC COM USD0.0001",
+   "ticker": "AMGN",
+   "count": 2,
+   "etfs": [
+    "00423A",
+    "00425A"
+   ],
+   "weight": 0.79
+  },
+  {
+   "src": "etf",
+   "name": "AGILENT TECHNOLOGIES INC",
+   "ticker": "A",
+   "count": 2,
+   "etfs": [
+    "00423A",
+    "00425A"
+   ],
+   "weight": 0.74
+  },
+  {
+   "src": "etf",
+   "name": "iShares安碩房地產抵押貸款上",
+   "ticker": "REM",
+   "count": 1,
+   "etfs": [
+    "00998A"
+   ],
+   "weight": 2.57
+  },
+  {
+   "src": "etf",
+   "name": "BAE SYSTEMS PLC ORD GBp 2.5",
+   "ticker": "BA/",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.37
+  },
+  {
+   "src": "etf",
+   "name": "LONZA GROUP AG-REG ORD CHF1",
+   "ticker": "LONN",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.25
+  },
   {
    "src": "etf",
    "name": "叡揚",
@@ -13,7 +65,397 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 1.11
+   "weight": 1.12
+  },
+  {
+   "src": "etf",
+   "name": "THERMO FISHER SCIENTIFIC INC COM USD1",
+   "ticker": "TMO",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.12
+  },
+  {
+   "src": "etf",
+   "name": "RTX CORPORATION",
+   "ticker": "RTX",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.09
+  },
+  {
+   "src": "etf",
+   "name": "BOOZ ALLEN HAMILTON HOLDING CO COM USD0.01",
+   "ticker": "BAH",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.05
+  },
+  {
+   "src": "etf",
+   "name": "NORTHROP GRUMMAN CORPORATION",
+   "ticker": "NOC",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.05
+  },
+  {
+   "src": "etf",
+   "name": "EQUINIX INC REIT COM USD0.001",
+   "ticker": "EQIX",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.04
+  },
+  {
+   "src": "etf",
+   "name": "LIBERTY MEDIA CORPORATION SERIES C COM NPV",
+   "ticker": "FWONK",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 1.02
+  },
+  {
+   "src": "etf",
+   "name": "SCHNEIDER ELECTRIC SE ORD EUR4",
+   "ticker": "SU",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.98
+  },
+  {
+   "src": "etf",
+   "name": "ROCKWELL AUTOMATION INC",
+   "ticker": "ROK",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.97
+  },
+  {
+   "src": "etf",
+   "name": "SAAB AB",
+   "ticker": "SAABB",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.93
+  },
+  {
+   "src": "etf",
+   "name": "WALT DISNEY CO/THE",
+   "ticker": "DIS",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.91
+  },
+  {
+   "src": "etf",
+   "name": "LEONARDO SPA",
+   "ticker": "LDO",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.86
+  },
+  {
+   "src": "etf",
+   "name": "EDWARDS LIFESCIENCES CORP ORD USD1",
+   "ticker": "EW",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.85
+  },
+  {
+   "src": "etf",
+   "name": "ABBOTT LABORATORIES",
+   "ticker": "ABT",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.82
+  },
+  {
+   "src": "etf",
+   "name": "ITT INC COM USD1.0",
+   "ticker": "ITT",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.81
+  },
+  {
+   "src": "etf",
+   "name": "PARKER HANNIFIN CORPORATION",
+   "ticker": "PH",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.81
+  },
+  {
+   "src": "etf",
+   "name": "AUTOMATIC DATA PROCESSING INC",
+   "ticker": "ADP",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "AMPHENOL CORPORATION CLASS A",
+   "ticker": "APH",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "CME GROUP INC COM USD0.01",
+   "ticker": "CME",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "SARTORIUS STEDIM BIOTECH ORD EUR0.2",
+   "ticker": "DIM",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.8
+  },
+  {
+   "src": "etf",
+   "name": "ALTRIA GROUP INC COM USD 0.333",
+   "ticker": "MO",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.79
+  },
+  {
+   "src": "etf",
+   "name": "ABBVIE INC COM USD 0.01",
+   "ticker": "ABBV",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.78
+  },
+  {
+   "src": "etf",
+   "name": "SALESFORCE INC",
+   "ticker": "CRM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.78
+  },
+  {
+   "src": "etf",
+   "name": "SANOFI-AVENTIS",
+   "ticker": "SAN",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.78
+  },
+  {
+   "src": "etf",
+   "name": "BAKER HUGHES CO COM USD0.0001",
+   "ticker": "BKR",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.77
+  },
+  {
+   "src": "etf",
+   "name": "BROADRIDGE FINANCIAL SOLUTIONS INC COM USD0.01",
+   "ticker": "BR",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.77
+  },
+  {
+   "src": "etf",
+   "name": "BRISTOL MYERS SQUIBB COMPANY",
+   "ticker": "BMY",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.76
+  },
+  {
+   "src": "etf",
+   "name": "EATON CORP PLC ORD USD0.01",
+   "ticker": "ETN",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.76
+  },
+  {
+   "src": "etf",
+   "name": "COLGATE PALMOLIVE COMPANY",
+   "ticker": "CL",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.75
+  },
+  {
+   "src": "etf",
+   "name": "CENTRICA PLC",
+   "ticker": "CNA",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.74
+  },
+  {
+   "src": "etf",
+   "name": "HUMANA INC",
+   "ticker": "HUM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.74
+  },
+  {
+   "src": "etf",
+   "name": "WOLTERS KLUWER N.V. ORD EUR0.12",
+   "ticker": "WKL",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.73
+  },
+  {
+   "src": "etf",
+   "name": "ADOBE INC COM USD.0001",
+   "ticker": "ADBE",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.72
+  },
+  {
+   "src": "etf",
+   "name": "CARRIER GLOBAL CORP-WI COM USD.010000000",
+   "ticker": "CARR",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.72
+  },
+  {
+   "src": "etf",
+   "name": "NATURGY ENERGY GROUP SA ORD EUR1",
+   "ticker": "NTGY",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.72
+  },
+  {
+   "src": "etf",
+   "name": "VEEVA SYSTEMS INC A SHRS COM USD0.00001",
+   "ticker": "VEEV",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.72
+  },
+  {
+   "src": "etf",
+   "name": "BIOMERIEUX ORD NPV",
+   "ticker": "BIM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "CURTISS-WRIGHT CORP COM USD1",
+   "ticker": "CW",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "IQVIA HOLDINGS INC COM USD0.01",
+   "ticker": "IQV",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "METTLER-TOLEDO INTERNATIONAL I COM USD 0.01",
+   "ticker": "MTD",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.71
   },
   {
    "src": "etf",
@@ -27,13 +469,463 @@
   },
   {
    "src": "etf",
+   "name": "EDISON INTERNATIONAL",
+   "ticker": "EIX",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "EXPEDIA GROUP INC COM USD0.001",
+   "ticker": "EXPE",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "THE HARTFORD INSURANCE GROUP INC COM USD.010000000",
+   "ticker": "HIG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "IA FINANCIAL CORP INC COM NPV",
+   "ticker": "IAG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "IMPERIAL OIL LTD COM NPV",
+   "ticker": "IMO",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "PANDORA ORD NPV",
+   "ticker": "PNDORA",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "SAGE GROUP PLC ORD GBP0.01",
+   "ticker": "SGE",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "SONOVA HOLDING AG - REG ORD CHF0.05",
+   "ticker": "SOON",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "GEORGE WESTON LTD COM NPV",
+   "ticker": "WN",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "ZOOM COMMUNICATIONS INC",
+   "ticker": "ZM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.7
+  },
+  {
+   "src": "etf",
+   "name": "ABB LTD ORD CHF0.86",
+   "ticker": "ABB",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "CENTENE CORP COM USD0.001",
+   "ticker": "CNC",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "EVEREST GROUP LTD ORD USD.010000000",
+   "ticker": "EG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "HEINEKEN HLDG NV",
+   "ticker": "HEIO",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "MACQUARIE GROUP LTD ORD NPV",
+   "ticker": "MQG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "ULTA BEAUTY INC",
+   "ticker": "ULTA",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.69
+  },
+  {
+   "src": "etf",
+   "name": "NEXON CO LTD",
+   "ticker": "3659",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.68
+  },
+  {
+   "src": "etf",
+   "name": "DANAHER CORPORATION",
+   "ticker": "DHR",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.68
+  },
+  {
+   "src": "etf",
+   "name": "EMCOR GROUP INC COM USD0.01",
+   "ticker": "EME",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.68
+  },
+  {
+   "src": "etf",
+   "name": "BEST BUY COMPANY INC",
+   "ticker": "BBY",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.67
+  },
+  {
+   "src": "etf",
+   "name": "TAPESTRY INC COM USD0.01",
+   "ticker": "TPR",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.67
+  },
+  {
+   "src": "etf",
+   "name": "SIEMENS ENERGY AG ORD NPV",
+   "ticker": "ENR",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.66
+  },
+  {
+   "src": "etf",
+   "name": "POWER ASSETS HOLDINGS LTD ORD HKD1",
+   "ticker": "6",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.65
+  },
+  {
+   "src": "etf",
+   "name": "JAPAN POST HOLDINGS CO LTD ORD NPV",
+   "ticker": "6178",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.65
+  },
+  {
+   "src": "etf",
+   "name": "AIB GROUP PLC ORD EUR0.625",
+   "ticker": "AIBG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.65
+  },
+  {
+   "src": "etf",
+   "name": "Q B E INSURANCE GROUP LIMITED",
+   "ticker": "QBE",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.65
+  },
+  {
+   "src": "etf",
+   "name": "TELEFONICA SA ORD EUR1.000000000",
+   "ticker": "TNE5",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.65
+  },
+  {
+   "src": "etf",
+   "name": "TORAY INDUSTRIES INC ORD NPV",
+   "ticker": "3402",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.64
+  },
+  {
+   "src": "etf",
+   "name": "MITSUBISHI CHEMICAL GROUP CORPORATION ORD NPV",
+   "ticker": "4188",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.64
+  },
+  {
+   "src": "etf",
+   "name": "APA GR STAPLED SECURITY (EACH UNIT CONSIST OF 1 AUSTRALIAN PIPELINE TST & 1 APT INV TST)",
+   "ticker": "APA",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.64
+  },
+  {
+   "src": "etf",
+   "name": "REPSOL ORD EUR1",
+   "ticker": "REP",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.64
+  },
+  {
+   "src": "etf",
+   "name": "PRYSMIAN SPA ORD EUR0.1",
+   "ticker": "PRY",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.63
+  },
+  {
+   "src": "etf",
+   "name": "EBAY INC",
+   "ticker": "EBAY",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.62
+  },
+  {
+   "src": "etf",
+   "name": "REPLIGEN CORP COM USD 0.01",
+   "ticker": "RGEN",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.56
+  },
+  {
+   "src": "etf",
+   "name": "QUANTINUUM INC COM USD .0001",
+   "ticker": "QNT",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.54
+  },
+  {
+   "src": "etf",
+   "name": "VERTEX PHARMACEUTICALS INC COM USD0.01",
+   "ticker": "VRTX",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.54
+  },
+  {
+   "src": "etf",
+   "name": "SYNOPSYS INC COM USD0.01",
+   "ticker": "SNPS",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.53
+  },
+  {
+   "src": "etf",
+   "name": "CARPENTER TECHNOLOGY CORP COM USD5",
+   "ticker": "CRS",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.51
+  },
+  {
+   "src": "etf",
+   "name": "DYNATRACE INC COM USD.001000000",
+   "ticker": "DT",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.51
+  },
+  {
+   "src": "etf",
+   "name": "PFIZER INC COM USD 0.05",
+   "ticker": "PFE",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.51
+  },
+  {
+   "src": "etf",
+   "name": "CHARLES RIVER LABORATORIES INTERNATIONAL INC COM USD0.01",
+   "ticker": "CRL",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.5
+  },
+  {
+   "src": "etf",
+   "name": "DEERE AND CO",
+   "ticker": "DE",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.5
+  },
+  {
+   "src": "etf",
+   "name": "QUALCOMM INC COM USD 0.0001",
+   "ticker": "QCOM",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.5
+  },
+  {
+   "src": "etf",
+   "name": "REVVITY INC COM USD1",
+   "ticker": "RVTY",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.49
+  },
+  {
+   "src": "etf",
    "name": "金雨",
    "ticker": "4503",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.49
+   "weight": 0.48
+  },
+  {
+   "src": "etf",
+   "name": "BOSTON SCIENTIFIC CORP",
+   "ticker": "BSX",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.48
   },
   {
    "src": "etf",
@@ -43,7 +935,47 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.48
+   "weight": 0.47
+  },
+  {
+   "src": "etf",
+   "name": "KARMAN HOLDINGS INC COM USD .001000000",
+   "ticker": "KRMN",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.46
+  },
+  {
+   "src": "etf",
+   "name": "HUBSPOT INC COM USD0.001",
+   "ticker": "HUBS",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.4
+  },
+  {
+   "src": "etf",
+   "name": "YAMAHA MOTOR COMPANY LIMITED ORD NPV",
+   "ticker": "7272",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.36
+  },
+  {
+   "src": "etf",
+   "name": "CANADIAN IMPERIAL BANK OF COMMERCE",
+   "ticker": "CM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.36
   },
   {
    "src": "etf",
@@ -53,7 +985,77 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.31
+   "weight": 0.32
+  },
+  {
+   "src": "etf",
+   "name": "UNITED THERAPEUTICS CORP COM USD0.01",
+   "ticker": "UTHR",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.32
+  },
+  {
+   "src": "etf",
+   "name": "AMERIPRISE FINANCIAL INC COM USD0.01",
+   "ticker": "AMP",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.29
+  },
+  {
+   "src": "etf",
+   "name": "GENERAL MOTORS CO COM USD0.01",
+   "ticker": "GM",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.28
+  },
+  {
+   "src": "etf",
+   "name": "樺漢",
+   "ticker": "6414",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.27
+  },
+  {
+   "src": "etf",
+   "name": "CF INDS HLDGS INC COM USD0.01",
+   "ticker": "CF",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.27
+  },
+  {
+   "src": "etf",
+   "name": "信昌電",
+   "ticker": "6173",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.26
+  },
+  {
+   "src": "etf",
+   "name": "GLOBALFOUNDRIES INC ORD USD.020000000",
+   "ticker": "GFS",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.24
   },
   {
    "src": "etf",
@@ -97,6 +1099,16 @@
   },
   {
    "src": "etf",
+   "name": "TE CONNECTIVITY PLC ORD NPV",
+   "ticker": "TEL",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.2
+  },
+  {
+   "src": "etf",
    "name": "南六",
    "ticker": "6504",
    "count": 1,
@@ -107,13 +1119,53 @@
   },
   {
    "src": "etf",
+   "name": "COMPASS GROUP PLC ORD GBP 11.050000000",
+   "ticker": "CPG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.19
+  },
+  {
+   "src": "etf",
+   "name": "ROCHE HOLDING ORD CHF1",
+   "ticker": "RO",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.17
+  },
+  {
+   "src": "etf",
+   "name": "CARDINAL HEALTH INC",
+   "ticker": "CAH",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.16
+  },
+  {
+   "src": "etf",
+   "name": "DANSKE BANK A/S",
+   "ticker": "DANSKE",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.16
+  },
+  {
+   "src": "etf",
    "name": "三福化",
    "ticker": "4755",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.14
+   "weight": 0.15
   },
   {
    "src": "etf",
@@ -124,6 +1176,76 @@
     "00421A"
    ],
    "weight": 0.12
+  },
+  {
+   "src": "etf",
+   "name": "VERISIGN INCORPORATION",
+   "ticker": "VRSN",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.12
+  },
+  {
+   "src": "etf",
+   "name": "VERTIV HOLDINGS CO COM USD.000100000",
+   "ticker": "VRT",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.12
+  },
+  {
+   "src": "etf",
+   "name": "FISHER & PAYKEL HEALTHCARE COR",
+   "ticker": "FPH",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.11
+  },
+  {
+   "src": "etf",
+   "name": "KONGSBERG GRUPPEN ASA",
+   "ticker": "KMAR",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.1
+  },
+  {
+   "src": "etf",
+   "name": "LUNDIN GOLD INC COM NPV",
+   "ticker": "LUG",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.09
+  },
+  {
+   "src": "etf",
+   "name": "BERKSHIRE HATHAWAY INC CLASS B COM USD0.0033",
+   "ticker": "BRK/B",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.04
+  },
+  {
+   "src": "etf",
+   "name": "THE CIGNA GROUP COM USD0.01",
+   "ticker": "CI",
+   "count": 1,
+   "etfs": [
+    "00423A"
+   ],
+   "weight": 0.03
   }
  ]
 }
