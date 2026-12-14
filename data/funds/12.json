@@ -10,11 +10,11 @@
   "inception": "2004/01/02",
   "risk_level": "RR3",
   "mgmt_fee": "1.50%",
-  "size_twd": 16077712335.0,
-  "nav": 40.49,
-  "nav_date": "2026/12/10",
-  "nav_change": -0.83,
-  "nav_change_pct": "-2.01%",
+  "size_twd": 12784550036.0,
+  "nav": 40.13,
+  "nav_date": "2026/12/11",
+  "nav_change": -0.36,
+  "nav_change_pct": "-0.89%",
   "returns": {
     "ytd": "3.60%",
     "3m": "-26.10%",
@@ -34,138 +34,146 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/12.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "資訊技術",
       "name": "PALANTIR TECHNOLOGIES INC-A",
-      "weight": 5.51
+      "weight": 6.45
+    },
+    {
+      "sector": "資訊技術",
+      "name": "聯發科",
+      "weight": 5.3
+    },
+    {
+      "sector": "通訊服務",
+      "name": "SPACE EXPLORATION TECHN-CL A",
+      "weight": 4.64
+    },
+    {
+      "sector": "通訊服務",
+      "name": "ALPHABET INC-CL A",
+      "weight": 3.68
+    },
+    {
+      "sector": "資訊技術",
+      "name": "COHERENT CORP",
+      "weight": 3.43
+    },
+    {
+      "sector": "非核心消費品",
+      "name": "AMAZON.COM INC",
+      "weight": 3.29
+    },
+    {
+      "sector": "資訊技術",
+      "name": "TAIWAN SEMICONDUCTOR-SP ADR",
+      "weight": 3.12
+    },
+    {
+      "sector": "資訊技術",
+      "name": "CLOUDFLARE INC - CLASS A",
+      "weight": 3.09
     },
     {
       "sector": "資訊技術",
       "name": "奇鋐",
-      "weight": 4.51
+      "weight": 2.75
     },
     {
       "sector": "資訊技術",
       "name": "台光電",
-      "weight": 4.11
-    },
-    {
-      "sector": "資訊技術",
-      "name": "NVIDIA CORP",
-      "weight": 3.96
-    },
-    {
-      "sector": "資訊技術",
-      "name": "MICROSOFT CORP",
-      "weight": 3.94
-    },
-    {
-      "sector": "工業",
-      "name": "BLOOM ENERGY CORP- A",
-      "weight": 3.56
-    },
-    {
-      "sector": "資訊技術",
-      "name": "欣興",
-      "weight": 3.53
-    },
-    {
-      "sector": "資訊技術",
-      "name": "南電",
-      "weight": 3.36
-    },
-    {
-      "sector": "資訊技術",
-      "name": "LUMENTUM HOLDINGS INC",
-      "weight": 3.19
-    },
-    {
-      "sector": "醫療保健",
-      "name": "ELI LILLY &amp; CO",
-      "weight": 3.13
+      "weight": 2.6
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "美國",
-      "weight": 59.34
+      "weight": 65.75
     },
     {
       "name": "臺灣",
-      "weight": 23.59
+      "weight": 15.87
     },
     {
       "name": "日本",
-      "weight": 4.11
+      "weight": 5.78
     },
     {
       "name": "澳大利亞",
-      "weight": 3.31
-    },
-    {
-      "name": "匈牙利",
-      "weight": 1.22
-    },
-    {
-      "name": "南非",
-      "weight": 0.73
+      "weight": 3.68
     },
     {
       "name": "英國",
-      "weight": 0.63
+      "weight": 1.89
+    },
+    {
+      "name": "匈牙利",
+      "weight": 1.53
+    },
+    {
+      "name": "南非",
+      "weight": 0.9
+    },
+    {
+      "name": "義大利",
+      "weight": 0.29
     },
     {
       "name": "其他",
-      "weight": 0.7
+      "weight": 1.18
     },
     {
       "name": "流動資產",
-      "weight": 6.36
+      "weight": 3.14
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 66.47
+      "weight": 54.61
     },
     {
       "name": "債券",
-      "weight": 10.22
-    },
-    {
-      "name": "醫療保健",
-      "weight": 6.27
-    },
-    {
-      "name": "工業",
-      "weight": 4.65
+      "weight": 14.43
     },
     {
       "name": "通訊服務",
-      "weight": 2.79
+      "weight": 10.46
     },
     {
-      "name": "金融",
-      "weight": 1.43
+      "name": "醫療保健",
+      "weight": 8.29
+    },
+    {
+      "name": "非核心消費品",
+      "weight": 3.58
     },
     {
       "name": "原材料",
-      "weight": 0.94
+      "weight": 1.4
+    },
+    {
+      "name": "工業",
+      "weight": 0.31
+    },
+    {
+      "name": "金融",
+      "weight": 0.29
     },
     {
       "name": "其他",
-      "weight": 0.89
+      "weight": 3.49
     },
     {
       "name": "流動資產",
-      "weight": 6.36
+      "weight": 3.14
     }
   ],
   "group": "global_balanced",
-  "fetched_at": "2026-12-14 09:54",
+  "fetched_at": "2026-12-14 21:54",
   "returns_daily": {
     "1m": -8.22756,
     "3m": -26.16703,
@@ -173,5 +181,5 @@
     "1y": 1.25031,
     "ytd": 1.14914
   },
-  "returns_daily_asof": "2026/12/10"
+  "returns_daily_asof": "2026/12/11"
 }

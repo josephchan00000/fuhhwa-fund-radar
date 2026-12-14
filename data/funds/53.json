@@ -10,11 +10,11 @@
   "inception": "2015/05/26",
   "risk_level": "RR4",
   "mgmt_fee": "1.60%",
-  "size_twd": 1207332307.0,
-  "nav": 12.19,
-  "nav_date": "2026/12/10",
-  "nav_change": -0.26,
-  "nav_change_pct": "-2.09%",
+  "size_twd": 840320993.0,
+  "nav": 12.07,
+  "nav_date": "2026/12/11",
+  "nav_change": -0.12,
+  "nav_change_pct": "-0.98%",
   "returns": {
     "ytd": "-2.75%",
     "3m": "-27.53%",
@@ -34,122 +34,122 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/53.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
-    {
-      "sector": "債券",
-      "name": "T 1 5/8 10/31/26 美國國庫債券",
-      "weight": 5.86
-    },
     {
       "sector": "資訊技術",
       "name": "PALANTIR TECHNOLOGIES INC-A",
-      "weight": 5.61
+      "weight": 7.23
     },
     {
-      "sector": "資訊技術",
-      "name": "南電",
-      "weight": 4.81
-    },
-    {
-      "sector": "資訊技術",
-      "name": "奇鋐",
-      "weight": 4.62
-    },
-    {
-      "sector": "資訊技術",
-      "name": "NVIDIA CORP",
-      "weight": 4.01
-    },
-    {
-      "sector": "資訊技術",
-      "name": "MICROSOFT CORP",
-      "weight": 3.55
-    },
-    {
-      "sector": "資訊技術",
-      "name": "MICRON TECHNOLOGY INC",
-      "weight": 3.44
+      "sector": "通訊服務",
+      "name": "SPACE EXPLORATION TECHN-CL A",
+      "weight": 4.51
     },
     {
       "sector": "資訊技術",
       "name": "台光電",
-      "weight": 3.2
+      "weight": 4.11
     },
     {
       "sector": "資訊技術",
-      "name": "欣興",
-      "weight": 3.14
+      "name": "CLOUDFLARE INC - CLASS A",
+      "weight": 3.92
+    },
+    {
+      "sector": "債券",
+      "name": "ACGB 2 1/4 05/21/28 澳洲公債",
+      "weight": 3.63
+    },
+    {
+      "sector": "非核心消費品",
+      "name": "AMAZON.COM INC",
+      "weight": 3.5
     },
     {
       "sector": "資訊技術",
-      "name": "ADVANCED MICRO DEVICES",
-      "weight": 3.02
+      "name": "聯發科",
+      "weight": 3.45
+    },
+    {
+      "sector": "資訊技術",
+      "name": "MICROSOFT CORP",
+      "weight": 2.9
+    },
+    {
+      "sector": "債券",
+      "name": "T 4 1/2 02/15/36 美國國庫債券",
+      "weight": 2.8
+    },
+    {
+      "sector": "債券",
+      "name": "WSTP 4.11 07/24/34 西太平洋銀行公司",
+      "weight": 2.73
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "美國",
-      "weight": 54.18
+      "weight": 64.33
     },
     {
       "name": "臺灣",
-      "weight": 30.28
+      "weight": 17.44
     },
     {
       "name": "澳大利亞",
-      "weight": 4.67
+      "weight": 9.07
     },
     {
       "name": "日本",
-      "weight": 3.86
+      "weight": 5.62
     },
     {
       "name": "流動資產",
-      "weight": 7.01
+      "weight": 3.54
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 65.15
+      "weight": 55.54
     },
     {
       "name": "債券",
-      "weight": 11.57
-    },
-    {
-      "name": "工業",
-      "weight": 4.26
-    },
-    {
-      "name": "醫療保健",
-      "weight": 3.7
-    },
-    {
-      "name": "原材料",
-      "weight": 2.26
-    },
-    {
-      "name": "金融",
-      "weight": 1.98
+      "weight": 15.78
     },
     {
       "name": "通訊服務",
-      "weight": 1.66
+      "weight": 9.15
+    },
+    {
+      "name": "醫療保健",
+      "weight": 5.36
+    },
+    {
+      "name": "非核心消費品",
+      "weight": 3.5
+    },
+    {
+      "name": "原材料",
+      "weight": 2.69
+    },
+    {
+      "name": "工業",
+      "weight": 2.33
     },
     {
       "name": "其他",
-      "weight": 2.41
+      "weight": 2.11
     },
     {
       "name": "流動資產",
-      "weight": 7.01
+      "weight": 3.54
     }
   ],
   "group": "global_balanced",
-  "fetched_at": "2026-12-14 09:54",
+  "fetched_at": "2026-12-14 21:55",
   "returns_daily": {
     "1m": -9.5026,
     "3m": -26.74279,
@@ -157,5 +157,5 @@
     "1y": -5.06231,
     "ytd": -4.39216
   },
-  "returns_daily_asof": "2026/12/10"
+  "returns_daily_asof": "2026/12/11"
 }

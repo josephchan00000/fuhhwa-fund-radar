@@ -10,11 +10,11 @@
   "inception": "2003/03/03",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
-  "size_twd": 14457028879.0,
-  "nav": 100.1276,
-  "nav_date": "2026/12/11",
-  "nav_change": -8.6486,
-  "nav_change_pct": "-7.95%",
+  "size_twd": 11832715328.0,
+  "nav": 99.6973,
+  "nav_date": "2026/12/14",
+  "nav_change": -0.4303,
+  "nav_change_pct": "-0.43%",
   "returns": {
     "ytd": "22.62%",
     "3m": "-24.70%",
@@ -32,57 +32,57 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/11.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
-    {
-      "sector": "電機機械",
-      "name": "大量",
-      "weight": 7.62
-    },
-    {
-      "sector": "電子零組件",
-      "name": "欣興",
-      "weight": 6.16
-    },
     {
       "sector": "電腦及週邊設備",
       "name": "奇鋐",
-      "weight": 5.99
+      "weight": 7.66
     },
     {
       "sector": "電子零組件",
       "name": "台光電",
-      "weight": 5.82
-    },
-    {
-      "sector": "電子零組件",
-      "name": "南電",
-      "weight": 5.43
+      "weight": 6.87
     },
     {
       "sector": "半導體",
       "name": "台積電",
-      "weight": 5.41
+      "weight": 6.74
+    },
+    {
+      "sector": "電機機械",
+      "name": "大量",
+      "weight": 6.53
     },
     {
       "sector": "電子零組件",
-      "name": "健策",
-      "weight": 4.37
+      "name": "欣興",
+      "weight": 5.4
     },
     {
       "sector": "塑膠工業",
       "name": "南亞",
-      "weight": 4.3
-    },
-    {
-      "sector": "半導體",
-      "name": "景碩",
-      "weight": 3.8
+      "weight": 5.14
     },
     {
       "sector": "電子零組件",
-      "name": "禾伸堂",
-      "weight": 3.42
+      "name": "健策",
+      "weight": 4.58
+    },
+    {
+      "sector": "半導體",
+      "name": "旺矽",
+      "weight": 4.2
+    },
+    {
+      "sector": "電子零組件",
+      "name": "川湖",
+      "weight": 4.18
+    },
+    {
+      "sector": "電子零組件",
+      "name": "南電",
+      "weight": 4.14
     }
   ],
   "asset_alloc": [],
@@ -90,47 +90,47 @@
   "sector_alloc": [
     {
       "name": "電子零組件",
-      "weight": 35.79
+      "weight": 33.62
     },
     {
       "name": "半導體",
-      "weight": 17.39
-    },
-    {
-      "name": "電機機械",
-      "weight": 7.62
-    },
-    {
-      "name": "債券",
-      "weight": 6.19
+      "weight": 19.26
     },
     {
       "name": "電腦及週邊設備",
-      "weight": 5.99
+      "weight": 7.66
+    },
+    {
+      "name": "債券",
+      "weight": 7.29
+    },
+    {
+      "name": "電機機械",
+      "weight": 6.53
     },
     {
       "name": "其他電子",
-      "weight": 5.24
+      "weight": 5.52
     },
     {
       "name": "塑膠工業",
-      "weight": 4.3
+      "weight": 5.14
     },
     {
       "name": "通信網路",
-      "weight": 2.89
+      "weight": 3.9
     },
     {
       "name": "其他",
-      "weight": 1.42
+      "weight": 1.55
     },
     {
       "name": "流動資產",
-      "weight": 13.15
+      "weight": 9.53
     }
   ],
   "group": "tw_balanced",
-  "fetched_at": "2026-12-14 09:55",
+  "fetched_at": "2026-12-14 21:55",
   "returns_daily": {
     "1m": -24.12087,
     "3m": -32.29145,
@@ -138,5 +138,5 @@
     "1y": 10.92971,
     "ytd": 6.72502
   },
-  "returns_daily_asof": "2026/12/11"
+  "returns_daily_asof": "2026/12/14"
 }

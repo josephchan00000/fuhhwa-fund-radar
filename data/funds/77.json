@@ -10,11 +10,11 @@
   "inception": "2016/07/04",
   "risk_level": "RR4",
   "mgmt_fee": "2.00%",
-  "size_twd": 27860463935.0,
-  "nav": 55.91,
-  "nav_date": "2026/12/10",
-  "nav_change": -1.15,
-  "nav_change_pct": "-2.02%",
+  "size_twd": 23152206078.0,
+  "nav": 55.19,
+  "nav_date": "2026/12/11",
+  "nav_change": -0.72,
+  "nav_change_pct": "-1.29%",
   "returns": {
     "ytd": "26.19%",
     "3m": "-28.41%",
@@ -34,102 +34,106 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/77.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "資訊技術",
-      "name": "SANDISK CORP",
-      "weight": 4.32
-    },
-    {
-      "sector": "資訊技術",
-      "name": "景碩",
-      "weight": 4.01
-    },
-    {
-      "sector": "資訊技術",
-      "name": "MICRON TECHNOLOGY INC",
-      "weight": 3.81
-    },
-    {
-      "sector": "資訊技術",
       "name": "MICROSOFT CORP",
-      "weight": 3.77
-    },
-    {
-      "sector": "資訊技術",
-      "name": "禾伸堂",
-      "weight": 3.72
-    },
-    {
-      "sector": "資訊技術",
-      "name": "欣興",
-      "weight": 3.68
-    },
-    {
-      "sector": "工業",
-      "name": "BLOOM ENERGY CORP- A",
-      "weight": 3.62
-    },
-    {
-      "sector": "資訊技術",
-      "name": "奇鋐",
-      "weight": 3.54
-    },
-    {
-      "sector": "資訊技術",
-      "name": "PALANTIR TECHNOLOGIES INC-A",
-      "weight": 3.35
+      "weight": 5.41
     },
     {
       "sector": "資訊技術",
       "name": "CLOUDFLARE INC - CLASS A",
+      "weight": 5.24
+    },
+    {
+      "sector": "工業",
+      "name": "BLOOM ENERGY CORP- A",
+      "weight": 4.18
+    },
+    {
+      "sector": "資訊技術",
+      "name": "奇鋐",
+      "weight": 4.16
+    },
+    {
+      "sector": "資訊技術",
+      "name": "PALO ALTO NETWORKS INC",
+      "weight": 3.91
+    },
+    {
+      "sector": "資訊技術",
+      "name": "PALANTIR TECHNOLOGIES INC-A",
+      "weight": 3.75
+    },
+    {
+      "sector": "資訊技術",
+      "name": "COHERENT CORP",
+      "weight": 3.67
+    },
+    {
+      "sector": "資訊技術",
+      "name": "MICRON TECHNOLOGY INC",
+      "weight": 3.63
+    },
+    {
+      "sector": "資訊技術",
+      "name": "ARISTA NETWORKS INC",
       "weight": 3.28
+    },
+    {
+      "sector": "非核心消費品",
+      "name": "AMAZON.COM INC",
+      "weight": 3.22
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "美國",
-      "weight": 62.96
+      "weight": 80.2
     },
     {
       "name": "臺灣",
-      "weight": 23.56
+      "weight": 10.38
     },
     {
       "name": "日本",
-      "weight": 10.4
+      "weight": 5.74
     },
     {
       "name": "流動資產",
-      "weight": 3.08
+      "weight": 3.68
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 88.07
+      "weight": 77.08
     },
     {
-      "name": "工業",
-      "weight": 3.62
+      "name": "醫療保健",
+      "weight": 5.77
+    },
+    {
+      "name": "非核心消費品",
+      "weight": 4.9
     },
     {
       "name": "通訊服務",
-      "weight": 2.45
+      "weight": 4.39
     },
     {
-      "name": "其他",
-      "weight": 2.78
+      "name": "工業",
+      "weight": 4.18
     },
     {
       "name": "流動資產",
-      "weight": 3.08
+      "weight": 3.68
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-14 09:54",
+  "fetched_at": "2026-12-14 21:54",
   "returns_daily": {
     "1m": -7.70881,
     "3m": -30.88999,
@@ -137,5 +141,5 @@
     "1y": 21.83482,
     "ytd": 23.14978
   },
-  "returns_daily_asof": "2026/12/10"
+  "returns_daily_asof": "2026/12/11"
 }
