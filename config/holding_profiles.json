@@ -5523,6 +5523,45 @@
    "ticker": "BRK/B",
    "country": "美國",
    "verified": true
+  },
+  "MIZUHO FINANCIAL GROUP INC": {
+   "intro": "日本瑞穗金融集團（Mizuho Financial Group），大型銀行金控；日本三大金融集團之一，旗下有瑞穗銀行、瑞穗信託銀行與瑞穗證券，業務涵蓋企業金融、零售銀行與投資銀行。",
+   "ticker": "8411",
+   "country": "日本",
+   "verified": true
+  },
+  "ACGB 2 1/4 05/21/28 澳洲公債": {
+   "intro": "澳洲聯邦政府公債（ACGB），票面利率 2.25%、2028 年 5 月 21 日到期；由澳洲財政管理辦公室（AOFM）發行，屬澳洲政府以澳幣計價的固定利率主權債。",
+   "country": "澳洲",
+   "verified": true
+  },
+  "T 4 1/2 02/15/36 美國國庫債券": {
+   "intro": "美國國庫債券（U.S. Treasury Bond），票面利率 4.5%、2036 年 2 月 15 日到期；由美國財政部發行的固定利率主權債，屬美元計價的中長天期公債。",
+   "country": "美國",
+   "verified": true
+  },
+  "WSTP 4.11 07/24/34 西太平洋銀行公司": {
+   "intro": "澳洲西太平洋銀行（Westpac Banking Corporation）發行的債券，票面利率 4.11%、2034 年 7 月 24 日到期；西太平洋銀行為澳洲四大銀行之一，1817 年創立，是澳洲歷史最久的銀行。",
+   "country": "澳洲",
+   "verified": true
+  },
+  "iShares安碩半導體ETF": {
+   "intro": "美國 iShares 半導體 ETF（iShares Semiconductor ETF，代號 SOXX），貝萊德旗下 ETF；追蹤 NYSE 半導體指數，持有美國掛牌的晶片設計、製造與設備廠，前幾大持股含輝達、博通、超微等。",
+   "ticker": "SOXX",
+   "country": "美國",
+   "verified": true
+  },
+  "iShares安碩擴展科技軟體類股E": {
+   "intro": "美國 iShares 擴展科技軟體類股 ETF（iShares Expanded Tech-Software Sector ETF，代號 IGV），貝萊德旗下 ETF；追蹤美國軟體類股指數，持有微軟、甲骨文、Salesforce 等軟體與雲端服務公司。",
+   "ticker": "IGV",
+   "country": "美國",
+   "verified": true
+  },
+  "景順QQQ ETF": {
+   "intro": "美國景順 QQQ ETF（Invesco QQQ Trust，代號 QQQ），景順旗下 ETF；追蹤那斯達克 100 指數，持有那斯達克掛牌市值最大的 100 家非金融公司，科技股比重高。",
+   "ticker": "QQQ",
+   "country": "美國",
+   "verified": true
   }
  }
 }
