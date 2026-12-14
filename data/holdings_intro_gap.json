@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-14 06:53",
- "count": 124,
+ "as_of": "2026-12-14 09:22",
+ "count": 125,
  "fund_count": 0,
- "etf_count": 124,
+ "etf_count": 125,
  "usqm_count": 0,
  "items": [
   {
@@ -946,6 +946,16 @@
     "00425A"
    ],
    "weight": 0.46
+  },
+  {
+   "src": "etf",
+   "name": "宇航環境公司",
+   "ticker": "AVAV",
+   "count": 1,
+   "etfs": [
+    "00409A"
+   ],
+   "weight": 0.42
   },
   {
    "src": "etf",
