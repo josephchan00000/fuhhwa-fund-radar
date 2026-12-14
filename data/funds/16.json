@@ -32,114 +32,114 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/16.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
-    {
-      "sector": "ETF",
-      "name": "iShares安碩半導體交易所交易",
-      "weight": 5.68
-    },
     {
       "sector": "債券",
       "name": "T 4 1/8 11/15/32 美國國庫債券",
-      "weight": 5.57
+      "weight": 7.21
     },
     {
       "sector": "資訊技術",
       "name": "MICRON TECHNOLOGY INC",
-      "weight": 5.43
-    },
-    {
-      "sector": "資訊技術",
-      "name": "PALANTIR TECHNOLOGIES INC-A",
-      "weight": 5.19
-    },
-    {
-      "sector": "資訊技術",
-      "name": "日月光投控",
-      "weight": 4.13
+      "weight": 5.5
     },
     {
       "sector": "債券",
       "name": "ACGB 3 3/4 05/21/34 澳洲公債",
-      "weight": 3.74
+      "weight": 4.65
     },
     {
       "sector": "資訊技術",
-      "name": "禾伸堂",
-      "weight": 2.96
+      "name": "日月光投控",
+      "weight": 4.45
+    },
+    {
+      "sector": "資訊技術",
+      "name": "PALANTIR TECHNOLOGIES INC-A",
+      "weight": 4.39
+    },
+    {
+      "sector": "ETF",
+      "name": "iShares安碩半導體ETF",
+      "weight": 4.17
+    },
+    {
+      "sector": "ETF",
+      "name": "iShares安碩擴展科技軟體類股E",
+      "weight": 3.9
+    },
+    {
+      "sector": "資訊技術",
+      "name": "台光電",
+      "weight": 3.6
     },
     {
       "sector": "資訊技術",
       "name": "MICROSOFT CORP",
-      "weight": 2.67
+      "weight": 3.24
     },
     {
-      "sector": "資訊技術",
-      "name": "南電",
-      "weight": 2.53
-    },
-    {
-      "sector": "資訊技術",
-      "name": "景碩",
-      "weight": 2.45
+      "sector": "工業",
+      "name": "BLOOM ENERGY CORP- A",
+      "weight": 3.1
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "美國",
-      "weight": 41.75
+      "weight": 50.06
     },
     {
       "name": "臺灣",
-      "weight": 36.23
+      "weight": 31.27
+    },
+    {
+      "name": "日本",
+      "weight": 4.89
     },
     {
       "name": "澳大利亞",
-      "weight": 3.74
+      "weight": 4.65
     },
     {
       "name": "新加坡",
-      "weight": 0.6
+      "weight": 0.78
     },
     {
       "name": "流動資產",
-      "weight": 17.69
+      "weight": 8.36
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 55.15
+      "weight": 60.62
     },
     {
       "name": "債券",
-      "weight": 11.74
+      "weight": 12.64
     },
     {
       "name": "工業",
-      "weight": 4.45
-    },
-    {
-      "name": "金融",
-      "weight": 1.92
+      "weight": 5.77
     },
     {
       "name": "原材料",
-      "weight": 1.51
+      "weight": 4.54
     },
     {
       "name": "其他",
-      "weight": 7.55
+      "weight": 8.06
     },
     {
       "name": "流動資產",
-      "weight": 17.69
+      "weight": 8.36
     }
   ],
   "group": "global_balanced",
-  "fetched_at": "2026-12-14 18:45",
+  "fetched_at": "2026-12-14 21:55",
   "returns_daily": {
     "1m": -7.31449,
     "3m": -21.72486,
@@ -147,5 +147,5 @@
     "1y": 22.45565,
     "ytd": 21.49143
   },
-  "returns_daily_asof": "2026/12/10"
+  "returns_daily_asof": "2026/12/11"
 }

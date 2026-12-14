@@ -1,7 +1,7 @@
 {
- "as_of": "2026-12-14 19:02",
- "count": 17,
- "fund_count": 2,
+ "as_of": "2026-12-14 21:56",
+ "count": 22,
+ "fund_count": 7,
  "etf_count": 15,
  "usqm_count": 0,
  "items": [
@@ -9,9 +9,55 @@
    "src": "fund",
    "name": "MIZUHO FINANCIAL GROUP INC",
    "sector": "金融",
+   "count": 2,
+   "funds": [
+    "全球大趨勢新臺幣",
+    "亞太神龍科技新臺幣"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "ACGB 2 1/4 05/21/28 澳洲公債",
+   "sector": "債券",
    "count": 1,
    "funds": [
-    "亞太神龍科技新臺幣"
+    "中國新經濟平衡新臺幣"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "T 4 1/2 02/15/36 美國國庫債券",
+   "sector": "債券",
+   "count": 1,
+   "funds": [
+    "中國新經濟平衡新臺幣"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "WSTP 4.11 07/24/34 西太平洋銀行公司",
+   "sector": "債券",
+   "count": 1,
+   "funds": [
+    "中國新經濟平衡新臺幣"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "iShares安碩半導體ETF",
+   "sector": "ETF",
+   "count": 1,
+   "funds": [
+    "亞太平衡"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "iShares安碩擴展科技軟體類股E",
+   "sector": "ETF",
+   "count": 1,
+   "funds": [
+    "亞太平衡"
    ]
   },
   {
