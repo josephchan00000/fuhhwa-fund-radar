@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/14 06:51",
+  "as_of": "2026/12/14 08:10",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -149,16 +149,32 @@
     },
     {
       "base": "復華台美策略精準高息股債平衡ETF基金",
-      "code": null,
+      "code": "00983T",
       "fund_ids": [],
-      "short_names": [],
+      "short_names": [
+        "00983T"
+      ],
       "items": [
         {
-          "title": "高股息收益再進化 復華精準高息00983T 1/6開募",
-          "url": "https://tw.news.yahoo.com/%E9%AB%98%E8%82%A1%E6%81%AF%E6%94%B6%E7%9B%8A%E5%86%8D%E9%80%B2%E5%8C%96-%E5%BE%A9%E8%8F%AF%E7%B2%BE%E6%BA%96%E9%AB%98%E6%81%AF00983t-1-6%E9%96%8B%E5%8B%9F-114852450.html",
-          "source": "Yahoo新聞",
-          "date": "2026-12-07 19:48",
-          "datetime": "2026-12-07T19:48:52+08:00"
+          "title": "淡季領債息、低檔自動加碼股票！00983T獨創雙引擎配置 解決存股族配息不穩痛點",
+          "url": "https://www.right-media.news/archives/250651",
+          "source": "睿傳媒 Rightmedia",
+          "date": "2026-12-14 08:00",
+          "datetime": "2026-12-14T08:00:02+08:00"
+        },
+        {
+          "title": "00983T的股債平衡策略，對於追求穩定收益的退休族群而言，是否適合？",
+          "url": "https://udn.com/news/ai/answer/00983t-60860937",
+          "source": "UDN",
+          "date": "2026-12-10 02:56",
+          "datetime": "2026-12-10T02:56:36+08:00"
+        },
+        {
+          "title": "高股息收益策略再進化平衡復華精準高息00983T 即將登場- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/190979667",
+          "source": "CMoney",
+          "date": "2026-12-09 20:08",
+          "datetime": "2026-12-09T20:08:26+08:00"
         }
       ]
     },
@@ -314,7 +330,7 @@
         {
           "title": "AI投資只看晶片夠嗎？00409A主動復華全球50，如何尋找下一波全球贏家？",
           "url": "https://news.cnyes.com/news/id/6682734",
-          "source": "TradingView",
+          "source": "鉅亨網",
           "date": "2026-12-07 14:16",
           "datetime": "2026-12-07T14:16:00+08:00"
         }
@@ -528,7 +544,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/goBapR0X7KI",
       "date": "2026-12-09",
-      "views": 113373,
+      "views": 113829,
       "official": true,
       "short": true
     },
@@ -538,7 +554,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/bcLqKDf9Zdo",
       "date": "2026-12-09",
-      "views": 38778,
+      "views": 39510,
       "official": true,
       "short": true
     },
@@ -548,7 +564,7 @@
       "channel": "絕世好CHEN – Tony的理財日常",
       "url": "https://www.youtube.com/watch?v=XU4kNGp8ANI",
       "date": "2026-12-11",
-      "views": 1827
+      "views": 1858
     },
     {
       "platform": "youtube",
@@ -574,7 +590,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=AiBiunXnzzc",
       "date": "2026-12-10",
-      "views": 696522,
+      "views": 698565,
       "peer": true,
       "cat": "綜合"
     },
@@ -584,7 +600,7 @@
       "channel": "統一投顧",
       "url": "https://www.youtube.com/shorts/pH-EBk03xTM",
       "date": "2026-12-09",
-      "views": 356828,
+      "views": 356977,
       "peer": true,
       "short": true,
       "cat": "市場趨勢"
@@ -595,7 +611,7 @@
       "channel": "投資優我罩—優分析",
       "url": "https://www.youtube.com/watch?v=fZVzfRhLW0o",
       "date": "2026-12-12",
-      "views": 324909,
+      "views": 326971,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -605,7 +621,7 @@
       "channel": "卡爾先生",
       "url": "https://www.youtube.com/watch?v=NNeXmUSk-zo",
       "date": "2026-12-09",
-      "views": 172858,
+      "views": 173075,
       "peer": true,
       "cat": "綜合"
     },
@@ -615,7 +631,7 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=cGyCJ6XcC94",
       "date": "2026-12-12",
-      "views": 133040,
+      "views": 133640,
       "peer": true,
       "cat": "市值型"
     },
@@ -625,7 +641,7 @@
       "channel": "StayRich小資理財藍圖",
       "url": "https://www.youtube.com/watch?v=uJrmmZvwud4",
       "date": "2026-12-10",
-      "views": 115155,
+      "views": 115418,
       "peer": true,
       "cat": "高股息"
     },
@@ -645,7 +661,7 @@
       "channel": "中國信託投信",
       "url": "https://www.youtube.com/watch?v=JTq-2sKo6bo",
       "date": "2026-12-09",
-      "views": 83352,
+      "views": 83379,
       "peer": true,
       "cat": "主動式"
     },
@@ -655,7 +671,7 @@
       "channel": "StayRich小資理財藍圖",
       "url": "https://www.youtube.com/shorts/pW7y-JwyXxA",
       "date": "2026-12-10",
-      "views": 51049,
+      "views": 51193,
       "peer": true,
       "short": true,
       "cat": "高股息"
@@ -672,9 +688,9 @@
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00991A、00998A、00409A、00418A、台美策略精準高息股債平衡ETF、高成長（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00991A、00998A、00409A、00418A、00983T、高成長（詳下方新聞標籤）",
     "品牌焦點：投資大趨勢論壇12月16日舉辦 分享策略（經濟日報）",
     "社群聲量最高：如果美股再破底，會跌多深？歷史升息循環的啟示（0 推）",
-    "YouTube 熱片：2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】（小宇宙大爆發・696,522 次觀看）"
+    "YouTube 熱片：2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】（小宇宙大爆發・698,565 次觀看）"
   ]
 }

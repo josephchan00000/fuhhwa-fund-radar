@@ -1,5 +1,5 @@
 {
- "as_of": "2026-11-30",
+ "as_of": "2026-12-14",
  "note": "被動 ETF 追蹤指數的審核時程與實際結果（籌碼雷達「指數調整」分頁資料源）。status：官方＝已見官方公告；推算＝依往例推算、待公告。每筆結果兩來源一致才寫；週一 ETF 週掃在審核月前後查證更新（見 CLAUDE.md）。",
  "indexes": {
   "tw50": {
@@ -15,14 +15,31 @@
    "predict": "tw50",
    "rule": "依總市值排名：非成分股升至第 40 名內納入、成分股跌至第 61 名後刪除（41～60 名緩衝）；固定 50 檔；上市普通股；資料截止＝生效日前 4 週的週一；生效日收盤由被動資金一次成交",
    "next": {
-    "review": "2026-12",
-    "cutoff": "2026-11-23",
-    "announce": "2026-12-04",
-    "effective": "2026-12-18",
+    "review": "2027-03",
+    "cutoff": "2027-02-22",
+    "announce": "2027-03-05",
+    "effective": "2027-03-19",
     "transition": 0,
     "status": "推算"
    },
    "history": [
+    {
+     "review": "2026-12",
+     "cutoff": "2026-11-23",
+     "announce": "2026-12-04",
+     "effective": "2026-12-18",
+     "adds": [
+      "1301"
+     ],
+     "dels": [
+      "2449"
+     ],
+     "src": [
+      "https://ec.ltn.com.tw/article/breakingnews/5663215",
+      "https://ec.ltn.com.tw/article/breakingnews/5664386",
+      "https://www.pocket.tw/school/report/SCHOOL/4492/"
+     ]
+    },
     {
      "review": "2026-09",
      "cutoff": "2026-08-24",
@@ -277,17 +294,45 @@
    "predict": null,
    "rule": "母體＝臺灣50＋中型100（2025-12 起限臺灣註冊、KY 股不得納入）；依 I/B/E/S 未來 12 個月預測現金殖利率排名（截止日收盤價）取 50 檔、殖利率加權；非成分股前 35 名納入、成分股第 66 名後刪除；每次最多 5 進 5 出（v4.2）；2025-12 起新進者須至少 2 位分析師預測、流動性與 6 個月報酬不在母體最低 10%；資料截止＝生效週一前 4 週的週一；審核月第一個週五盤後公告；第三個週五收盤後生效，其後 5 個交易日逐日過渡",
    "next": {
-    "review": "2026-12",
-    "cutoff": "2026-11-23",
-    "announce": "2026-12-04",
-    "effective": "2026-12-18",
-    "trans_start": "2026-12-21",
-    "trans_end": "2026-12-28",
+    "review": "2027-03",
+    "kind": "季審",
+    "cutoff": "2027-02-22",
+    "announce": "2027-03-05",
+    "effective": "2027-03-19",
+    "trans_start": "2027-03-22",
+    "trans_end": "2027-03-26",
     "transition": 5,
-    "max_changes": 5,
-    "status": "推算"
+    "status": "推算",
+    "note": "季審往例只隨母體刪除、不遞補"
    },
    "history": [
+    {
+     "review": "2026-12",
+     "cutoff": "2026-11-23",
+     "announce": "2026-12-04",
+     "effective": "2026-12-18",
+     "trans_start": "2026-12-21",
+     "trans_end": "2026-12-28",
+     "adds": [
+      "5269",
+      "6505",
+      "6213",
+      "3706",
+      "6669"
+     ],
+     "dels": [
+      "3711",
+      "2105",
+      "2880",
+      "2454",
+      "2886"
+     ],
+     "src": [
+      "https://ec.ltn.com.tw/article/breakingnews/5663215",
+      "https://ec.ltn.com.tw/article/breakingnews/5664386",
+      "https://www.pocket.tw/school/report/SCHOOL/4492/"
+     ]
+    },
     {
      "review": "2026-06",
      "cutoff": "2026-05-25",
@@ -493,7 +538,7 @@
      "https://www.msci.com/eqb/pressreleases/archive/ir_dates.pdf",
      "https://en.antaranews.com/news/426943/idx-to-maintain-communication-with-msci-after-august-review"
     ],
-    "note": "announce＝MSCI 公布日（台灣時間，不含本指數名單）；reveal＝預估 00878 開始換股、每日持股揭露看得到名單的日子；MSCI 價格截止日為 10 月最後 10 個營業日之一（事前不公布）；審核前 29 檔；2026-11-23 週掃：截至 11/20 每日持股揭露仍 29 檔未變、媒體尚無本次 00878 納入／刪除名單，history 待名單出現且兩來源一致再寫；2026-11-30 週掃：媒體仍無本次 00878 納入／刪除名單（搜尋到的「納華碩、刪可成」為 2024-11 舊稿，不採），history 續待兩來源"
+    "note": "announce＝MSCI 公布日（台灣時間，不含本指數名單）；reveal＝預估 00878 開始換股、每日持股揭露看得到名單的日子；MSCI 價格截止日為 10 月最後 10 個營業日之一（事前不公布）；審核前 29 檔；2026-11-23 週掃：截至 11/20 每日持股揭露仍 29 檔未變、媒體尚無本次 00878 納入／刪除名單，history 待名單出現且兩來源一致再寫；2026-11-30 週掃：媒體仍無本次 00878 納入／刪除名單（搜尋到的「納華碩、刪可成」為 2024-11 舊稿，不採），history 續待兩來源；2026-12-14 週掃：僅一則媒體（中時 12/9，誤稱富時審核）列 00878 增第一金、永豐金、群聯／刪中租-KY、長榮，無第二來源，不採，history 續待兩來源"
    },
    "history": [
     {
