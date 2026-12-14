@@ -4851,6 +4851,678 @@
    "intro": "台灣零壹科技（3029），企業 IT 解決方案代理商；代理國際品牌網路資安、IT 基礎架構、雲平台與大數據產品，並提供整合與技術服務，近年服務收入比重上升。",
    "ticker": "3029",
    "verified": true
+  },
+  "AMGEN INC COM USD0.0001": {
+   "intro": "美國安進（Amgen），全球大型生物製藥公司；主力藥品含降血脂藥 Repatha、骨質疏鬆藥 Prolia／Xgeva 等，2023 年併購 Horizon Therapeutics 擴大罕見疾病產品線。",
+   "ticker": "AMGN",
+   "country": "美國",
+   "verified": true
+  },
+  "LONZA GROUP AG-REG ORD CHF1": {
+   "intro": "瑞士龍沙（Lonza Group），全球大型醫藥委託開發製造（CDMO）廠；為藥廠代工生物製劑、小分子藥與細胞基因療法，2026 年出售膠囊與保健原料事業，轉型為純 CDMO。",
+   "ticker": "LONN",
+   "country": "瑞士",
+   "verified": true
+  },
+  "NORTHROP GRUMMAN CORPORATION": {
+   "intro": "美國諾斯洛普格魯曼（Northrop Grumman），航太與國防承包商；產品含 B-21 隱形轟炸機、哨兵（Sentinel）洲際飛彈、太空系統與任務系統，主要客戶為美國國防部。",
+   "ticker": "NOC",
+   "country": "美國",
+   "verified": true
+  },
+  "ROCKWELL AUTOMATION INC": {
+   "intro": "美國羅克韋爾自動化（Rockwell Automation），工業自動化與數位轉型廠；以 Allen-Bradley 品牌的可程式控制器、馬達控制與工業軟體服務製造業客戶。",
+   "ticker": "ROK",
+   "country": "美國",
+   "verified": true
+  },
+  "EDWARDS LIFESCIENCES CORP ORD USD1": {
+   "intro": "美國愛德華生命科學（Edwards Lifesciences），結構性心臟病醫材廠；SAPIEN 系列經導管主動脈瓣膜置換（TAVR）為主力，亦有經導管二尖瓣與三尖瓣治療產品。",
+   "ticker": "EW",
+   "country": "美國",
+   "verified": true
+  },
+  "AUTOMATIC DATA PROCESSING INC": {
+   "intro": "美國自動資料處理（ADP），人力資源管理軟體與服務商；提供薪資計算、人資、福利與稅務代辦等雲端服務，為全球大型薪資處理服務業者之一。",
+   "ticker": "ADP",
+   "country": "美國",
+   "verified": true
+  },
+  "ALTRIA GROUP INC COM USD 0.333": {
+   "intro": "美國奧馳亞（Altria Group），菸草公司；旗下 Philip Morris USA 在美國銷售萬寶路（Marlboro）香菸，另有雪茄、口含菸與 NJOY 電子菸等產品。",
+   "ticker": "MO",
+   "country": "美國",
+   "verified": true
+  },
+  "BAKER HUGHES CO COM USD0.0001": {
+   "intro": "美國貝克休斯（Baker Hughes），能源技術與油田服務公司；業務含油田服務設備、LNG 與發電用燃氣渦輪等工業能源技術，2026 年 7 月完成併購 Chart Industries。",
+   "ticker": "BKR",
+   "country": "美國",
+   "verified": true
+  },
+  "COLGATE PALMOLIVE COMPANY": {
+   "intro": "美國高露潔棕欖（Colgate-Palmolive），全球消費品公司；主力為高露潔牙膏牙刷等口腔護理，另有個人護理、家庭清潔與 Hill's 寵物食品。",
+   "ticker": "CL",
+   "country": "美國",
+   "verified": true
+  },
+  "ADOBE INC COM USD.0001": {
+   "intro": "美國奧多比（Adobe），創意與文件軟體公司；以 Photoshop、Illustrator、Acrobat 等訂閱制軟體與 Firefly 生成式 AI 為主，另有數位行銷 Experience Cloud。",
+   "ticker": "ADBE",
+   "country": "美國",
+   "verified": true
+  },
+  "BIOMERIEUX ORD NPV": {
+   "intro": "法國生物梅里埃（bioMérieux），體外診斷廠；總部位於里昂近郊，專精感染性疾病檢測，BIOFIRE 多重分子診斷系統與微生物檢測為主力產品。",
+   "ticker": "BIM",
+   "country": "法國",
+   "verified": true
+  },
+  "EDISON INTERNATIONAL": {
+   "intro": "美國愛迪生國際（Edison International），公用事業控股公司；主要子公司南加州愛迪生（Southern California Edison）為加州南部數百萬用戶供電。",
+   "ticker": "EIX",
+   "country": "美國",
+   "verified": true
+  },
+  "IMPERIAL OIL LTD COM NPV": {
+   "intro": "加拿大帝國石油（Imperial Oil），整合型石油公司；艾克森美孚持股約 69.6%，營運 Kearl 油砂與 Cold Lake 重油，並經營煉油與 Esso／Mobil 加油站。",
+   "ticker": "IMO",
+   "country": "加拿大",
+   "verified": true
+  },
+  "GEORGE WESTON LTD COM NPV": {
+   "intro": "加拿大喬治威斯頓（George Weston），控股公司；持有加拿大最大零售通路 Loblaw 過半股權與 Choice Properties 不動產投資信託多數股權，由 Weston 家族控制。",
+   "ticker": "WN",
+   "country": "加拿大",
+   "verified": true
+  },
+  "EVEREST GROUP LTD ORD USD.010000000": {
+   "intro": "百慕達埃弗勒斯特集團（Everest Group），再保險與保險公司；總部位於百慕達漢彌爾頓，業務以財產意外險再保險為主，另經營商業保險。",
+   "ticker": "EG",
+   "country": "百慕達",
+   "verified": true
+  },
+  "NEXON CO LTD": {
+   "intro": "日本 NEXON（Nexon），線上遊戲開發與發行商；東證上市、總部位於東京，代表作為《楓之谷》（MapleStory）與《地下城與勇士》（Dungeon&Fighter），為日經 225 成分股。",
+   "ticker": "3659",
+   "country": "日本",
+   "verified": true
+  },
+  "TAPESTRY INC COM USD0.01": {
+   "intro": "美國 Tapestry（Tapestry），精品配件與時尚品牌集團；旗下品牌含 Coach 與 Kate Spade，產品以皮包、配件與鞋款為主。",
+   "ticker": "TPR",
+   "country": "美國",
+   "verified": true
+  },
+  "AIB GROUP PLC ORD EUR0.625": {
+   "intro": "愛爾蘭聯合愛爾蘭銀行集團（AIB Group），愛爾蘭大型商業銀行；提供零售、企業與商業銀行服務，金融危機後獲政府紓困，2025 年政府出清持股回歸民營。",
+   "ticker": "AIBG",
+   "country": "愛爾蘭",
+   "verified": true
+  },
+  "MITSUBISHI CHEMICAL GROUP CORPORATION ORD NPV": {
+   "intro": "日本三菱化學集團（Mitsubishi Chemical Group），綜合化學公司；業務含特用材料、基礎化學品與工業氣體（大陽日酸），2025 年將田邊三菱製藥出售給貝恩資本。",
+   "ticker": "4188",
+   "country": "日本",
+   "verified": true
+  },
+  "EBAY INC": {
+   "intro": "美國 eBay（eBay），線上拍賣與電子商務平台；連結全球買家與賣家，收藏品、二手精品、汽車零件等為重點品類。",
+   "ticker": "EBAY",
+   "country": "美國",
+   "verified": true
+  },
+  "SYNOPSYS INC COM USD0.01": {
+   "intro": "美國新思科技（Synopsys），電子設計自動化（EDA）軟體與矽智財（IP）龍頭之一；提供晶片設計與驗證工具，2025 年 7 月完成併購模擬軟體廠 Ansys。",
+   "ticker": "SNPS",
+   "country": "美國",
+   "verified": true
+  },
+  "CHARLES RIVER LABORATORIES INTERNATIONAL INC COM USD0.01": {
+   "intro": "美國查爾斯河實驗室（Charles River Laboratories），臨床前委託研究（CRO）公司；提供藥物安全性評估、研究用動物模型與生產品質檢測服務。",
+   "ticker": "CRL",
+   "country": "美國",
+   "verified": true
+  },
+  "BOSTON SCIENTIFIC CORP": {
+   "intro": "美國波士頓科學（Boston Scientific），醫療器材廠；產品涵蓋心血管、心律管理與電生理（FARAPULSE 脈衝電場消融）、左心耳封堵器 WATCHMAN 等。",
+   "ticker": "BSX",
+   "country": "美國",
+   "verified": true
+  },
+  "YAMAHA MOTOR COMPANY LIMITED ORD NPV": {
+   "intro": "日本山葉發動機（Yamaha Motor），機車與動力產品製造商；產品含機車、船外機、水上摩托車、電動輔助自行車與工業機器人，與樂器廠山葉公司為不同公司。",
+   "ticker": "7272",
+   "country": "日本",
+   "verified": true
+  },
+  "GENERAL MOTORS CO COM USD0.01": {
+   "intro": "美國通用汽車（General Motors），汽車製造商；旗下品牌含雪佛蘭（Chevrolet）、GMC、別克（Buick）與凱迪拉克（Cadillac），並發展電動車與駕駛輔助技術。",
+   "ticker": "GM",
+   "country": "美國",
+   "verified": true
+  },
+  "GLOBALFOUNDRIES INC ORD USD.020000000": {
+   "intro": "美國格羅方德（GlobalFoundries），晶圓代工廠；總部位於美國紐約州，專注成熟與特殊製程（如 FD-SOI、射頻、矽光子），在美國、德國、新加坡設有晶圓廠，阿布達比 Mubadala 為大股東。",
+   "ticker": "GFS",
+   "country": "美國",
+   "verified": true
+  },
+  "CARDINAL HEALTH INC": {
+   "intro": "美國卡地納健康（Cardinal Health），醫藥與醫療用品通路商；為美國三大藥品批發商之一，另經營醫療耗材與核子藥物業務。",
+   "ticker": "CAH",
+   "country": "美國",
+   "verified": true
+  },
+  "FISHER & PAYKEL HEALTHCARE COR": {
+   "intro": "紐西蘭費雪派克醫療（Fisher & Paykel Healthcare），呼吸照護醫材廠；產品含醫院用呼吸加濕器、高流量鼻導管治療與睡眠呼吸中止症（OSA）面罩，於紐西蘭與澳洲上市。",
+   "ticker": "FPH",
+   "country": "紐西蘭",
+   "verified": true
+  },
+  "THE CIGNA GROUP COM USD0.01": {
+   "intro": "美國信諾集團（The Cigna Group），健康保險與健康服務公司；業務含 Evernorth 健康服務（Express Scripts 藥品福利管理）與 Cigna Healthcare 醫療保險。",
+   "ticker": "CI",
+   "country": "美國",
+   "verified": true
+  },
+  "AGILENT TECHNOLOGIES INC": {
+   "intro": "美國安捷倫科技（Agilent Technologies），生命科學與化學分析儀器大廠；產品含層析儀、質譜儀、實驗室耗材與軟體服務，客戶涵蓋製藥、食品、環境與化學檢測，1999 年自惠普分拆。",
+   "ticker": "A",
+   "country": "美國",
+   "verified": true
+  },
+  "THERMO FISHER SCIENTIFIC INC COM USD1": {
+   "intro": "美國賽默飛世爾科技（Thermo Fisher Scientific），全球規模最大的生命科學儀器與服務商之一；業務含分析儀器、實驗室耗材、生技製程材料及藥物委託開發製造（CDMO）與臨床研究服務。",
+   "ticker": "TMO",
+   "country": "美國",
+   "verified": true
+  },
+  "EQUINIX INC REIT COM USD0.001": {
+   "intro": "美國易昆尼克斯（Equinix），全球最大的資料中心與網路互連服務商之一，採不動產投資信託（REIT）架構；在全球數十個國家營運 IBX 資料中心，提供機櫃託管、雲端互連與 xScale 超大規模資料中心。",
+   "ticker": "EQIX",
+   "country": "美國",
+   "verified": true
+  },
+  "SAAB AB": {
+   "intro": "瑞典紳寶（Saab AB），國防與航太系統廠；主要產品含 Gripen 戰鬥機、GlobalEye 預警機、Carl-Gustaf 無後座力砲等陸用武器、雷達感測器與潛艦，客戶以各國國防單位為主。",
+   "ticker": "SAABB",
+   "country": "瑞典",
+   "verified": true
+  },
+  "ABBOTT LABORATORIES": {
+   "intro": "美國亞培（Abbott Laboratories），多元化醫療保健公司；業務含醫療器材（FreeStyle Libre 連續血糖監測、心血管器材）、診斷檢測、營養品（嬰兒配方奶粉 Similac 等）與品牌學名藥。",
+   "ticker": "ABT",
+   "country": "美國",
+   "verified": true
+  },
+  "AMPHENOL CORPORATION CLASS A": {
+   "intro": "美國安費諾（Amphenol），全球主要的連接器與互連系統製造商；產品含高速連接器、線纜組件、天線與感測器，應用於資料中心與 AI 伺服器、通訊、汽車、國防航太與工業。",
+   "ticker": "APH",
+   "country": "美國",
+   "verified": true
+  },
+  "ABBVIE INC COM USD 0.01": {
+   "intro": "美國艾伯維（AbbVie），生技製藥公司，2013 年自亞培分拆；主力藥物含免疫藥 Skyrizi、Rinvoq 與過去的 Humira，另有神經科學、腫瘤及美學醫療（Botox）事業。",
+   "ticker": "ABBV",
+   "country": "美國",
+   "verified": true
+  },
+  "BROADRIDGE FINANCIAL SOLUTIONS INC COM USD0.01": {
+   "intro": "美國博倫德金融（Broadridge Financial Solutions），金融科技與投資人溝通服務商；為券商、銀行與上市公司處理股東委託書投票、財報寄發，並提供證券交易後台處理與財富管理軟體，2007 年自 ADP 分拆。",
+   "ticker": "BR",
+   "country": "美國",
+   "verified": true
+  },
+  "CENTRICA PLC": {
+   "intro": "英國森特理克（Centrica），綜合能源公司；旗下 British Gas 為英國最大的家庭天然氣與電力供應商之一，另經營能源交易、天然氣儲存、發電資產及持有英國核電廠部分權益。",
+   "ticker": "CNA",
+   "country": "英國",
+   "verified": true
+  },
+  "CARRIER GLOBAL CORP-WI COM USD.010000000": {
+   "intro": "美國開利全球（Carrier Global），暖通空調（HVAC）設備大廠，2020 年自聯合技術分拆；產品含家用與商用空調、熱泵、資料中心冷卻系統，2024 年收購德國 Viessmann 氣候解決方案事業。",
+   "ticker": "CARR",
+   "country": "美國",
+   "verified": true
+  },
+  "CURTISS-WRIGHT CORP COM USD1": {
+   "intro": "美國寇蒂斯－萊特（Curtiss-Wright），航太、國防與核能工業設備廠；分航太與工業、國防電子、海軍與能源三大部門，產品含軍用嵌入式電腦、美國海軍核動力艦艇泵浦閥門與商用核電零組件。",
+   "ticker": "CW",
+   "country": "美國",
+   "verified": true
+  },
+  "EXPEDIA GROUP INC COM USD0.001": {
+   "intro": "美國智遊網集團（Expedia Group），全球主要線上旅遊平台之一；旗下品牌含 Expedia、Hotels.com、Vrbo 度假租屋，並經營 B2B 旅遊供應與廣告業務。",
+   "ticker": "EXPE",
+   "country": "美國",
+   "verified": true
+  },
+  "PANDORA ORD NPV": {
+   "intro": "丹麥潘朵拉（Pandora），全球規模最大的珠寶品牌之一；以可自由組合的串珠手鍊與吊飾聞名，產品主要於泰國自有工廠生產，透過自營門市與經銷通路銷往全球逾百個市場。",
+   "ticker": "PNDORA",
+   "country": "丹麥",
+   "verified": true
+  },
+  "ZOOM COMMUNICATIONS INC": {
+   "intro": "美國 Zoom（Zoom Communications），雲端視訊會議與企業通訊軟體公司，2024 年 11 月由 Zoom Video Communications 更名；產品含 Zoom Meetings、Zoom Phone、客服中心與 AI 助理。",
+   "ticker": "ZM",
+   "country": "美國",
+   "verified": true
+  },
+  "HEINEKEN HLDG NV": {
+   "intro": "荷蘭海尼根控股（Heineken Holding），持有全球第二大啤酒商海尼根（Heineken N.V.）約五成股權的控股公司；海尼根旗下品牌含 Heineken、Amstel、Tiger 等，銷售遍及全球。",
+   "ticker": "HEIO",
+   "country": "荷蘭",
+   "verified": true
+  },
+  "DANAHER CORPORATION": {
+   "intro": "美國丹納赫（Danaher），生命科學與診斷設備集團；旗下含 Cytiva、Pall 生技製程、Beckman Coulter 診斷、Cepheid 分子檢測與 Leica 顯微鏡等，環境與應用事業已分拆為 Veralto。",
+   "ticker": "DHR",
+   "country": "美國",
+   "verified": true
+  },
+  "SIEMENS ENERGY AG ORD NPV": {
+   "intro": "德國西門子能源（Siemens Energy），能源設備大廠，2020 年自西門子分拆；業務含燃氣渦輪機與發電設備、電網輸配電技術，並持有風電機組廠 Siemens Gamesa。",
+   "ticker": "ENR",
+   "country": "德國",
+   "verified": true
+  },
+  "Q B E INSURANCE GROUP LIMITED": {
+   "intro": "澳洲昆士蘭保險集團（QBE Insurance Group），國際產物保險與再保險公司；總部位於雪梨，主要市場在北美、澳紐及國際（英國、歐洲、亞洲），承保商業財產、意外與專業責任等險種。",
+   "ticker": "QBE",
+   "country": "澳洲",
+   "verified": true
+  },
+  "APA GR STAPLED SECURITY (EACH UNIT CONSIST OF 1 AUSTRALIAN PIPELINE TST & 1 APT INV TST)": {
+   "intro": "澳洲 APA 集團（APA Group），澳洲最大的天然氣基礎設施業者；擁有並營運橫跨東岸與西澳的天然氣輸送管線網、儲氣設施，以及風電、太陽能與輸電資產，以合訂證券形式在澳洲證交所掛牌。",
+   "ticker": "APA",
+   "country": "澳洲",
+   "verified": true
+  },
+  "REPLIGEN CORP COM USD 0.01": {
+   "intro": "美國瑞普利根（Repligen），生物製藥製程技術商；產品分過濾（含 XCell ATF 細胞截留與 TFF 系統）、層析（OPUS 預裝管柱）、製程分析與蛋白質四大類，客戶為單株抗體、疫苗與細胞基因療法藥廠及 CDMO。",
+   "ticker": "RGEN",
+   "country": "美國",
+   "verified": true
+  },
+  "CARPENTER TECHNOLOGY CORP COM USD5": {
+   "intro": "美國卡本特科技（Carpenter Technology），特殊合金材料廠；生產鎳基、鈷基與鈦合金、粉末金屬及特殊不鏽鋼，主要供應航太引擎與機身，並服務國防、醫療與能源市場。",
+   "ticker": "CRS",
+   "country": "美國",
+   "verified": true
+  },
+  "DEERE AND CO": {
+   "intro": "美國迪爾公司（Deere & Company），全球最大的農業機械製造商，品牌 John Deere；產品含曳引機、聯合收割機、精準農業設備，另有營建與林業機械及設備融資業務。",
+   "ticker": "DE",
+   "country": "美國",
+   "verified": true
+  },
+  "KARMAN HOLDINGS INC COM USD .001000000": {
+   "intro": "美國卡門太空國防（Karman Holdings），飛彈與太空系統關鍵次系統廠，2025 年 2 月於紐約證交所上市；產品含飛彈推進與彈頭次系統、極音速相關組件、太空發射載具整流罩與分離系統，客戶以美國國防部承包商為主。",
+   "ticker": "KRMN",
+   "country": "美國",
+   "verified": true
+  },
+  "CANADIAN IMPERIAL BANK OF COMMERCE": {
+   "intro": "加拿大帝國商業銀行（CIBC），加拿大五大銀行之一，總部位於多倫多；業務含加拿大個人與商業銀行、財富管理、美國商業銀行（芝加哥等地）與資本市場。",
+   "ticker": "CM",
+   "country": "加拿大",
+   "verified": true
+  },
+  "樺漢": {
+   "intro": "台灣樺漢（Ennoconn），鴻海集團旗下工業電腦公司；業務分工業物聯網品牌通路、智慧軟體與方案、智慧工廠與廠務系統整合，透過併購擁有德國 S&T、Kontron 等事業，並承攬半導體廠務工程。",
+   "ticker": "6414",
+   "country": "台灣",
+   "verified": true
+  },
+  "TE CONNECTIVITY PLC ORD NPV": {
+   "intro": "愛爾蘭泰科電子（TE Connectivity），全球主要的連接器與感測器製造商，2024 年由瑞士遷冊至愛爾蘭；產品應用於汽車、工業設備、資料中心與 AI 伺服器、航太國防及醫療。",
+   "ticker": "TEL",
+   "country": "愛爾蘭",
+   "verified": true
+  },
+  "DANSKE BANK A/S": {
+   "intro": "丹麥丹斯克銀行（Danske Bank），丹麥最大的銀行，總部位於哥本哈根；業務涵蓋北歐（丹麥、瑞典、挪威、芬蘭）的個人金融、企業金融、資本市場與財富管理。",
+   "ticker": "DANSKE",
+   "country": "丹麥",
+   "verified": true
+  },
+  "iShares安碩房地產抵押貸款上": {
+   "intro": "美國 iShares 抵押貸款不動產 ETF（iShares Mortgage Real Estate ETF），貝萊德旗下 ETF；追蹤 FTSE Nareit All Mortgage Capped Index，投資持有住宅與商業抵押貸款的美國不動產投資信託（抵押型 REIT）。",
+   "ticker": "REM",
+   "country": "美國",
+   "verified": true
+  },
+  "RTX CORPORATION": {
+   "intro": "美國雷神技術（RTX），航太與國防大廠；旗下有 Collins Aerospace 航電系統、Pratt & Whitney 航空引擎與 Raytheon 飛彈與防空系統（如愛國者飛彈）三大事業。",
+   "ticker": "RTX",
+   "country": "美國",
+   "verified": true
+  },
+  "LIBERTY MEDIA CORPORATION SERIES C COM NPV": {
+   "intro": "美國自由媒體（Liberty Media），追蹤股 Formula One Group 系列；旗下擁有一級方程式賽車（F1）全部商業權利，2025 年 7 月再收購世界摩托車錦標賽 MotoGP。",
+   "ticker": "FWONK",
+   "country": "美國",
+   "verified": true
+  },
+  "WALT DISNEY CO/THE": {
+   "intro": "美國華特迪士尼（Walt Disney），娛樂與媒體集團；業務涵蓋迪士尼樂園與郵輪、影視製作（漫威、皮克斯、盧卡斯影業）、Disney+ 串流與 ESPN 體育頻道。",
+   "ticker": "DIS",
+   "country": "美國",
+   "verified": true
+  },
+  "ITT INC COM USD1.0": {
+   "intro": "美國 ITT（ITT Inc.），多元工業零組件製造商；產品包括汽車煞車片與減震零件、工業泵浦與閥門，以及航太國防與能源用連接器與控制元件。",
+   "ticker": "ITT",
+   "country": "美國",
+   "verified": true
+  },
+  "CME GROUP INC COM USD0.01": {
+   "intro": "美國芝商所（CME Group），全球最大衍生性商品交易所集團；旗下 CME、CBOT、NYMEX、COMEX，提供利率、股價指數、能源、農產品與金屬期貨及選擇權交易與結算。",
+   "ticker": "CME",
+   "country": "美國",
+   "verified": true
+  },
+  "SALESFORCE INC": {
+   "intro": "美國賽富時（Salesforce），雲端客戶關係管理（CRM）軟體龍頭；產品涵蓋銷售、客服、行銷雲，旗下有 Slack、Tableau、MuleSoft，並推 Agentforce AI 代理平台。",
+   "ticker": "CRM",
+   "country": "美國",
+   "verified": true
+  },
+  "BRISTOL MYERS SQUIBB COMPANY": {
+   "intro": "美國必治妥施貴寶（Bristol Myers Squibb），大型製藥公司；主力為腫瘤、免疫與心血管藥物，代表產品有免疫療法 Opdivo、抗凝血劑 Eliquis 與思覺失調症新藥 Cobenfy。",
+   "ticker": "BMY",
+   "country": "美國",
+   "verified": true
+  },
+  "HUMANA INC": {
+   "intro": "美國哈門那（Humana），健康保險公司；以聯邦醫療保險優勢計畫（Medicare Advantage）為核心業務，另經營 CenterWell 基層醫療、居家照護與藥局服務。",
+   "ticker": "HUM",
+   "country": "美國",
+   "verified": true
+  },
+  "NATURGY ENERGY GROUP SA ORD EUR1": {
+   "intro": "西班牙 Naturgy（Naturgy Energy Group），天然氣與電力公用事業；業務涵蓋天然氣與電力配送、發電（含風電、太陽能與複循環燃氣）及能源零售，主要市場為西班牙與拉丁美洲。",
+   "ticker": "NTGY",
+   "country": "西班牙",
+   "verified": true
+  },
+  "IQVIA HOLDINGS INC COM USD0.01": {
+   "intro": "美國艾昆緯（IQVIA），醫療健康數據與臨床研究服務商；為藥廠提供委託臨床試驗（CRO）、醫療數據分析與商業化顧問服務，為全球最大 CRO 之一。",
+   "ticker": "IQV",
+   "country": "美國",
+   "verified": true
+  },
+  "THE HARTFORD INSURANCE GROUP INC COM USD.010000000": {
+   "intro": "美國哈特福保險集團（The Hartford），產物與團體保險公司；主力為中小企業商業產險、個人汽車與住宅保險，以及團體壽險、失能險，另有資產管理業務。",
+   "ticker": "HIG",
+   "country": "美國",
+   "verified": true
+  },
+  "SAGE GROUP PLC ORD GBP0.01": {
+   "intro": "英國 Sage（Sage Group），中小企業會計與財務軟體商；提供雲端會計、薪資、人資與企業資源規劃軟體（如 Sage Intacct），主要市場為英國、北美與歐洲。",
+   "ticker": "SGE",
+   "country": "英國",
+   "verified": true
+  },
+  "ABB LTD ORD CHF0.86": {
+   "intro": "瑞士 ABB（ABB Ltd），電氣化與自動化設備大廠；產品包括配電與電網設備、電動機與變頻器、工業自動化系統，資料中心電力設備需求為近年成長動能之一。",
+   "ticker": "ABB",
+   "country": "瑞士",
+   "verified": true
+  },
+  "MACQUARIE GROUP LTD ORD NPV": {
+   "intro": "澳洲麥格理集團（Macquarie Group），投資銀行與資產管理集團；業務涵蓋基礎建設等另類資產管理、商品與全球市場交易、企業融資顧問及澳洲零售銀行。",
+   "ticker": "MQG",
+   "country": "澳洲",
+   "verified": true
+  },
+  "EMCOR GROUP INC COM USD0.01": {
+   "intro": "美國 EMCOR（EMCOR Group），機電工程與設施服務承包商；承攬電力、空調、管線等機電施工與建築維運，資料中心與半導體廠房為近年重要工程來源。",
+   "ticker": "EME",
+   "country": "美國",
+   "verified": true
+  },
+  "POWER ASSETS HOLDINGS LTD ORD HKD1": {
+   "intro": "中國香港電能實業（Power Assets Holdings），長江集團旗下公用事業投資公司；持有港燈電力投資部分股權，並投資英國、澳洲、加拿大等地的電力、燃氣與能源基礎設施。",
+   "ticker": "6",
+   "country": "中國香港",
+   "verified": true
+  },
+  "TELEFONICA SA ORD EUR1.000000000": {
+   "intro": "西班牙電信（Telefónica），大型電信營運商；以 Movistar、O2、Vivo 等品牌提供行動、固網寬頻與電視服務，主要市場為西班牙、德國、英國（合資）與巴西。",
+   "ticker": "TNE5",
+   "country": "西班牙",
+   "verified": true
+  },
+  "REPSOL ORD EUR1": {
+   "intro": "西班牙雷普索爾（Repsol），綜合能源公司；業務涵蓋油氣探勘生產、煉油與化工、加油站零售，並發展再生能源發電與低碳燃料。",
+   "ticker": "REP",
+   "country": "西班牙",
+   "verified": true
+  },
+  "QUANTINUUM INC COM USD .0001": {
+   "intro": "美國 Quantinuum（Quantinuum Inc.），量子運算公司；開發離子阱量子電腦（H 系列、Helios）與量子軟體，2026 年 6 月於那斯達克掛牌，Honeywell 為大股東。",
+   "ticker": "QNT",
+   "country": "美國",
+   "verified": true
+  },
+  "DYNATRACE INC COM USD.001000000": {
+   "intro": "美國 Dynatrace（Dynatrace Inc.），軟體可觀測性平台商；以 AI 監控企業雲端應用、基礎設施與日誌，協助找出系統效能與資安問題，年度經常性收入逾 20 億美元。",
+   "ticker": "DT",
+   "country": "美國",
+   "verified": true
+  },
+  "QUALCOMM INC COM USD 0.0001": {
+   "intro": "美國高通（Qualcomm），無線通訊晶片設計與專利授權大廠；Snapdragon 手機處理器與數據機晶片為主力，並擴展至車用、PC 與物聯網晶片。",
+   "ticker": "QCOM",
+   "country": "美國",
+   "verified": true
+  },
+  "宇航環境公司": {
+   "intro": "美國 AeroVironment（宇航環境），國防無人系統製造商；產品包括 Switchblade 遊蕩彈藥、Puma 等小型無人機與反無人機系統，2025 年併購 BlueHalo 擴展太空與定向能技術。",
+   "ticker": "AVAV",
+   "country": "美國",
+   "verified": true
+  },
+  "UNITED THERAPEUTICS CORP COM USD0.01": {
+   "intro": "美國聯合治療（United Therapeutics），生技製藥公司；專注肺動脈高壓等肺部疾病，主力藥物為吸入型 Tyvaso 與 Orenitram、Remodulin，並研發異種器官移植。",
+   "ticker": "UTHR",
+   "country": "美國",
+   "verified": true
+  },
+  "CF INDS HLDGS INC COM USD0.01": {
+   "intro": "美國 CF 工業（CF Industries），氮肥與氨生產大廠；產品包括氨、尿素、硝酸銨溶液等農業與工業用氮產品，並發展低碳氨。",
+   "ticker": "CF",
+   "country": "美國",
+   "verified": true
+  },
+  "COMPASS GROUP PLC ORD GBP 11.050000000": {
+   "intro": "英國金巴斯集團（Compass Group），全球最大團膳服務公司；為企業、學校、醫院、體育場館與國防單位提供餐飲與支援服務，北美為最大市場。",
+   "ticker": "CPG",
+   "country": "英國",
+   "verified": true
+  },
+  "VERISIGN INCORPORATION": {
+   "intro": "美國威瑞信（VeriSign），網域名稱註冊管理商；營運 .com 與 .net 頂級網域註冊系統，並管理兩組網際網路根伺服器。",
+   "ticker": "VRSN",
+   "country": "美國",
+   "verified": true
+  },
+  "LUNDIN GOLD INC COM NPV": {
+   "intro": "加拿大倫丁黃金（Lundin Gold），黃金礦業公司；總部位於溫哥華，100% 持有並營運厄瓜多 Fruta del Norte 金礦，為該國最大型金礦之一。",
+   "ticker": "LUG",
+   "country": "加拿大",
+   "verified": true
+  },
+  "BAE SYSTEMS PLC ORD GBp 2.5": {
+   "intro": "英國貝宜系統（BAE Systems），歐洲最大國防承包商之一；產品涵蓋戰機（參與颱風、F-35 計畫）、軍艦、潛艦、裝甲車輛、彈藥與電子作戰系統，主要客戶為英美等國政府。",
+   "ticker": "BA/",
+   "country": "英國",
+   "verified": true
+  },
+  "BOOZ ALLEN HAMILTON HOLDING CO COM USD0.01": {
+   "intro": "美國博思艾倫（Booz Allen Hamilton），管理與技術顧問公司；主要為美國國防、情報與聯邦民政機構提供資安、數據分析、AI 與系統工程服務，政府合約占營收大宗。",
+   "ticker": "BAH",
+   "country": "美國",
+   "verified": true
+  },
+  "SCHNEIDER ELECTRIC SE ORD EUR4": {
+   "intro": "法國施耐德電機（Schneider Electric），能源管理與工業自動化廠；產品包括配電設備、不斷電系統、資料中心電力與冷卻方案及工業控制軟體，為全球電氣設備大廠。",
+   "ticker": "SU",
+   "country": "法國",
+   "verified": true
+  },
+  "LEONARDO SPA": {
+   "intro": "義大利李奧納多（Leonardo），航太與國防集團，義大利政府為主要股東；業務涵蓋直升機、軍用電子與雷達、資安、飛機結構及太空系統，並參與歐洲戰機計畫。",
+   "ticker": "LDO",
+   "country": "義大利",
+   "verified": true
+  },
+  "PARKER HANNIFIN CORPORATION": {
+   "intro": "美國派克漢尼汾（Parker Hannifin），運動與控制技術製造商；產品包括液壓、氣動、過濾與密封元件，以及航太飛控與燃油系統，服務工業與航太客戶。",
+   "ticker": "PH",
+   "country": "美國",
+   "verified": true
+  },
+  "SARTORIUS STEDIM BIOTECH ORD EUR0.2": {
+   "intro": "法國賽多利斯思泰帝生物科技（Sartorius Stedim Biotech），生物製程設備與耗材供應商，總部位於法國歐巴涅、母公司為德國 Sartorius；主力為一次性生物反應器、過濾與純化產品，客戶為藥廠與疫苗廠。",
+   "ticker": "DIM",
+   "country": "法國",
+   "verified": true
+  },
+  "SANOFI-AVENTIS": {
+   "intro": "法國賽諾菲（Sanofi），全球大型製藥公司；產品涵蓋免疫學（與再生元合作的 Dupixent）、疫苗、罕見疾病與一般藥品，疫苗業務為全球主要供應商之一。",
+   "ticker": "SAN",
+   "country": "法國",
+   "verified": true
+  },
+  "EATON CORP PLC ORD USD0.01": {
+   "intro": "愛爾蘭伊頓（Eaton），註冊於愛爾蘭的電力管理公司，營運重心在美國；產品包括配電設備、不斷電系統、資料中心電力方案，以及航太與車輛零組件。",
+   "ticker": "ETN",
+   "country": "愛爾蘭",
+   "verified": true
+  },
+  "WOLTERS KLUWER N.V. ORD EUR0.12": {
+   "intro": "荷蘭威科集團（Wolters Kluwer），專業資訊與軟體服務商；提供醫療（UpToDate）、稅務與會計、法律合規及企業績效管理的資料庫與軟體，營收以數位訂閱為主。",
+   "ticker": "WKL",
+   "country": "荷蘭",
+   "verified": true
+  },
+  "VEEVA SYSTEMS INC A SHRS COM USD0.00001": {
+   "intro": "美國 Veeva Systems，生命科學產業雲端軟體商；提供藥廠客戶關係管理、臨床試驗、法規與品質管理（Vault 平台）軟體及數據服務，客戶為全球製藥與生技公司。",
+   "ticker": "VEEV",
+   "country": "美國",
+   "verified": true
+  },
+  "METTLER-TOLEDO INTERNATIONAL I COM USD 0.01": {
+   "intro": "美國梅特勒托利多（Mettler-Toledo），精密儀器製造商；產品包括實驗室天平、分析儀器、工業秤重與產品檢測設備，服務製藥、化工與食品產業，源自瑞士。",
+   "ticker": "MTD",
+   "country": "美國",
+   "verified": true
+  },
+  "IA FINANCIAL CORP INC COM NPV": {
+   "intro": "加拿大 iA 金融集團（iA Financial），總部位於魁北克市的保險與財富管理公司，1892 年創立；在加拿大與美國提供壽險、健康險、退休金、基金與汽車貸款等服務，於多倫多證交所掛牌。",
+   "ticker": "IAG",
+   "country": "加拿大",
+   "verified": true
+  },
+  "SONOVA HOLDING AG - REG ORD CHF0.05": {
+   "intro": "瑞士索諾瓦（Sonova），助聽解決方案集團，總部位於瑞士施特菲；旗下有 Phonak 助聽器、Advanced Bionics 人工電子耳等品牌，並經營聽力照護門市，為全球助聽器大廠。",
+   "ticker": "SOON",
+   "country": "瑞士",
+   "verified": true
+  },
+  "CENTENE CORP COM USD0.001": {
+   "intro": "美國 Centene，醫療保險公司；以承辦美國政府醫療計畫為主，包括 Medicaid（低收入醫療補助）、Medicare 及歐巴馬健保市集保單，為 Medicaid 管理式照護大型業者。",
+   "ticker": "CNC",
+   "country": "美國",
+   "verified": true
+  },
+  "ULTA BEAUTY INC": {
+   "intro": "美國 Ulta Beauty，美妝零售連鎖；在全美經營逾千家門市與電商，銷售彩妝、保養、香水與護髮產品並提供美髮美容服務，為美國最大美妝專賣零售商之一。",
+   "ticker": "ULTA",
+   "country": "美國",
+   "verified": true
+  },
+  "BEST BUY COMPANY INC": {
+   "intro": "美國百思買（Best Buy），消費電子零售商；銷售電腦、手機、家電、影音與遊戲產品，並提供 Geek Squad 安裝維修服務，為北美最大消費電子專賣通路。",
+   "ticker": "BBY",
+   "country": "美國",
+   "verified": true
+  },
+  "JAPAN POST HOLDINGS CO LTD ORD NPV": {
+   "intro": "日本郵政控股（Japan Post Holdings），日本政府持股的郵政金融集團；旗下有日本郵便（郵務物流）、並持有日本郵政銀行與日本郵政保險約五成股權，透過全國郵局網路經營。",
+   "ticker": "6178",
+   "country": "日本",
+   "verified": true
+  },
+  "TORAY INDUSTRIES INC ORD NPV": {
+   "intro": "日本東麗（Toray Industries），化學與材料大廠；主力為碳纖維（全球龍頭，供應航太與工業用途）、合成纖維與紡織品、樹脂與薄膜，另有水處理膜與醫療產品。",
+   "ticker": "3402",
+   "country": "日本",
+   "verified": true
+  },
+  "PRYSMIAN SPA ORD EUR0.1": {
+   "intro": "義大利普睿司曼（Prysmian），總部位於米蘭的電纜製造商，前身為倍耐力電纜部門；產品涵蓋海底與高壓輸電電纜、建築與工業電纜及通訊光纖光纜，為全球最大電纜廠之一。",
+   "ticker": "PRY",
+   "country": "義大利",
+   "verified": true
+  },
+  "VERTEX PHARMACEUTICALS INC COM USD0.01": {
+   "intro": "美國福泰製藥（Vertex Pharmaceuticals），生技製藥公司；以囊狀纖維化藥物（Trikafta 等）為主要營收來源，並拓展基因編輯療法 Casgevy、非鴉片類止痛藥與腎臟疾病藥物。",
+   "ticker": "VRTX",
+   "country": "美國",
+   "verified": true
+  },
+  "PFIZER INC COM USD 0.05": {
+   "intro": "美國輝瑞（Pfizer），全球大型製藥公司；產品涵蓋疫苗（肺炎鏈球菌疫苗、新冠疫苗）、腫瘤（併購 Seagen）、抗凝血與心血管、罕見疾病藥物。",
+   "ticker": "PFE",
+   "country": "美國",
+   "verified": true
+  },
+  "REVVITY INC COM USD1": {
+   "intro": "美國 Revvity，生命科學與診斷公司，2023 年由 PerkinElmer 分拆更名而來；提供研究試劑（BioLegend）、實驗室儀器與軟體、新生兒篩檢與免疫診斷（Euroimmun）產品。",
+   "ticker": "RVTY",
+   "country": "美國",
+   "verified": true
+  },
+  "HUBSPOT INC COM USD0.001": {
+   "intro": "美國 HubSpot，雲端客戶關係管理（CRM）軟體商；提供行銷、銷售、客服與內容管理等訂閱式軟體平台，客戶以中小企業為主。",
+   "ticker": "HUBS",
+   "country": "美國",
+   "verified": true
+  },
+  "AMERIPRISE FINANCIAL INC COM USD0.01": {
+   "intro": "美國 Ameriprise Financial，財富與資產管理公司，2005 年自美國運通分拆；業務包括理財顧問網路、資產管理（Columbia Threadneedle）及退休與保險產品。",
+   "ticker": "AMP",
+   "country": "美國",
+   "verified": true
+  },
+  "信昌電": {
+   "intro": "台灣信昌電（6173），被動元件廠，隸屬華新科集團；主要產品為積層陶瓷電容（MLCC）、晶片電阻與介電陶瓷粉，為台灣少數能自製陶瓷粉的業者，近年高壓與堆疊型 MLCC 用於 AI 伺服器備援電池。",
+   "ticker": "6173",
+   "country": "台灣",
+   "verified": true
+  },
+  "ROCHE HOLDING ORD CHF1": {
+   "intro": "瑞士羅氏（Roche），全球大型製藥與診斷集團，總部位於巴塞爾；製藥以腫瘤、免疫、眼科與神經科學藥物為主，診斷部門為全球體外診斷龍頭，旗下包括美國基因泰克。",
+   "ticker": "RO",
+   "country": "瑞士",
+   "verified": true
+  },
+  "VERTIV HOLDINGS CO COM USD.000100000": {
+   "intro": "美國維諦技術（Vertiv），資料中心關鍵基礎設施供應商，前身為艾默生網路能源；產品包括不斷電系統、配電、精密空調與液冷散熱及監控服務，客戶含雲端與 AI 資料中心。",
+   "ticker": "VRT",
+   "country": "美國",
+   "verified": true
+  },
+  "BERKSHIRE HATHAWAY INC CLASS B COM USD0.0033": {
+   "intro": "美國波克夏海瑟威（Berkshire Hathaway）B 股，巴菲特長年掌舵的控股集團；旗下有 GEICO 等保險業務、BNSF 鐵路、能源公用事業與製造零售事業，並持有大量上市公司股票。",
+   "ticker": "BRK/B",
+   "country": "美國",
+   "verified": true
   }
  }
 }

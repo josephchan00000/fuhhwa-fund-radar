@@ -10,7 +10,7 @@
   "inception": "2017/01/16",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
-  "size_twd": 18107062167.0,
+  "size_twd": 15654700845.0,
   "nav": 35.35,
   "nav_date": "2026/12/11",
   "nav_change": -2.14,
@@ -89,7 +89,7 @@
   "country_alloc": [],
   "sector_alloc": [],
   "group": "tw_fof",
-  "fetched_at": "2026-12-14 09:55",
+  "fetched_at": "2026-12-14 15:37",
   "returns_daily": {
     "1m": -17.13549,
     "3m": -23.18557,

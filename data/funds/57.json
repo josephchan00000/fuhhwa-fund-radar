@@ -10,11 +10,11 @@
   "inception": "2015/05/26",
   "risk_level": "RR5",
   "mgmt_fee": "2.00%",
-  "size_twd": 2061267295.0,
-  "nav": 8.06,
-  "nav_date": "2026/12/10",
-  "nav_change": 0.01,
-  "nav_change_pct": "0.12%",
+  "size_twd": 1844366015.0,
+  "nav": 7.77,
+  "nav_date": "2026/12/11",
+  "nav_change": -0.29,
+  "nav_change_pct": "-3.60%",
   "returns": {
     "ytd": "-5.99%",
     "3m": "-29.59%",
@@ -149,7 +149,7 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-14 09:54",
+  "fetched_at": "2026-12-14 15:37",
   "returns_daily": {
     "1m": -8.09578,
     "3m": -33.33333,

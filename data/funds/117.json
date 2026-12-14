@@ -10,11 +10,11 @@
   "inception": "2021/01/11",
   "risk_level": "RR4",
   "mgmt_fee": "1.60%",
-  "size_twd": 4140315471.0,
-  "nav": 10.91,
-  "nav_date": "2026/12/11",
-  "nav_change": -0.91,
-  "nav_change_pct": "-7.70%",
+  "size_twd": 3443193492.0,
+  "nav": 10.95,
+  "nav_date": "2026/12/14",
+  "nav_change": 0.04,
+  "nav_change_pct": "0.37%",
   "returns": {
     "ytd": "12.82%",
     "3m": "-25.75%",
@@ -130,7 +130,7 @@
     }
   ],
   "group": "tw_equity",
-  "fetched_at": "2026-12-14 09:55",
+  "fetched_at": "2026-12-14 15:37",
   "returns_daily": {
     "1m": -24.23611,
     "3m": -33.79854,

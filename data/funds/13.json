@@ -10,7 +10,7 @@
   "inception": "2004/04/20",
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
-  "size_twd": 6154568265.0,
+  "size_twd": 5053288127.0,
   "nav": 74.088,
   "nav_date": "2026/12/11",
   "nav_change": -5.9444,
@@ -130,7 +130,7 @@
     }
   ],
   "group": "tw_balanced",
-  "fetched_at": "2026-12-14 09:55",
+  "fetched_at": "2026-12-14 15:37",
   "returns_daily": {
     "1m": -20.75921,
     "3m": -30.28311,

@@ -10,7 +10,7 @@
   "inception": "2019/09/04",
   "risk_level": "RR3",
   "mgmt_fee": "0.60%",
-  "size_twd": 34626235401.0,
+  "size_twd": 39618676924.0,
   "nav": 25.27,
   "nav_date": "2026/12/10",
   "nav_change": -0.72,
@@ -155,7 +155,7 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-14 09:55",
+  "fetched_at": "2026-12-14 15:37",
   "returns_daily": {
     "1m": -5.74413,
     "3m": -3.65993,
