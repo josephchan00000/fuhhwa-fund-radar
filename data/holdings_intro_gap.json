@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-14 21:56",
- "count": 22,
+ "as_of": "2026-12-15 05:12",
+ "count": 26,
  "fund_count": 7,
- "etf_count": 15,
+ "etf_count": 19,
  "usqm_count": 0,
  "items": [
   {
@@ -77,7 +77,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 1.12
+   "weight": 1.09
   },
   {
    "src": "etf",
@@ -88,6 +88,16 @@
     "00998A"
    ],
    "weight": 1.02
+  },
+  {
+   "src": "etf",
+   "name": "HONEYWELL INTERNATIONAL INC COM NPV",
+   "ticker": "HON",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.74
   },
   {
    "src": "etf",
@@ -107,7 +117,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.48
+   "weight": 0.47
   },
   {
    "src": "etf",
@@ -117,7 +127,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.47
+   "weight": 0.46
   },
   {
    "src": "etf",
@@ -137,17 +147,17 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.32
+   "weight": 0.31
   },
   {
    "src": "etf",
-   "name": "惠民實業",
-   "ticker": "6971",
+   "name": "CARVANA CO COM USD0.001",
+   "ticker": "CVNA",
    "count": 1,
    "etfs": [
-    "00421A"
+    "00425A"
    ],
-   "weight": 0.23
+   "weight": 0.25
   },
   {
    "src": "etf",
@@ -157,7 +167,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.22
+   "weight": 0.23
   },
   {
    "src": "etf",
@@ -167,12 +177,22 @@
    "etfs": [
     "00421A"
    ],
+   "weight": 0.23
+  },
+  {
+   "src": "etf",
+   "name": "惠民實業",
+   "ticker": "6971",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
    "weight": 0.22
   },
   {
    "src": "etf",
-   "name": "松和",
-   "ticker": "5016",
+   "name": "南六",
+   "ticker": "6504",
    "count": 1,
    "etfs": [
     "00421A"
@@ -181,8 +201,8 @@
   },
   {
    "src": "etf",
-   "name": "南六",
-   "ticker": "6504",
+   "name": "松和",
+   "ticker": "5016",
    "count": 1,
    "etfs": [
     "00421A"
@@ -208,6 +228,26 @@
     "00421A"
    ],
    "weight": 0.12
+  },
+  {
+   "src": "etf",
+   "name": "NIPPON PAINT HOLDINGS CO LTD",
+   "ticker": "4612",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.1
+  },
+  {
+   "src": "etf",
+   "name": "ISUZU MOTORS LTD",
+   "ticker": "7202",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.1
   },
   {
    "src": "etf",
