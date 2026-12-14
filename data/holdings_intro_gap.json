@@ -1,10 +1,28 @@
 {
- "as_of": "2026-12-14 18:05",
- "count": 15,
- "fund_count": 0,
+ "as_of": "2026-12-14 18:47",
+ "count": 17,
+ "fund_count": 2,
  "etf_count": 15,
  "usqm_count": 0,
  "items": [
+  {
+   "src": "fund",
+   "name": "MIZUHO FINANCIAL GROUP INC",
+   "sector": "金融",
+   "count": 1,
+   "funds": [
+    "亞太神龍科技新臺幣"
+   ]
+  },
+  {
+   "src": "fund",
+   "name": "景順QQQ ETF",
+   "sector": null,
+   "count": 1,
+   "funds": [
+    "奧林匹克優勢組合新臺幣A"
+   ]
+  },
   {
    "src": "etf",
    "name": "叡揚",

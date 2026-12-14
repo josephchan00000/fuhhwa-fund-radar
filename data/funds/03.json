@@ -32,57 +32,57 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/03.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "電子零組件",
       "name": "台光電",
-      "weight": 10.75
+      "weight": 11.32
     },
     {
       "sector": "電子零組件",
       "name": "欣興",
-      "weight": 10.16
-    },
-    {
-      "sector": "半導體",
-      "name": "南亞科",
-      "weight": 8.6
-    },
-    {
-      "sector": "電子零組件",
-      "name": "南電",
-      "weight": 7.4
+      "weight": 9.06
     },
     {
       "sector": "半導體",
       "name": "台積電",
-      "weight": 6.67
-    },
-    {
-      "sector": "電子零組件",
-      "name": "川湖",
-      "weight": 6.52
-    },
-    {
-      "sector": "塑膠工業",
-      "name": "南亞",
-      "weight": 6.4
-    },
-    {
-      "sector": "電腦及週邊設備",
-      "name": "奇鋐",
-      "weight": 6.36
+      "weight": 8.58
     },
     {
       "sector": "半導體",
       "name": "聯發科",
-      "weight": 6.35
+      "weight": 8.32
+    },
+    {
+      "sector": "電腦及週邊設備",
+      "name": "奇鋐",
+      "weight": 8.32
+    },
+    {
+      "sector": "電子零組件",
+      "name": "川湖",
+      "weight": 7.15
+    },
+    {
+      "sector": "塑膠工業",
+      "name": "南亞",
+      "weight": 6.96
+    },
+    {
+      "sector": "電子零組件",
+      "name": "南電",
+      "weight": 5.77
     },
     {
       "sector": "半導體",
       "name": "景碩",
-      "weight": 6.3
+      "weight": 4.86
+    },
+    {
+      "sector": "半導體",
+      "name": "旺矽",
+      "weight": 4.64
     }
   ],
   "asset_alloc": [],
@@ -90,31 +90,27 @@
   "sector_alloc": [
     {
       "name": "電子零組件",
-      "weight": 46.71
+      "weight": 43.19
     },
     {
       "name": "半導體",
-      "weight": 35.35
-    },
-    {
-      "name": "塑膠工業",
-      "weight": 6.4
+      "weight": 34.54
     },
     {
       "name": "電腦及週邊設備",
-      "weight": 6.36
+      "weight": 13.68
     },
     {
-      "name": "通信網路",
-      "weight": 4.36
+      "name": "塑膠工業",
+      "weight": 6.96
     },
     {
       "name": "流動資產",
-      "weight": 0.81
+      "weight": 1.63
     }
   ],
   "group": "tw_equity",
-  "fetched_at": "2026-12-14 15:37",
+  "fetched_at": "2026-12-14 18:45",
   "returns_daily": {
     "1m": -27.61998,
     "3m": -38.2441,

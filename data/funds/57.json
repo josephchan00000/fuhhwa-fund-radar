@@ -34,122 +34,134 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/57.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "資訊技術",
       "name": "聯發科",
-      "weight": 7.42
-    },
-    {
-      "sector": "資訊技術",
-      "name": "景碩",
-      "weight": 6.67
+      "weight": 7.76
     },
     {
       "sector": "資訊技術",
       "name": "台達電",
-      "weight": 5.57
+      "weight": 5.27
     },
     {
       "sector": "資訊技術",
-      "name": "南電",
-      "weight": 3.84
+      "name": "景碩",
+      "weight": 4.22
     },
     {
       "sector": "資訊技術",
       "name": "台積電",
-      "weight": 3.59
-    },
-    {
-      "sector": "資訊技術",
-      "name": "廣東生益科技股份有限公司",
-      "weight": 3.33
-    },
-    {
-      "sector": "資訊技術",
-      "name": "中際旭創股份有限公司",
-      "weight": 2.97
-    },
-    {
-      "sector": "資訊技術",
-      "name": "滬士電子股份有限公司",
-      "weight": 2.92
-    },
-    {
-      "sector": "資訊技術",
-      "name": "IBIDEN CO LTD",
-      "weight": 2.84
+      "weight": 4.14
     },
     {
       "sector": "資訊技術",
       "name": "中微半導體設備（上海）股份有",
-      "weight": 2.79
+      "weight": 4.01
+    },
+    {
+      "sector": "資訊技術",
+      "name": "滬士電子股份有限公司",
+      "weight": 2.69
+    },
+    {
+      "sector": "資訊技術",
+      "name": "拓荊科技股份有限公司",
+      "weight": 2.64
+    },
+    {
+      "sector": "資訊技術",
+      "name": "中際旭創股份有限公司",
+      "weight": 2.56
+    },
+    {
+      "sector": "資訊技術",
+      "name": "ADVANCED MICRO DEVICES",
+      "weight": 2.33
+    },
+    {
+      "sector": "資訊技術",
+      "name": "南電",
+      "weight": 2.05
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "臺灣",
-      "weight": 38.73
+      "weight": 34.16
     },
     {
       "name": "中國",
-      "weight": 29.09
+      "weight": 31.87
     },
     {
       "name": "美國",
-      "weight": 20.37
-    },
-    {
-      "name": "香港",
-      "weight": 3.43
+      "weight": 16.16
     },
     {
       "name": "日本",
-      "weight": 2.99
+      "weight": 3.91
+    },
+    {
+      "name": "香港",
+      "weight": 2.94
     },
     {
       "name": "韓國",
-      "weight": 1.8
+      "weight": 1.15
     },
     {
       "name": "流動資產",
-      "weight": 3.59
+      "weight": 9.8
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 87.54
+      "weight": 73.25
     },
     {
       "name": "工業",
-      "weight": 3.86
+      "weight": 4.61
     },
     {
       "name": "金融",
-      "weight": 1.72
+      "weight": 3.8
     },
     {
       "name": "原材料",
-      "weight": 1.54
+      "weight": 2.77
+    },
+    {
+      "name": "核心消費品",
+      "weight": 2.09
+    },
+    {
+      "name": "醫療保健",
+      "weight": 1.44
     },
     {
       "name": "非核心消費品",
-      "weight": 0.86
+      "weight": 1.29
+    },
+    {
+      "name": "公共事業",
+      "weight": 0.66
     },
     {
       "name": "其他",
-      "weight": 0.9
+      "weight": 0.29
     },
     {
       "name": "流動資產",
-      "weight": 3.59
+      "weight": 9.8
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-14 15:37",
+  "fetched_at": "2026-12-14 18:45",
   "returns_daily": {
     "1m": -8.09578,
     "3m": -33.33333,

@@ -11,10 +11,10 @@
   "risk_level": "RR4",
   "mgmt_fee": "1.20%",
   "size_twd": 15654700845.0,
-  "nav": 35.35,
-  "nav_date": "2026/12/11",
-  "nav_change": -2.14,
-  "nav_change_pct": "-5.71%",
+  "nav": 35.41,
+  "nav_date": "2026/12/14",
+  "nav_change": 0.06,
+  "nav_change_pct": "0.17%",
   "returns": {
     "ytd": "29.38%",
     "3m": "-16.70%",
@@ -32,27 +32,27 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/79.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": null,
-      "name": "元大台灣加權股價指數證券投資信託基金 A 類型 (新台幣)",
-      "weight": 11.62
+      "name": "復華股債指數傘型證券投資信託基金之復華5至10年期投資等級債券指數證券投資信託基金 (新臺幣)",
+      "weight": 13.28
     },
     {
       "sector": null,
-      "name": "復華股債指數傘型證券投資信託基金之復華5至10年期投資等級債券指數證券投資信託基金 (新臺幣)",
-      "weight": 11.28
+      "name": "元大台灣加權股價指數證券投資信託基金 A 類型 (新台幣)",
+      "weight": 12.2
     },
     {
       "sector": null,
       "name": "元大台灣50",
-      "weight": 9.95
+      "weight": 10.78
     },
     {
       "sector": null,
       "name": "安聯台灣科技證券投資信託基金",
-      "weight": 8.09
+      "weight": 7.66
     },
     {
       "sector": null,
@@ -62,34 +62,34 @@
     {
       "sector": null,
       "name": "統一黑馬證券投資信託基金",
-      "weight": 6.15
-    },
-    {
-      "sector": null,
-      "name": "野村優質證券投資信託基金 S (新臺幣)",
-      "weight": 5.76
-    },
-    {
-      "sector": null,
-      "name": "野村高科技證券投資信託基金 累積 (新臺幣)",
-      "weight": 5.49
+      "weight": 5.85
     },
     {
       "sector": null,
       "name": "富邦科技",
-      "weight": 5.45
+      "weight": 5.8
+    },
+    {
+      "sector": null,
+      "name": "野村優質證券投資信託基金 S (新臺幣)",
+      "weight": 5.7
+    },
+    {
+      "sector": null,
+      "name": "野村高科技證券投資信託基金 累積 (新臺幣)",
+      "weight": 4.99
     },
     {
       "sector": null,
       "name": "復華復華證券投資信託基金",
-      "weight": 4.5
+      "weight": 4.38
     }
   ],
   "asset_alloc": [],
   "country_alloc": [],
   "sector_alloc": [],
   "group": "tw_fof",
-  "fetched_at": "2026-12-14 15:37",
+  "fetched_at": "2026-12-14 18:46",
   "returns_daily": {
     "1m": -17.13549,
     "3m": -23.18557,
