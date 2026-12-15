@@ -1,8 +1,29 @@
 {
-  "as_of": "2026/12/15 15:36",
+  "as_of": "2026/12/16 00:50",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
+    {
+      "title": "00983 T 下月開募",
+      "url": "https://money.udn.com/money/story/5618/9942353",
+      "source": "經濟日報",
+      "date": "2026-12-15 23:45",
+      "datetime": "2026-12-15T23:45:54+08:00"
+    },
+    {
+      "title": "泡沫要破了？復華：台股才修1到2成 AI只是進入冷靜期",
+      "url": "https://tw.news.yahoo.com/%E6%B3%A1%E6%B2%AB%E8%A6%81%E7%A0%B4%E4%BA%86-%E5%BE%A9%E8%8F%AF-%E5%8F%B0%E8%82%A1%E6%89%8D%E4%BF%AE1%E5%88%B02%E6%88%90-ai%E5%8F%AA%E6%98%AF%E9%80%B2%E5%85%A5%E5%86%B7%E9%9D%9C%E6%9C%9F-100200077.html",
+      "source": "Yahoo新聞",
+      "date": "2026-12-15 18:02",
+      "datetime": "2026-12-15T18:02:00+08:00"
+    },
+    {
+      "title": "復華推平衡型ETF 動態股債配置卡位高息機會- 新聞",
+      "url": "https://www.moneydj.com/kmdj/news/newsviewer.aspx?a=079d83d9-b452-417e-99f2-d7ca7053e7ae",
+      "source": "MoneyDJ",
+      "date": "2026-12-15 16:46",
+      "datetime": "2026-12-15T16:46:00+08:00"
+    },
     {
       "title": "外媒示警「AI 泡沫」是明年最大風險、台灣最傷？復華投信：短期不至於",
       "url": "https://tw.stock.yahoo.com/news/%E5%A4%96%E5%AA%92%E7%A4%BA%E8%AD%A6%E3%80%8Cai-%E6%B3%A1%E6%B2%AB%E3%80%8D%E6%98%AF%E6%98%8E%E5%B9%B4%E6%9C%80%E5%A4%A7%E9%A2%A8%E9%9A%AA%E3%80%81%E5%8F%B0%E7%81%A3%E6%9C%80%E5%82%B7%EF%BC%9F%E5%BE%A9%E8%8F%AF%E6%8A%95%E4%BF%A1%EF%BC%9A%E7%9F%AD%E6%9C%9F%E4%B8%8D%E8%87%B3%E6%96%BC-072813994.html",
@@ -13,7 +34,7 @@
     {
       "title": "終結半年無息空窗！復華推平衡型ETF 00983T 擬明年募集",
       "url": "https://tech.tvbs.com.tw/money/4065511",
-      "source": "TVBS",
+      "source": "TVBS新聞",
       "date": "2026-12-15 13:19",
       "datetime": "2026-12-15T13:19:00+08:00"
     },
@@ -32,18 +53,11 @@
       "datetime": "2026-12-15T12:58:00+08:00"
     },
     {
-      "title": "投資大趨勢論壇12月16日舉辦 分享策略",
-      "url": "https://money.udn.com/money/story/5648/9936610",
+      "title": "台股回檔　投信看好高股息與平衡型ETF重獲青睞",
+      "url": "https://money.udn.com/money/story/5618/9941607",
       "source": "經濟日報",
-      "date": "2026-12-13 01:04",
-      "datetime": "2026-12-13T01:04:01+08:00"
-    },
-    {
-      "title": "仙拚仙！傳奇女操盤手坐鎮復華推新ETF叫板瑤池金母| 財經",
-      "url": "https://news.google.com/rss/articles/CBMiSEFVX3lxTE1LNDNQbGVxRWF5TEZJNjhBSXJla2VnVUZDRkI5V0FwTS1KTW9LSGhSbHlfVkZWOUFmNndtMmlEWVk3TFJ4VXU5eQ?oc=5",
-      "source": "三立新聞",
-      "date": "2026-12-12 23:34",
-      "datetime": "2026-12-12T23:34:11+08:00"
+      "date": "2026-12-15 02:00",
+      "datetime": "2026-12-15T02:00:00+08:00"
     }
   ],
   "funds": [
@@ -56,25 +70,18 @@
       ],
       "items": [
         {
-          "title": "00929要換股了！！台積電、家登領軍16檔新股，「這檔」恐遭調出5.1%賣壓 | 下班經濟學 | 財經",
-          "url": "https://www.storm.mg/article/11190980",
-          "source": "風傳媒",
-          "date": "2026-12-15 11:00",
-          "datetime": "2026-12-15T11:00:00+08:00"
+          "title": "國際精密(00929)股價下跌5.319%，現價港幣$0.445",
+          "url": "https://www.aastocks.com/tc/stocks/news/aamm-news/AAD2612152140/1",
+          "source": "AAstocks",
+          "date": "2026-12-15 16:20",
+          "datetime": "2026-12-15T16:20:48+08:00"
         },
         {
-          "title": "00929將更換成分股 台積、家登等可望入列",
-          "url": "https://udn.com/news/story/123006/9939828",
-          "source": "udn",
-          "date": "2026-12-15 00:01",
-          "datetime": "2026-12-15T00:01:32+08:00"
-        },
-        {
-          "title": "2330 台積電 - 小摩：00929將更換成分股預計16進16出台積電重新列入、家登最受惠- 股市爆料同學會",
-          "url": "https://www.cmoney.tw/forum/article/191412596",
+          "title": "00929 復華台灣科技優息- 呼~~又撐過一天了- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/191473352",
           "source": "CMoney",
-          "date": "2026-12-14 22:03",
-          "datetime": "2026-12-14T22:03:27+08:00"
+          "date": "2026-12-15 13:48",
+          "datetime": "2026-12-15T13:48:24+08:00"
         }
       ]
     },
@@ -87,33 +94,18 @@
       ],
       "items": [
         {
+          "title": "4958 臻鼎-KY - 【00991A】12/15 操作日報｜大砍電子股，重壓加碼華通- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/191508100",
+          "source": "CMoney",
+          "date": "2026-12-15 17:41",
+          "datetime": "2026-12-15T17:41:12+08:00"
+        },
+        {
           "title": "同主打「主動版0050」買錯差很多！00985A今年漲31.7％奪冠 績效海放00991A近20％",
           "url": "https://udn.com/news/amp/story/123006/9940656",
           "source": "UDN",
           "date": "2026-12-15 10:40",
           "datetime": "2026-12-15T10:40:59+08:00"
-        },
-        {
-          "title": "12/14 00991A 3 檔減到個位數張",
-          "url": "https://www.cmoney.tw/forum/article/191383273",
-          "source": "CMoney",
-          "date": "2026-12-14 18:45",
-          "datetime": "2026-12-14T18:45:18+08:00"
-        },
-        {
-          "title": "主動式ETF期貨今上市！00981A、00991A打頭陣 1口相當10張ETF",
-          "url": "https://tw.news.yahoo.com/%E4%B8%BB%E5%8B%95%E5%BC%8Fetf%E6%9C%9F%E8%B2%A8%E4%BB%8A%E4%B8%8A%E5%B8%82-00981a-00991a%E6%89%93%E9%A0%AD%E9%99%A3-1%E5%8F%A3%E7%9B%B8%E7%95%B610%E5%BC%B5etf-022755145.html",
-          "source": "Yahoo新聞",
-          "date": "2026-12-14 10:27",
-          "datetime": "2026-12-14T10:27:55+08:00"
-        },
-        {
-          "title": "搶多空商機！期交所首批主動式ETF期貨00981A、00991A今同步掛牌",
-          "url": "https://news.cnyes.com/news/id/6691049",
-          "source": "鉅亨網",
-          "date": "2026-12-14 06:10",
-          "datetime": "2026-12-14T06:10:05+08:00",
-          "summary": "期交所今掛牌首批主動式ETF期貨，標的為00981A與00991A，擴大商品版圖至主動式ETF。&#10;每口表彰1萬受益權單位，00981A原始保證金4.1萬元、00991A為2.6萬元，期交稅千分…"
         }
       ]
     },
@@ -126,25 +118,32 @@
       ],
       "items": [
         {
-          "title": "00998A年底配息倒數！每張配380元 12/16最後買進日",
-          "url": "https://www.watchmedia01.com/archives/580243",
+          "title": "配息倒數！00998A本季一張配380元 12/16最後買進日",
+          "url": "https://www.watchmedia01.com/archives/580465",
           "source": "觀傳媒",
-          "date": "2026-12-15 09:34",
-          "datetime": "2026-12-15T09:34:40+08:00"
+          "date": "2026-12-15 18:36",
+          "datetime": "2026-12-15T18:36:41+08:00"
         },
         {
-          "title": "僅剩2個交易日! 央行年底開會撞上除息日00998A每張配380元 12/16最後買進",
-          "url": "https://www.watchmedia01.com/archives/580239",
+          "title": "AI股看訂單、銀行股看利差 00998A分散企業獲利來源 12/16最後買進",
+          "url": "https://www.watchmedia01.com/archives/580461",
           "source": "觀傳媒",
-          "date": "2026-12-15 09:27",
-          "datetime": "2026-12-15T09:27:01+08:00"
+          "date": "2026-12-15 18:35",
+          "datetime": "2026-12-15T18:35:30+08:00"
         },
         {
-          "title": "00998A 主動復華金融股息- 息收題材支撐收益的主動式ETF 近一季五檔受益人數大增- 股市爆料同學會",
-          "url": "https://www.cmoney.tw/forum/article/190875064",
-          "source": "CMoney",
-          "date": "2026-12-09 00:56",
-          "datetime": "2026-12-09T00:56:45+08:00"
+          "title": "台股AI持股太集中？00998A布局海外金融股 12/16最後買進",
+          "url": "https://www.watchmedia01.com/archives/580457",
+          "source": "觀傳媒",
+          "date": "2026-12-15 18:34",
+          "datetime": "2026-12-15T18:34:24+08:00"
+        },
+        {
+          "title": "ETF前十大持股攤開看 00998A以歐洲銀行切入台股AI之外的配置",
+          "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE0ySzVTbWpvTjJEelV1MG80aWJMTWs0Y3JfOVFyVmwzMUhKMVZPemV6dldROXAyaGU1SEZfV0IxU093MExiX2NrUXBZNXktSXZYdWtNcjZyRQ?oc=5",
+          "source": "觀傳媒",
+          "date": "2026-12-15 18:33",
+          "datetime": "2026-12-15T18:33:11+08:00"
         }
       ]
     },
@@ -207,18 +206,32 @@
       ],
       "items": [
         {
-          "title": "卡位高息機會！00983T動態切換股債1／6開募- 理財",
-          "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1GeVFXclk3dDRodXlsNG1IS3dDaG1oWnpCTm5abUY2RExGYW1keVc1Q0tIMG1HNkxDamdyQ19OUzVLbWVhOHR4TVF6SEJ1M29zMXNFbGJEb3M2SFlCUEpB?oc=5",
-          "source": "工商時報",
-          "date": "2026-12-15 15:04",
-          "datetime": "2026-12-15T15:04:00+08:00"
-        },
-        {
           "title": "高股息台股x美債！復華00983T來囉 股息債息靈活拿",
           "url": "https://tw.news.yahoo.com/%E9%AB%98%E8%82%A1%E6%81%AF%E5%8F%B0%E8%82%A1x%E7%BE%8E%E5%82%B5-%E5%BE%A9%E8%8F%AF00983t%E4%BE%86%E5%9B%89-%E8%82%A1%E6%81%AF%E5%82%B5%E6%81%AF%E9%9D%88%E6%B4%BB%E6%8B%BF-045800172.html",
-          "source": "Yahoo新聞",
+          "source": "民生電子報",
           "date": "2026-12-15 12:58",
           "datetime": "2026-12-15T12:58:00+08:00"
+        },
+        {
+          "title": "高股息3.0 動態切換股債復華00983T 1/6開募- 財經新聞",
+          "url": "https://news.pchome.com.tw/finance/idn/20261216/index-79735788930864224003.html",
+          "source": "PChome Online 新聞",
+          "date": "2026-12-15 20:17",
+          "datetime": "2026-12-15T20:17:48+08:00"
+        },
+        {
+          "title": "第3代高股息ETF登場！ 00983T動態切換股債- 股市爆料同學會",
+          "url": "https://www.cmoney.tw/forum/article/191513851",
+          "source": "CMoney",
+          "date": "2026-12-15 18:16",
+          "datetime": "2026-12-15T18:16:22+08:00"
+        },
+        {
+          "title": "泡沫要破了？復華：台股才修1到2成 AI只是進入冷靜期",
+          "url": "https://tw.news.yahoo.com/%E6%B3%A1%E6%B2%AB%E8%A6%81%E7%A0%B4%E4%BA%86-%E5%BE%A9%E8%8F%AF-%E5%8F%B0%E8%82%A1%E6%89%8D%E4%BF%AE1%E5%88%B02%E6%88%90-ai%E5%8F%AA%E6%98%AF%E9%80%B2%E5%85%A5%E5%86%B7%E9%9D%9C%E6%9C%9F-100200077.html",
+          "source": "三立新聞",
+          "date": "2026-12-15 18:02",
+          "datetime": "2026-12-15T18:02:00+08:00"
         }
       ]
     },
@@ -580,7 +593,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/goBapR0X7KI",
       "date": "2026-12-09",
-      "views": 146565,
+      "views": 162382,
       "official": true,
       "short": true
     },
@@ -590,7 +603,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/bcLqKDf9Zdo",
       "date": "2026-12-09",
-      "views": 50349,
+      "views": 55358,
       "official": true,
       "short": true
     },
@@ -600,7 +613,7 @@
       "channel": "絕世好CHEN – Tony的理財日常",
       "url": "https://www.youtube.com/watch?v=XU4kNGp8ANI",
       "date": "2026-12-11",
-      "views": 3567
+      "views": 4026
     },
     {
       "platform": "youtube",
@@ -608,25 +621,16 @@
       "channel": "永豐金證券",
       "url": "https://www.youtube.com/watch?v=j0YACe4xRZw",
       "date": "2026-12-14",
-      "views": 3083
+      "views": 3206
     },
     {
       "platform": "youtube",
-      "title": "高股息 ETF 年化配息率 20% 不等於賺 20%：00918、00919、00929、0056 含息報酬一次算",
-      "channel": "理財小安",
-      "url": "https://www.youtube.com/watch?v=huxCfCWaeqE",
-      "date": "2026-12-13",
-      "views": 355
-    },
-    {
-      "platform": "youtube",
-      "title": "2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】",
-      "channel": "小宇宙大爆發",
-      "url": "https://www.youtube.com/watch?v=AiBiunXnzzc",
-      "date": "2026-12-10",
-      "views": 750593,
-      "peer": true,
-      "cat": "綜合"
+      "title": "00919 明天除息 1.25 元，參考價先扣 1.25！00929 明天最後買進 #Shorts",
+      "channel": "cu entry",
+      "url": "https://www.youtube.com/shorts/XZZRqBDZ7sA",
+      "date": "2026-12-15",
+      "views": 1198,
+      "short": true
     },
     {
       "platform": "youtube",
@@ -634,7 +638,7 @@
       "channel": "投資優我罩—優分析",
       "url": "https://www.youtube.com/watch?v=fZVzfRhLW0o",
       "date": "2026-12-12",
-      "views": 366416,
+      "views": 373195,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -644,20 +648,9 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=GD7yu_XzFF0",
       "date": "2026-12-12",
-      "views": 275308,
+      "views": 278478,
       "peer": true,
       "cat": "市場趨勢"
-    },
-    {
-      "platform": "youtube",
-      "title": "領了配息卻賠了價差？配息型ETF更要注意的是填息能力！",
-      "channel": "Smart智富月刊",
-      "url": "https://www.youtube.com/shorts/-EXiv0czZm8",
-      "date": "2026-12-10",
-      "views": 224483,
-      "peer": true,
-      "short": true,
-      "cat": "高股息"
     },
     {
       "platform": "youtube",
@@ -665,9 +658,19 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=cGyCJ6XcC94",
       "date": "2026-12-12",
-      "views": 150003,
+      "views": 152599,
       "peer": true,
       "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "手上沒閒錢，ETF跌了怎麼買？拆解兩個帳戶的分工，為什麼獲利後還要把錢轉回去？｜ft.愛瑞克【理財資優生】EP105",
+      "channel": "【CMoney理財寶】官方頻道",
+      "url": "https://www.youtube.com/watch?v=6ITtu2I_ldU",
+      "date": "2026-12-14",
+      "views": 143253,
+      "peer": true,
+      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -675,19 +678,9 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=1IR8dua-9pI",
       "date": "2026-12-13",
-      "views": 139658,
+      "views": 141521,
       "peer": true,
       "cat": "綜合"
-    },
-    {
-      "platform": "youtube",
-      "title": "主動式ETF破發 00406A還能抱？32→18元00981A下跌有兩原因！碧燕姊無腦領息3大標的曝│Stay Rich│俞璘 ft. #蕭碧燕│20261210",
-      "channel": "StayRich小資理財藍圖",
-      "url": "https://www.youtube.com/watch?v=uJrmmZvwud4",
-      "date": "2026-12-10",
-      "views": 122961,
-      "peer": true,
-      "cat": "高股息"
     },
     {
       "platform": "youtube",
@@ -695,7 +688,7 @@
       "channel": "阿格力博識",
       "url": "https://www.youtube.com/watch?v=8OBxVRjhCeQ",
       "date": "2026-12-13",
-      "views": 109248,
+      "views": 121348,
       "peer": true,
       "cat": "市值型"
     },
@@ -705,25 +698,45 @@
       "channel": "鏡新聞",
       "url": "https://www.youtube.com/watch?v=rFVCmwcl2M4",
       "date": "2026-12-14",
-      "views": 62581,
+      "views": 86025,
       "peer": true,
       "cat": "基金"
     },
     {
       "platform": "youtube",
-      "title": "【兆華艾綸說】 0050變形+資安ETF，配好放心睡！零股好用，我們花3萬選這9檔｜李兆華、艾綸 2026.12.10 #0050 #0056 #主動式ETF #創意 #聯茂 #台積電",
-      "channel": "兆華艾綸說",
-      "url": "https://www.youtube.com/watch?v=pJxY_MtvqpU",
-      "date": "2026-12-10",
-      "views": 37608,
+      "title": "0050 vs 0056｜50歲退休每月最高花10萬元！領股息和賣股票，誰的退休生活更舒服？#0050 #0056 #退休金 #高股息ETF #退休規劃 #Caven投資成長家",
+      "channel": "Caven 投資成長家",
+      "url": "https://www.youtube.com/watch?v=aJymVk1Zr-s",
+      "date": "2026-12-12",
+      "views": 48446,
       "peer": true,
-      "cat": "主動式"
+      "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "美股崩跌嚇到手抖?高息ETF比拚配息政策,搶發年終紅包!抗跌.配息.填息速度 找抗跌王者!｜20261211(第3/8段)股市現場*鄭明娟(謝明哲)",
+      "channel": "非凡 股市現場",
+      "url": "https://www.youtube.com/watch?v=h9i_8TGm-Es",
+      "date": "2026-12-11",
+      "views": 34745,
+      "peer": true,
+      "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "2027年最值得買的5支「債券ETF」，每月領息又抗跌！",
+      "channel": "東岳看台",
+      "url": "https://www.youtube.com/watch?v=SKvLPxRiMQM",
+      "date": "2026-12-13",
+      "views": 33820,
+      "peer": true,
+      "cat": "債券"
     }
   ],
   "highlights": [
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00998A、00409A、00418A、00983T（詳下方新聞標籤）",
-    "品牌焦點：外媒示警「AI 泡沫」是明年最大風險、台灣最傷？復華投信：短期不至於（Yahoo股市）",
+    "品牌焦點：00983 T 下月開募（經濟日報）",
     "社群聲量最高：每月領台幣怎麼選？年配10％「神十」基金配息與績效大PK（0 推）",
-    "YouTube 熱片：2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】（小宇宙大爆發・750,593 次觀看）"
+    "YouTube 熱片：年前再震2個月！台股「這月份」大反彈！驚爆黃仁勳恐二次下台？吳嘉隆：抱緊「這類股」最安全！《股民想知道》ft.吳嘉隆.俞璘（投資優我罩—優分析・373,195 次觀看）"
   ]
 }

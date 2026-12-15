@@ -1,8 +1,8 @@
 {
   "as_of": "2026-12-15",
   "perf_asof": "2026-12-15",
-  "fetched_at": "2026/12/15 21:54",
-  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（3 檔金額待公告）。正式對外前以各投信官網核對",
+  "fetched_at": "2026/12/16 00:52",
+  "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算；當月預估配息 ← 證交所／櫃買除權除息預告表、MOPS、主流媒體新聞（5 檔，另 1 檔金額待公告）。正式對外前以各投信官網核對",
   "items": [
     {
       "code": "0056",
@@ -92,8 +92,8 @@
       "close_px": 25.96,
       "ret_1w": -5.26,
       "ret_1m": -17.67,
-      "last_div": 1.1,
-      "last_div_date": "2026-09-16",
+      "last_div": 1.25,
+      "last_div_date": "2026-12-16",
       "est_div": 1.25,
       "est_div_date": "2026-12-16",
       "est_pend": null,
@@ -119,6 +119,7 @@
       "ret_1m_base": "2026-11-13=31.53",
       "ret_1w_div": null,
       "ret_1m_div": null,
+      "est_src": "exch",
       "yield_is_est": true
     },
     {
@@ -133,9 +134,9 @@
       "ret_1m": -13.59,
       "last_div": 0.38,
       "last_div_date": "2026-11-18",
-      "est_div": null,
-      "est_div_date": null,
-      "est_pend": "2026-12-17",
+      "est_div": 0.38,
+      "est_div_date": "2026-12-17",
+      "est_pend": null,
       "est_from": null,
       "est_url": null,
       "yield_pct": 21.03,
@@ -158,7 +159,7 @@
       "ret_1m_base": "2026-11-13=25.53",
       "ret_1w_div": null,
       "ret_1m_div": 0.38,
-      "yield_is_est": false
+      "yield_is_est": true
     },
     {
       "code": "0050",
@@ -326,8 +327,8 @@
       "close_px": 19.3,
       "ret_1w": -9.9,
       "ret_1m": -21.86,
-      "last_div": 0.63,
-      "last_div_date": "2026-09-16",
+      "last_div": 0.16,
+      "last_div_date": "2026-12-16",
       "est_div": 0.16,
       "est_div_date": "2026-12-16",
       "est_pend": null,
@@ -353,6 +354,7 @@
       "ret_1m_base": "2026-11-13=24.7",
       "ret_1w_div": null,
       "ret_1m_div": null,
+      "est_src": "exch",
       "yield_is_est": true
     },
     {
@@ -833,8 +835,8 @@
       "close_px": 7.24,
       "ret_1w": -7.42,
       "ret_1m": -16.01,
-      "last_div": 0.36,
-      "last_div_date": "2026-09-16",
+      "last_div": 0.3,
+      "last_div_date": "2026-12-16",
       "est_div": 0.3,
       "est_div_date": "2026-12-16",
       "est_pend": null,
@@ -860,6 +862,7 @@
       "ret_1m_base": "2026-11-13=8.62",
       "ret_1w_div": null,
       "ret_1m_div": null,
+      "est_src": "exch",
       "yield_is_est": true
     },
     {
@@ -1184,8 +1187,8 @@
       "close_px": 7.77,
       "ret_1w": -7.94,
       "ret_1m": -18.38,
-      "last_div": 0.29,
-      "last_div_date": "2026-09-16",
+      "last_div": 0.132,
+      "last_div_date": "2026-12-16",
       "est_div": 0.132,
       "est_div_date": "2026-12-16",
       "est_pend": null,
@@ -1211,6 +1214,7 @@
       "ret_1m_base": "2026-11-13=9.52",
       "ret_1w_div": null,
       "ret_1m_div": null,
+      "est_src": "exch",
       "yield_is_est": true
     },
     {
@@ -1225,12 +1229,12 @@
       "ret_1m": -8.51,
       "last_div": 0.424,
       "last_div_date": "2026-09-17",
-      "est_div": null,
-      "est_div_date": null,
-      "est_pend": "2026-12-17",
-      "est_from": null,
-      "est_url": null,
-      "yield_pct": 11.03,
+      "est_div": 0.38,
+      "est_div_date": "2026-12-17",
+      "est_pend": null,
+      "est_from": "東森電視",
+      "est_url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE1YaC1ZSDNMOE9HZHA3VjdHajFBME1HZGhsNFhaWENBdUthVUI4MlFlVFVvZlVkYUxnbDdZcThLN1VsS2V1M0wwMWxDQ3BOQWdPY3d1dE1B?oc=5",
+      "yield_pct": 9.88,
       "freq": "季配",
       "chg_pct": -1.03,
       "chg_amt": -0.16,
@@ -1250,7 +1254,8 @@
       "ret_1m_base": "2026-11-13=16.81",
       "ret_1w_div": null,
       "ret_1m_div": null,
-      "yield_is_est": false
+      "est_src": "news",
+      "yield_is_est": true
     },
     {
       "code": "00986D",
