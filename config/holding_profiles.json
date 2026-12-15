@@ -5562,6 +5562,42 @@
    "ticker": "QQQ",
    "country": "美國",
    "verified": true
+  },
+  "Hiscox有限公司": {
+   "intro": "百慕達 Hiscox（Hiscox Ltd），專業產物保險集團；在倫敦證交所掛牌，業務分零售保險、勞合社（Lloyd's）承保與再保險三大塊，以高資產個人、藝術品、網路與專業責任險見長。",
+   "ticker": "HSX",
+   "country": "百慕達",
+   "verified": true
+  },
+  "HONEYWELL INTERNATIONAL INC COM NPV": {
+   "intro": "美國漢威聯合（Honeywell International），多角化工業集團；業務涵蓋航太、樓宇自動化、工業自動化與能源化工技術，正進行拆分，航太與先進材料事業分別獨立。",
+   "ticker": "HON",
+   "country": "美國",
+   "verified": true
+  },
+  "Lancashire Holdings Ltd": {
+   "intro": "百慕達 Lancashire（Lancashire Holdings），專業保險與再保險商；在倫敦證交所掛牌，承保能源、海事、航空、政治風險與巨災再保險，並經營勞合社承保業務。",
+   "ticker": "LRE",
+   "country": "百慕達",
+   "verified": true
+  },
+  "CARVANA CO COM USD0.001": {
+   "intro": "美國 Carvana（Carvana Co.），線上二手車零售商；消費者可在網路完成選車、融資與交車，以自動販賣機式取車塔聞名，並經營車輛整備中心與車貸業務。",
+   "ticker": "CVNA",
+   "country": "美國",
+   "verified": true
+  },
+  "NIPPON PAINT HOLDINGS CO LTD": {
+   "intro": "日本立邦塗料控股（Nippon Paint Holdings），塗料大廠；亞洲最大、全球前幾大塗料公司，產品涵蓋建築、汽車與工業用塗料，中國與東南亞市場比重高，1881 年創立。",
+   "ticker": "4612",
+   "country": "日本",
+   "verified": true
+  },
+  "ISUZU MOTORS LTD": {
+   "intro": "日本五十鈴汽車（Isuzu Motors），商用車與柴油引擎廠；以中小型卡車與皮卡聞名，在泰國等東南亞市場市占高，2023 年完成併購 UD Trucks 擴大重型卡車事業。",
+   "ticker": "7202",
+   "country": "日本",
+   "verified": true
   }
  }
 }

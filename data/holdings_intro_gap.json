@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-15 15:07",
- "count": 19,
+ "as_of": "2026-12-15 15:34",
+ "count": 13,
  "fund_count": 0,
- "etf_count": 19,
+ "etf_count": 13,
  "usqm_count": 0,
  "items": [
   {
@@ -14,26 +14,6 @@
     "00421A"
    ],
    "weight": 1.09
-  },
-  {
-   "src": "etf",
-   "name": "Hiscox有限公司",
-   "ticker": "HSX",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 1.02
-  },
-  {
-   "src": "etf",
-   "name": "HONEYWELL INTERNATIONAL INC COM NPV",
-   "ticker": "HON",
-   "count": 1,
-   "etfs": [
-    "00425A"
-   ],
-   "weight": 0.74
   },
   {
    "src": "etf",
@@ -67,16 +47,6 @@
   },
   {
    "src": "etf",
-   "name": "Lancashire Holdings Ltd",
-   "ticker": "LRE",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 0.43
-  },
-  {
-   "src": "etf",
    "name": "山林水",
    "ticker": "8473",
    "count": 1,
@@ -84,16 +54,6 @@
     "00421A"
    ],
    "weight": 0.31
-  },
-  {
-   "src": "etf",
-   "name": "CARVANA CO COM USD0.001",
-   "ticker": "CVNA",
-   "count": 1,
-   "etfs": [
-    "00425A"
-   ],
-   "weight": 0.25
   },
   {
    "src": "etf",
@@ -164,26 +124,6 @@
     "00421A"
    ],
    "weight": 0.12
-  },
-  {
-   "src": "etf",
-   "name": "NIPPON PAINT HOLDINGS CO LTD",
-   "ticker": "4612",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.1
-  },
-  {
-   "src": "etf",
-   "name": "ISUZU MOTORS LTD",
-   "ticker": "7202",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.1
   },
   {
    "src": "etf",
