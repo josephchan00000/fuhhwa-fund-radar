@@ -89,13 +89,13 @@
   "country_alloc": [],
   "sector_alloc": [],
   "group": "global_fof",
-  "fetched_at": "2026-12-15 19:03",
+  "fetched_at": "2026-12-15 21:54",
   "returns_daily": {
-    "1m": -7.65625,
-    "3m": -11.69219,
-    "6m": -13.05627,
-    "1y": 9.3432,
-    "ytd": 8.78969
+    "1m": -6.92521,
+    "3m": -11.57895,
+    "6m": -14.25447,
+    "1y": 9.70149,
+    "ytd": 8.23746
   },
-  "returns_daily_asof": "2026/12/11"
+  "returns_daily_asof": "2026/12/14"
 }
