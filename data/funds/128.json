@@ -11,10 +11,10 @@
   "risk_level": "RR4",
   "mgmt_fee": "最高為1.20%",
   "size_twd": 1922311915.0,
-  "nav": 9.3,
-  "nav_date": "2026/12/11",
-  "nav_change": 0.09,
-  "nav_change_pct": "0.98%",
+  "nav": 9.19,
+  "nav_date": "2026/12/14",
+  "nav_change": -0.11,
+  "nav_change_pct": "-1.18%",
   "returns": {
     "ytd": "—",
     "3m": "—",
@@ -32,112 +32,112 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/128.pdf",
   "dist_date": "—",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "資訊技術",
       "name": "APPLE INC",
-      "weight": 10.58
+      "weight": 11.56
     },
     {
       "sector": "資訊技術",
       "name": "MICROSOFT CORP",
-      "weight": 10.48
-    },
-    {
-      "sector": "資訊技術",
-      "name": "NVIDIA CORP",
-      "weight": 9.15
+      "weight": 10.41
     },
     {
       "sector": "非核心消費品",
       "name": "AMAZON.COM INC",
-      "weight": 8.2
+      "weight": 9.38
     },
     {
       "sector": "通訊服務",
       "name": "ALPHABET INC-CL A",
-      "weight": 7.9
+      "weight": 8.86
+    },
+    {
+      "sector": "資訊技術",
+      "name": "NVIDIA CORP",
+      "weight": 7.25
     },
     {
       "sector": "資訊技術",
       "name": "台積電",
-      "weight": 5.98
+      "weight": 5.81
     },
     {
       "sector": "資訊技術",
       "name": "BROADCOM INC",
-      "weight": 5.28
+      "weight": 5.59
     },
     {
       "sector": "非核心消費品",
       "name": "TESLA INC",
-      "weight": 4.88
+      "weight": 5.37
     },
     {
       "sector": "通訊服務",
       "name": "META PLATFORMS INC-CLASS A",
-      "weight": 4.66
+      "weight": 5.11
     },
     {
       "sector": "資訊技術",
       "name": "MICRON TECHNOLOGY INC",
-      "weight": 3.46
+      "weight": 2.87
     }
   ],
   "asset_alloc": [],
   "country_alloc": [
     {
       "name": "美國",
-      "weight": 79.41
+      "weight": 80.57
     },
     {
       "name": "臺灣",
-      "weight": 6.55
+      "weight": 6.32
     },
     {
       "name": "韓國",
-      "weight": 4.84
+      "weight": 4.51
     },
     {
       "name": "荷蘭",
-      "weight": 2.04
-    },
-    {
-      "name": "日本",
-      "weight": 0.8
+      "weight": 1.86
     },
     {
       "name": "德國",
-      "weight": 0.78
+      "weight": 0.75
+    },
+    {
+      "name": "日本",
+      "weight": 0.74
     },
     {
       "name": "加拿大",
-      "weight": 0.65
+      "weight": 0.61
     },
     {
       "name": "流動資產",
-      "weight": 4.93
+      "weight": 4.65
     }
   ],
   "sector_alloc": [
     {
       "name": "資訊技術",
-      "weight": 67.47
+      "weight": 64.46
     },
     {
       "name": "通訊服務",
-      "weight": 14.39
+      "weight": 16.0
     },
     {
       "name": "非核心消費品",
-      "weight": 13.21
+      "weight": 14.89
     },
     {
       "name": "流動資產",
-      "weight": 4.93
+      "weight": 4.65
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-15 07:00"
+  "fetched_at": "2026-12-16 00:51"
 }

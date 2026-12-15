@@ -11,10 +11,10 @@
   "risk_level": "RR5",
   "mgmt_fee": "1.60%",
   "size_twd": 3020313112.0,
-  "nav": 13.83,
-  "nav_date": "2026/12/14",
-  "nav_change": -0.04,
-  "nav_change_pct": "-0.29%",
+  "nav": 13.48,
+  "nav_date": "2026/12/15",
+  "nav_change": -0.35,
+  "nav_change_pct": "-2.53%",
   "returns": {
     "ytd": "31.00%",
     "3m": "-15.34%",
@@ -32,111 +32,111 @@
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/122.pdf",
   "dist_date": "2026/11/30",
   "dist_rate": "—",
-  "as_of": "2026/10/31",
+  "as_of": "2026/11/30",
   "top_holdings": [
     {
       "sector": "半導體",
       "name": "台積電",
-      "weight": 6.77
+      "weight": 7.26
     },
     {
       "sector": "金融保險",
       "name": "元大金",
-      "weight": 6.23
+      "weight": 6.14
+    },
+    {
+      "sector": "其他電子",
+      "name": "漢唐",
+      "weight": 5.52
+    },
+    {
+      "sector": "半導體",
+      "name": "聯發科",
+      "weight": 5.43
     },
     {
       "sector": "光電",
       "name": "大立光",
-      "weight": 5.75
+      "weight": 5.42
     },
     {
       "sector": "電腦及週邊設備",
       "name": "緯創",
+      "weight": 5.16
+    },
+    {
+      "sector": "電子零組件",
+      "name": "健鼎",
       "weight": 5.09
     },
     {
       "sector": "電子零組件",
       "name": "台光電",
-      "weight": 4.76
-    },
-    {
-      "sector": "電子零組件",
-      "name": "健鼎",
-      "weight": 4.6
+      "weight": 4.5
     },
     {
       "sector": "電腦及週邊設備",
       "name": "廣達",
-      "weight": 4.49
-    },
-    {
-      "sector": "其他電子",
-      "name": "漢唐",
-      "weight": 4.49
-    },
-    {
-      "sector": "金融保險",
-      "name": "中信金",
-      "weight": 4.15
+      "weight": 4.37
     },
     {
       "sector": "半導體",
       "name": "世界",
-      "weight": 4.1
+      "weight": 4.08
     }
   ],
   "asset_alloc": [],
   "country_alloc": [],
   "sector_alloc": [
     {
-      "name": "半導體",
-      "weight": 21.71
+      "name": "電子零組件",
+      "weight": 19.87
     },
     {
-      "name": "電子零組件",
-      "weight": 20.63
+      "name": "半導體",
+      "weight": 19.4
     },
     {
       "name": "電腦及週邊設備",
-      "weight": 18.09
+      "weight": 19.35
     },
     {
       "name": "金融保險",
-      "weight": 17.21
-    },
-    {
-      "name": "光電",
-      "weight": 5.75
+      "weight": 15.23
     },
     {
       "name": "其他電子",
-      "weight": 5.22
+      "weight": 6.44
+    },
+    {
+      "name": "光電",
+      "weight": 5.42
     },
     {
       "name": "航運業",
-      "weight": 4.47
+      "weight": 5.01
     },
     {
-      "name": "油電燃氣",
-      "weight": 1.99
+      "name": "文化創意",
+      "weight": 0.9
     },
     {
       "name": "其他",
-      "weight": 0.94
+      "weight": 0.89
     },
     {
       "name": "流動資產",
-      "weight": 3.99
+      "weight": 7.49
     }
   ],
   "group": "tw_equity",
-  "fetched_at": "2026-12-15 07:00",
+  "fetched_at": "2026-12-16 00:50",
   "returns_daily": {
-    "1m": -16.18182,
-    "3m": -23.75965,
-    "6m": -22.9097,
-    "1y": 21.31579,
-    "ytd": 16.80743
+    "1m": -18.30303,
+    "3m": -24.86065,
+    "6m": -27.01678,
+    "1y": 19.3977,
+    "ytd": 13.85135
   },
-  "returns_daily_asof": "2026/12/14"
+  "returns_daily_asof": "2026/12/15"
 }
