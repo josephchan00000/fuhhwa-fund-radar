@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/15 06:49",
+  "as_of": "2026/12/15 06:59",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -545,7 +545,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/goBapR0X7KI",
       "date": "2026-12-09",
-      "views": 139967,
+      "views": 140024,
       "official": true,
       "short": true
     },
@@ -555,7 +555,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/bcLqKDf9Zdo",
       "date": "2026-12-09",
-      "views": 48070,
+      "views": 48091,
       "official": true,
       "short": true
     },
@@ -565,7 +565,7 @@
       "channel": "絕世好CHEN – Tony的理財日常",
       "url": "https://www.youtube.com/watch?v=XU4kNGp8ANI",
       "date": "2026-12-11",
-      "views": 3325
+      "views": 3336
     },
     {
       "platform": "youtube",
@@ -573,7 +573,7 @@
       "channel": "永豐金證券",
       "url": "https://www.youtube.com/watch?v=j0YACe4xRZw",
       "date": "2026-12-14",
-      "views": 2941
+      "views": 2940
     },
     {
       "platform": "youtube",
@@ -590,7 +590,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=AiBiunXnzzc",
       "date": "2026-12-10",
-      "views": 741231,
+      "views": 741320,
       "peer": true,
       "cat": "綜合"
     },
@@ -600,7 +600,7 @@
       "channel": "投資優我罩—優分析",
       "url": "https://www.youtube.com/watch?v=fZVzfRhLW0o",
       "date": "2026-12-12",
-      "views": 361220,
+      "views": 361261,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -610,7 +610,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=GD7yu_XzFF0",
       "date": "2026-12-12",
-      "views": 272381,
+      "views": 272425,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -620,7 +620,7 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=cGyCJ6XcC94",
       "date": "2026-12-12",
-      "views": 148050,
+      "views": 148062,
       "peer": true,
       "cat": "市值型"
     },
@@ -630,7 +630,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=1IR8dua-9pI",
       "date": "2026-12-13",
-      "views": 136821,
+      "views": 136883,
       "peer": true,
       "cat": "綜合"
     },
@@ -640,7 +640,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/-EXiv0czZm8",
       "date": "2026-12-10",
-      "views": 128822,
+      "views": 129646,
       "peer": true,
       "short": true,
       "cat": "高股息"
@@ -651,7 +651,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/watch?v=zUwslGenpUw",
       "date": "2026-12-10",
-      "views": 123682,
+      "views": 123715,
       "peer": true,
       "cat": "高股息"
     },
@@ -661,7 +661,7 @@
       "channel": "阿格力博識",
       "url": "https://www.youtube.com/watch?v=8OBxVRjhCeQ",
       "date": "2026-12-13",
-      "views": 99100,
+      "views": 99160,
       "peer": true,
       "cat": "市值型"
     },
@@ -681,7 +681,7 @@
       "channel": "鏡新聞",
       "url": "https://www.youtube.com/watch?v=rFVCmwcl2M4",
       "date": "2026-12-14",
-      "views": 30297,
+      "views": 30741,
       "peer": true,
       "cat": "基金"
     }
@@ -690,6 +690,6 @@
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00998A、00409A、00418A、00983T（詳下方新聞標籤）",
     "品牌焦點：投資大趨勢論壇12月16日舉辦 分享策略（經濟日報）",
     "社群聲量最高：每月領台幣怎麼選？年配10％「神十」基金配息與績效大PK（0 推）",
-    "YouTube 熱片：2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】（小宇宙大爆發・741,231 次觀看）"
+    "YouTube 熱片：2027上半年藏1大未爆彈 這三檔ETF千萬別碰! ft. 阮慕驊【小宇宙大爆發】（小宇宙大爆發・741,320 次觀看）"
   ]
 }
