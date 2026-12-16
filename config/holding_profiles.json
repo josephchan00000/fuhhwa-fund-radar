@@ -5598,6 +5598,18 @@
    "ticker": "7202",
    "country": "日本",
    "verified": true
+  },
+  "安納利資本管理公司": {
+   "intro": "美國安納利資本管理（Annaly Capital Management），不動產投資信託（REIT）；全球最大的抵押貸款 REIT 之一，主要投資美國政府機構擔保的住宅抵押貸款證券（Agency MBS），另經營住宅信貸與房貸服務權業務。",
+   "ticker": "NLY",
+   "country": "美國",
+   "verified": true
+  },
+  "萊納斯稀土有限公司": {
+   "intro": "澳洲萊納斯稀土（Lynas Rare Earths），稀土開採與分離廠；中國以外最大的分離稀土生產商，在西澳 Mt Weld 開採，於馬來西亞關丹與西澳卡爾古利加工，產品含釹、鐠等磁材用稀土。",
+   "ticker": "LYC",
+   "country": "澳洲",
+   "verified": true
   }
  }
 }
