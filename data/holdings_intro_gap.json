@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-16 05:11",
- "count": 13,
+ "as_of": "2026-12-16 12:34",
+ "count": 15,
  "fund_count": 0,
- "etf_count": 13,
+ "etf_count": 15,
  "usqm_count": 0,
  "items": [
   {
@@ -17,6 +17,16 @@
   },
   {
    "src": "etf",
+   "name": "安納利資本管理公司",
+   "ticker": "NLY",
+   "count": 1,
+   "etfs": [
+    "00998A"
+   ],
+   "weight": 1.02
+  },
+  {
+   "src": "etf",
    "name": "萬在",
    "ticker": "4543",
    "count": 1,
@@ -24,6 +34,16 @@
     "00421A"
    ],
    "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "萊納斯稀土有限公司",
+   "ticker": "LYC",
+   "count": 1,
+   "etfs": [
+    "00409A"
+   ],
+   "weight": 0.67
   },
   {
    "src": "etf",
