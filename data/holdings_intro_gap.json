@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-16 15:38",
- "count": 13,
+ "as_of": "2026-12-16 17:55",
+ "count": 14,
  "fund_count": 0,
- "etf_count": 13,
+ "etf_count": 14,
  "usqm_count": 0,
  "items": [
   {
@@ -24,6 +24,16 @@
     "00421A"
    ],
    "weight": 0.71
+  },
+  {
+   "src": "etf",
+   "name": "BAYCURRENT CONSULTING INC",
+   "ticker": "6532",
+   "count": 1,
+   "etfs": [
+    "00988A"
+   ],
+   "weight": 0.52
   },
   {
    "src": "etf",
