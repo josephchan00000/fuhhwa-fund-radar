@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-17 22:38",
+ "as_of": "2026-12-18 00:06",
  "count": 13,
  "fund_count": 0,
  "etf_count": 13,
@@ -13,7 +13,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 1.06
+   "weight": 1.07
   },
   {
    "src": "etf",
@@ -27,16 +27,6 @@
   },
   {
    "src": "etf",
-   "name": "金雨",
-   "ticker": "4503",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.46
-  },
-  {
-   "src": "etf",
    "name": "科際精密",
    "ticker": "4568",
    "count": 1,
@@ -44,6 +34,16 @@
     "00421A"
    ],
    "weight": 0.45
+  },
+  {
+   "src": "etf",
+   "name": "金雨",
+   "ticker": "4503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.44
   },
   {
    "src": "etf",
@@ -67,16 +67,6 @@
   },
   {
    "src": "etf",
-   "name": "德英",
-   "ticker": "4911",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.23
-  },
-  {
-   "src": "etf",
    "name": "惠民實業",
    "ticker": "6971",
    "count": 1,
@@ -87,13 +77,23 @@
   },
   {
    "src": "etf",
+   "name": "德英",
+   "ticker": "4911",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
+  },
+  {
+   "src": "etf",
    "name": "南六",
    "ticker": "6504",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.21
+   "weight": 0.22
   },
   {
    "src": "etf",
