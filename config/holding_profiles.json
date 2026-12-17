@@ -5610,6 +5610,24 @@
    "ticker": "LYC",
    "country": "澳洲",
    "verified": true
+  },
+  "BAYCURRENT CONSULTING INC": {
+   "intro": "日本 Baycurrent（BayCurrent Consulting），綜合管理顧問公司；為日本大型企業提供策略、數位轉型與 IT 導入顧問服務，以快速擴張與高獲利率著稱，在東證 Prime 掛牌。",
+   "ticker": "6532",
+   "country": "日本",
+   "verified": true
+  },
+  "華固": {
+   "intro": "台灣華固建設（2548），建商；以台北市、新北市中高價住宅與商辦大樓開發為主，採先建後售、自地自建模式，長年維持高配息政策。",
+   "ticker": "2548",
+   "country": "台灣",
+   "verified": true
+  },
+  "台汽電": {
+   "intro": "台灣台汽電（8926，台灣汽電共生），能源公司；經營汽電共生、燃氣與再生能源電廠及工程服務，轉投資國光、森霸等民營電廠，近年擴大太陽能、離岸風電與儲能布局。",
+   "ticker": "8926",
+   "country": "台灣",
+   "verified": true
   }
  }
 }

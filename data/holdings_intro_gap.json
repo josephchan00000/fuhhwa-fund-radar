@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-17 05:12",
- "count": 16,
+ "as_of": "2026-12-17 15:34",
+ "count": 13,
  "fund_count": 0,
- "etf_count": 16,
+ "etf_count": 13,
  "usqm_count": 0,
  "items": [
   {
@@ -24,16 +24,6 @@
     "00421A"
    ],
    "weight": 0.73
-  },
-  {
-   "src": "etf",
-   "name": "BAYCURRENT CONSULTING INC",
-   "ticker": "6532",
-   "count": 1,
-   "etfs": [
-    "00988A"
-   ],
-   "weight": 0.52
   },
   {
    "src": "etf",
@@ -144,26 +134,6 @@
     "00425A"
    ],
    "weight": 0.1
-  },
-  {
-   "src": "etf",
-   "name": "華固",
-   "ticker": "2548",
-   "count": 1,
-   "etfs": [
-    "00919"
-   ],
-   "weight": 0.07
-  },
-  {
-   "src": "etf",
-   "name": "台汽電",
-   "ticker": "8926",
-   "count": 1,
-   "etfs": [
-    "00919"
-   ],
-   "weight": 0.05
   }
  ]
 }
