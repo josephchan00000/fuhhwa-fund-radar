@@ -110,7 +110,7 @@
     }
   ],
   "group": "tw_equity",
-  "fetched_at": "2026-12-17 19:01",
+  "fetched_at": "2026-12-17 21:54",
   "returns_daily": {
     "1m": -15.78465,
     "3m": -37.11199,
@@ -118,5 +118,5 @@
     "1y": 23.49624,
     "ytd": 11.72565
   },
-  "returns_daily_asof": "2026/12/16"
+  "returns_daily_asof": "2026/12/17"
 }
