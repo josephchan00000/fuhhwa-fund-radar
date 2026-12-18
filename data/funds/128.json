@@ -11,10 +11,10 @@
   "risk_level": "RR4",
   "mgmt_fee": "最高為1.20%",
   "size_twd": 1922311915.0,
-  "nav": 9.28,
-  "nav_date": "2026/12/16",
-  "nav_change": 0.15,
-  "nav_change_pct": "1.64%",
+  "nav": 9.76,
+  "nav_date": "2026/12/17",
+  "nav_change": 0.48,
+  "nav_change_pct": "5.17%",
   "returns": {
     "ytd": "—",
     "3m": "—",
@@ -139,5 +139,5 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-18 10:20"
+  "fetched_at": "2026-12-18 19:03"
 }
