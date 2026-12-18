@@ -1,10 +1,31 @@
 {
- "as_of": "2026-12-18 10:21",
- "count": 13,
+ "as_of": "2026-12-18 19:04",
+ "count": 15,
  "fund_count": 0,
- "etf_count": 13,
+ "etf_count": 15,
  "usqm_count": 0,
  "items": [
+  {
+   "src": "etf",
+   "name": "HARMONIC DRIVE SYSTEMS INC.6324jp",
+   "ticker": "6324",
+   "count": 2,
+   "etfs": [
+    "00988A",
+    "00990A"
+   ],
+   "weight": 0.52
+  },
+  {
+   "src": "etf",
+   "name": "那斯達克有限公司",
+   "ticker": "NDAQ",
+   "count": 1,
+   "etfs": [
+    "00998A"
+   ],
+   "weight": 1.16
+  },
   {
    "src": "etf",
    "name": "叡揚",
