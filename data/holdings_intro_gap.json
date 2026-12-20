@@ -1,10 +1,31 @@
 {
- "as_of": "2026-12-18 05:12",
- "count": 13,
+ "as_of": "2026-12-20 23:29",
+ "count": 15,
  "fund_count": 0,
- "etf_count": 13,
+ "etf_count": 15,
  "usqm_count": 0,
  "items": [
+  {
+   "src": "etf",
+   "name": "HARMONIC DRIVE SYSTEMS INC.6324jp",
+   "ticker": "6324",
+   "count": 2,
+   "etfs": [
+    "00988A",
+    "00990A"
+   ],
+   "weight": 0.52
+  },
+  {
+   "src": "etf",
+   "name": "那斯達克有限公司",
+   "ticker": "NDAQ",
+   "count": 1,
+   "etfs": [
+    "00998A"
+   ],
+   "weight": 1.16
+  },
   {
    "src": "etf",
    "name": "叡揚",
@@ -13,7 +34,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 1.07
+   "weight": 1.09
   },
   {
    "src": "etf",
@@ -23,22 +44,22 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.73
-  },
-  {
-   "src": "etf",
-   "name": "科際精密",
-   "ticker": "4568",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.45
+   "weight": 0.72
   },
   {
    "src": "etf",
    "name": "金雨",
    "ticker": "4503",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.44
+  },
+  {
+   "src": "etf",
+   "name": "科際精密",
+   "ticker": "4568",
    "count": 1,
    "etfs": [
     "00421A"
@@ -57,23 +78,23 @@
   },
   {
    "src": "etf",
-   "name": "永彰",
-   "ticker": "4523",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.23
-  },
-  {
-   "src": "etf",
    "name": "惠民實業",
    "ticker": "6971",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.23
+   "weight": 0.24
+  },
+  {
+   "src": "etf",
+   "name": "永彰",
+   "ticker": "4523",
+   "count": 1,
+   "etfs": [
+    "00421A"
+   ],
+   "weight": 0.22
   },
   {
    "src": "etf",
@@ -103,7 +124,7 @@
    "etfs": [
     "00421A"
    ],
-   "weight": 0.18
+   "weight": 0.19
   },
   {
    "src": "etf",
