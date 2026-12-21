@@ -1380,7 +1380,7 @@ def test_etf_detail_holding_intro_is_shared_not_per_etf():
     assert "intro" in data and isinstance(data["intro"], dict)
     for p in data["etfs"].values():                              # 列裡不再帶簡介
         assert all(len(r) == 8 for r in p["al"])                 # 第 8 欄＝待收盤旗標（2026-10-21）
-    assert "INTRO[r[0]]" in fd._JS                               # 前端依代號查
+    assert "INTRO[ikey(e,r[0])]" in fd._JS                       # 前端依代號查（海外檔加「@」，見 _eh_intros）
     assert 'class="introw"' in fd._JS                            # 簡介獨立整寬一列
 
 
