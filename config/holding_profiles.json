@@ -5628,6 +5628,18 @@
    "ticker": "8926",
    "country": "台灣",
    "verified": true
+  },
+  "HARMONIC DRIVE SYSTEMS INC.6324jp": {
+   "intro": "日本 Harmonic Drive Systems（ハーモニック・ドライブ・システムズ），精密減速機製造商；以諧波減速機（strain wave gearing）聞名，產品用於工業機器人、半導體設備、工具機與航太，在東證掛牌。",
+   "ticker": "6324",
+   "country": "日本",
+   "verified": true
+  },
+  "那斯達克有限公司": {
+   "intro": "美國 Nasdaq（那斯達克公司），交易所與金融科技集團；經營那斯達克等多個交易所與結算業務，並提供市場數據、指數授權，以及反洗錢（Verafin）、監管申報等金融軟體。",
+   "ticker": "NDAQ",
+   "country": "美國",
+   "verified": true
   }
  }
 }
