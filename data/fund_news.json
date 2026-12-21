@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/21 07:12",
+  "as_of": "2026/12/21 08:12",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -163,6 +163,13 @@
       ],
       "items": [
         {
+          "title": "高股息ETF進化3.0！00983T台美股債雙配置 股息、債息接力打造全年現金流",
+          "url": "https://n.yam.com/Article/20261221655555",
+          "source": "蕃新聞",
+          "date": "2026-12-21 08:00",
+          "datetime": "2026-12-21T08:00:10+08:00"
+        },
+        {
           "title": "平衡復華精準高息〈00983T.TW〉 - MoneyDJ",
           "url": "https://www.moneydj.com/etf/x/basic/basic0003.xdjhtm?etfid=00983T.TW&topc",
           "source": "MoneyDJ",
@@ -175,13 +182,6 @@
           "source": "鉅亨網",
           "date": "2026-12-17 10:00",
           "datetime": "2026-12-17T10:00:26+08:00"
-        },
-        {
-          "title": "買ETF還是躲不過AI股大跌？阮慕驊教戰搭配00983T 股債雙配置、領息兼抗震",
-          "url": "https://www.yesmedia.com.tw/%E8%B2%B7etf%E9%82%84%E6%98%AF%E8%BA%B2%E4%B8%8D%E9%81%8Eai%E8%82%A1%E5%A4%A7%E8%B7%8C%EF%BC%9F%E9%98%AE%E6%85%95%E9%A9%8A%E6%95%99%E6%88%B0%E6%90%AD%E9%85%8D00983t%E3%80%80%E8%82%A1%E5%82%B5%E9%9B%99/",
-          "source": "觀傳媒",
-          "date": "2026-12-17 08:00",
-          "datetime": "2026-12-17T08:00:08+08:00"
         }
       ]
     },
@@ -585,7 +585,7 @@
       "channel": "永豐金證券",
       "url": "https://www.youtube.com/watch?v=j0YACe4xRZw",
       "date": "2026-12-14",
-      "views": 18376
+      "views": 18492
     },
     {
       "platform": "youtube",
@@ -593,7 +593,7 @@
       "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
       "url": "https://www.youtube.com/shorts/4FCgOpSWXUI",
       "date": "2026-12-19",
-      "views": 12633,
+      "views": 12650,
       "short": true
     },
     {
@@ -602,7 +602,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6279
+      "views": 6286
     },
     {
       "platform": "youtube",
@@ -610,7 +610,7 @@
       "channel": "鈔錢部署–華視優選",
       "url": "https://www.youtube.com/watch?v=2AwrbCLaHrM",
       "date": "2026-12-17",
-      "views": 250032,
+      "views": 250375,
       "peer": true,
       "cat": "綜合"
     },
@@ -620,7 +620,7 @@
       "channel": "裝修小武郎",
       "url": "https://www.youtube.com/watch?v=UTE5-G1Ygzo",
       "date": "2026-12-16",
-      "views": 244150,
+      "views": 244203,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -630,7 +630,7 @@
       "channel": "聯博投信",
       "url": "https://www.youtube.com/shorts/3msdHWAtaaE",
       "date": "2026-12-16",
-      "views": 237706,
+      "views": 239346,
       "peer": true,
       "short": true,
       "cat": "綜合"
@@ -641,7 +641,7 @@
       "channel": "凱基投信",
       "url": "https://www.youtube.com/watch?v=XCqLSKrwaN4",
       "date": "2026-12-19",
-      "views": 220324,
+      "views": 221959,
       "peer": true,
       "cat": "主動式"
     },
@@ -651,7 +651,7 @@
       "channel": "股市達人 鄭瑞宗分析師-永誠國際投顧",
       "url": "https://www.youtube.com/shorts/OolT2x2OEC8",
       "date": "2026-12-16",
-      "views": 186816,
+      "views": 187433,
       "peer": true,
       "short": true,
       "cat": "市場趨勢"
@@ -662,7 +662,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/watch?v=cGAbxQASMo4",
       "date": "2026-12-19",
-      "views": 121189,
+      "views": 121699,
       "peer": true,
       "cat": "高股息"
     },
@@ -672,7 +672,7 @@
       "channel": "朱成志華山論劍_MARBO",
       "url": "https://www.youtube.com/watch?v=Jx2jG3FvEak",
       "date": "2026-12-18",
-      "views": 98403,
+      "views": 98519,
       "peer": true,
       "cat": "基金"
     },
@@ -682,7 +682,7 @@
       "channel": "USTV 非凡電視",
       "url": "https://www.youtube.com/watch?v=Dq_vheATHb0",
       "date": "2026-12-17",
-      "views": 74982,
+      "views": 75041,
       "peer": true,
       "cat": "高股息"
     },
@@ -692,7 +692,7 @@
       "channel": "USTV 非凡電視",
       "url": "https://www.youtube.com/shorts/SRCljJoeHJs",
       "date": "2026-12-17",
-      "views": 56783,
+      "views": 56802,
       "peer": true,
       "short": true,
       "cat": "基金"
@@ -703,7 +703,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=dAyXMTrpBDU",
       "date": "2026-12-19",
-      "views": 47476,
+      "views": 47727,
       "peer": true,
       "cat": "市值型"
     }
@@ -712,6 +712,6 @@
     "近 7 天有專屬報導的基金／ETF：00991A、00998A、00409A、00418A、00983T、亞太成長 等 9 檔（詳下方新聞標籤）",
     "品牌焦點：2027 ETF 創富／平衡復華精準高息ETF 經理人曹君龍：股息、債息雙抱擴大財源| 熱門話題| 要聞（經濟日報）",
     "社群聲量最高：摩根大通2027看好33檔股票曝光！一檔ETF包下32檔（0 推）",
-    "YouTube 熱片：AI續旺女王卻示警？2027台股看5萬4千 3檔好股+1檔ETF安心存 宏全、研華、台積電《鈔錢部署》盧燕俐 ft.廖婉婷 黃世聰 20261217（鈔錢部署–華視優選・250,032 次觀看）"
+    "YouTube 熱片：AI續旺女王卻示警？2027台股看5萬4千 3檔好股+1檔ETF安心存 宏全、研華、台積電《鈔錢部署》盧燕俐 ft.廖婉婷 黃世聰 20261217（鈔錢部署–華視優選・250,375 次觀看）"
   ]
 }
