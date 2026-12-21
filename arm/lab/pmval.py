@@ -31,10 +31,13 @@ def load_idx(root: Path) -> dict[str, np.ndarray]:
     return out
 
 
-def load_futday(root: Path) -> tuple[dict, dict]:
-    """futday → ({日: {契約: [開, 高, 低, 收, 量]}} 日盤, {日: {契約: [...]}} 夜盤（日期＝它前面那段夜盤之後的交易日））。"""
+def load_futday(root: Path, since: str | None = None) -> tuple[dict, dict]:
+    """futday → ({日: {契約: [開, 高, 低, 收, 量]}} 日盤, {日: {契約: [...]}} 夜盤（日期＝它前面那段夜盤之後的交易日））。
+    since＝'YYYY-MM'：只讀這個月以後的月檔。"""
     day, night = {}, {}
     for f in sorted((Path(root) / "futday").glob("*.json.gz")):
+        if since and f.name[:7] < since[:7]:
+            continue
         doc = json.loads(gzip.decompress(f.read_bytes()))
         for d, exp, sess, o, h, l, c, v, s, oi in doc["rows"]:
             if c is None:

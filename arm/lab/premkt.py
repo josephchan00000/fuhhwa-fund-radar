@@ -523,6 +523,8 @@ def build(asof: str | None = None) -> dict | None:
     log850 = _read(pm850.LOG, {}) or {}
     attach_e850(out["check"], log850)
     pm850.restore(out, log850, _read(pm850.RES))       # 白天其他排程重算這一份時，08:46 的重估不能被洗掉（2026-11-13 踩到）
+    from . import pm858
+    pm858.restore(out, _read(pm858.LOG, {}) or {})      # 08:58 再估同樣掛回去（docs/lab_premarket_plan.md 第 18.1 節）
     return out
 
 
