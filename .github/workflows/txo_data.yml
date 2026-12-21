@@ -69,6 +69,8 @@ jobs:
           python3 scripts/run_txocalc.py --root txodata --out data/lab/txo_calc.json || { echo "::warning::作戰表沒算出來"; exit 0; }
           # 盤前作戰圖：作戰表（選擇權未平倉）一到就重算一次；夜盤還在進行，標「到幾點」（docs/lab_premarket_plan.md）
           timeout 60 python3 scripts/fetch_night.py || echo "::warning::夜盤沒抓到"
+          # 08:58 再估（時點 C）過去的日子：main 的逐筆＋資料分支的期貨日行情與選擇權（正常波動），明天 08:58 只用今天以前的（docs/lab_premarket_plan.md 第 18.1 節）
+          timeout 300 python3 scripts/pm_0858.py --stats txodata || echo "::warning::08:58 再估的過去日子沒算出來（明天照用舊的）"
           timeout 120 python3 scripts/run_premkt.py || echo "::warning::盤前作戰圖沒算出來"
           # O4 結算均價紙上紀錄（docs/lab_txo_plan.md 第 21 節；使用者 2026-11-13「好」）：每週五晚上照規則記一次、只增不改
           if [ "$(date +%u)" = 5 ] || [ ! -f data/lab/txo_o4_live.json ]; then
@@ -77,7 +79,7 @@ jobs:
           python3 -c "from arm.lab import txopage; txopage.build()" || echo "::warning::選擇權頁沒建成"
           # 自算台指 30 天隱含波動率（景氣頁技術面 T10 的歷史；docs/lab_dims_plan.md 第 4 節）：最近 2 個月重算
           timeout 120 python3 scripts/run_txoiv.py --root txodata || echo "::warning::台指隱含波動率沒算出來"
-          [ -n "$(git status --porcelain -- data/lab/txo_calc.json data/lab/premkt.json data/lab/fut/night.json data/lab/fut/pmreview.json dashboard/x9op.html data/lab/heat/txoiv.json.gz data/lab/txo_o4_live.json)" ] || { echo "作戰表沒變"; exit 0; }
+          [ -n "$(git status --porcelain -- data/lab/txo_calc.json data/lab/premkt.json data/lab/fut/night.json data/lab/fut/pmreview.json dashboard/x9op.html data/lab/heat/txoiv.json.gz data/lab/txo_o4_live.json data/lab/pm858_research.json)" ] || { echo "作戰表沒變"; exit 0; }
           git config user.name "josephchan00000"
           git config user.email "51159474+josephchan00000@users.noreply.github.com"
           git add data/lab/txo_calc.json
@@ -85,6 +87,7 @@ jobs:
           git add -f data/lab/fut/pmreview.json 2>/dev/null || true   # 盤前自我檢討（arm/lab/pmreview.py）
           git add data/lab/heat/txoiv.json.gz 2>/dev/null || true
           git add data/lab/txo_o4_live.json 2>/dev/null || true
+          git add -f data/lab/pm858_research.json 2>/dev/null || true   # 08:58 再估的過去日子（arm/lab/pm858.py）
           git add -f dashboard/x9op.html 2>/dev/null || true
           git commit -q -m "chore: 選擇權作戰表 $(date '+%F %H:%M')"
           for i in 1 2 3; do

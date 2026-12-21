@@ -41,11 +41,14 @@ def _px(c, s):
     return None
 
 
-def load_book(root: Path) -> tuple[list[str], dict]:
-    """資料分支 day/*.json.gz → (交易日清單, {日: {到期別: (到期日, {履約價: [C收, C結, P收, P結]})}})。"""
+def load_book(root: Path, since: str | None = None) -> tuple[list[str], dict]:
+    """資料分支 day/*.json.gz → (交易日清單, {日: {到期別: (到期日, {履約價: [C收, C結, P收, P結]})}})。
+    since＝'YYYY-MM'：只讀這個月以後的月檔（08:58 再估只要最近幾個月，arm/lab/pm858.py）。"""
     from . import txodata as T
     book: dict[str, dict] = {}
     for f in sorted((Path(root) / "day").glob("*.json.gz")):
+        if since and f.name[:7] < since[:7]:
+            continue
         doc = json.loads(gzip.decompress(f.read_bytes()))
         ci = {c: i for i, c in enumerate(doc["cols"])}
         for r in doc["rows"]:

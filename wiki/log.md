@@ -180,3 +180,6 @@
 
 ## [2026-12-09] 收錄 | 排程會話沒有 github MCP，dispatch 被擋
 - 搬家後四班沒觸發：`.claude/settings.json` 加 `gh api` dispatch 與 .ping 備援的 Bash 允許規則；改了 [MCP 審批](env/mcp-approval.md)。
+
+## [2026-12-21] 收錄 | 盤前 08:58 再估上線（時點 C）
+- 使用者回「好」、選「另開平行步驟」：`arm/lab/pm858.py`＋`scripts/pm_0858.py`；`fut_preopen.yml` 取樣那一步背景另開工作目錄跑再估、自己推 main，`fut_preopen.py` 不動；`txo_data.yml` 每晚算過去的日子（`data/lab/pm858_research.json`）；頁面今日點位多一行、註明範圍偏窄（約 75%）。改了 [台指選擇權](lab/txo.md)、[台指期早盤](lab/fut.md)、[每日時點](ops/schedule.md)；規劃第 18.1 節。

@@ -50,6 +50,9 @@ CSS = (
     ".pz-rng{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pz-rng span{padding:4px 10px;border-radius:999px;font-size:13px;"
     "background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35)}.pz-rng b{color:#fde68a;font-variant-numeric:tabular-nums}"
     ".pz-re{margin-top:8px;font-size:13px;color:#fde68a}"
+    ".pz-c858{margin:10px 0 2px;padding:9px 12px;border-radius:10px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);"
+    "font-size:13px;color:#e0f2fe;line-height:1.6}.pz-c858 b{color:#7dd3fc;font-variant-numeric:tabular-nums}"
+    ".pz-c858 small{display:block;margin-top:2px;color:#fcd34d;font-size:12px}"
     # 今日點位（2026-11-13 使用者：「我要一看就知道今天的壓力支撐建議點位」）
     ".pzl-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}"
     ".pzl-hd h2{margin:0;font-size:19px;color:var(--zt)}.pzl-hd span{color:var(--zm);font-size:13px;white-space:nowrap}"
@@ -171,6 +174,24 @@ def now(pm: dict) -> dict:
         return {"est": e["est"], "typ": e.get("typ"), "p80": e.get("p80"), "early": pm["est"], "t": e.get("t") or "08:46",
                 "src": f'{e.get("t") or "08:46"} 用台指期開盤 {_n(e["open"])} 重估'}
     return {"est": pm["est"], "typ": v.get("typ"), "p80": v.get("p80"), "early": None, "t": None, "src": pm.get("est_src") or ""}
+
+
+def c858(pm: dict) -> str:
+    """08:58 再估那一行（arm/lab/pm858.py；docs/lab_premarket_plan.md 第 18.1 節）：沒有就空字串、頁面照舊。
+    大數字不換（照用 08:46 或清晨的），只多這一行；範圍偏窄要照實寫（過去包住的比例、資料天數）。"""
+    from .pm858 import cur
+    x = cur(pm)
+    if not x:
+        return ""
+    est, p80, typ = x["est"], x.get("p80"), x.get("typ")
+    prev = x.get("prev_t") or "清晨"
+    vs = (f'，比{"清晨" if prev == "清晨" else " " + prev + " "}估 {_n(est - x["prev_est"], True)}' if x.get("prev_est") is not None else "")
+    rng = (f'・十次有八次在 <b>{_n(est - p80)}～{_n(est + p80)}</b>（±{_n(p80)}）' if p80 else "")
+    rng += f'・平常差 ±{_n(typ)}' if typ else ""
+    cv = x.get("cover") or [0, 0]
+    warn = (f'<small>⚠ 範圍偏窄：過去 {cv[1]} 天只包住約 {round(cv[0] / cv[1] * 100)}%（資料 {x.get("n")} 天）</small>' if cv[1] else "")
+    return (f'<div class="pz-c858">08:58 再估：09:01 約 <b>{_n(est)}</b>'
+            f'（台指期 {html.escape(str(x.get("pt") or "08:58"))} 成交 {_n(x.get("px"))}{vs}）{rng}{warn}</div>')
 
 
 _SHORT = (("（換算）", ""), ("成交量 70% 區上緣", "成交量密集區上緣"), ("成交量 70% 區下緣", "成交量密集區下緣"),
@@ -297,6 +318,9 @@ def levels(pm: dict) -> str:
         return (f'<div class="pzl-r {cls}"><span class="pzl-k">{k}</span><span class="pzl-p">{px(b)}<small>{e(src(b))}</small></span>'
                 f'<span class="pzl-h">今天碰到<b>{_pct(b["touch"]) if b.get("touch") is not None else "—"}</b></span></div>')
     upd = (cn["t"] or "08:46") if cn["early"] is not None else (pm.get("made") or "")[11:16]
+    from .pm858 import cur as cur858
+    if cur858(pm):
+        upd = "08:58"
     rows = []
     for i, b in reversed(list(enumerate(up, 1))):
         rows.append(row("pzl-u", f"壓力 {i}", b))
@@ -316,6 +340,7 @@ def levels(pm: dict) -> str:
                f'2 倍（{_n(est + 2 * em)}／{_n(est - 2 * em)}）只有 {_pct(touch(2.0, "up", q2))}／{_pct(touch(2.0, "dn", q2))}。</p>')
     out = ['<section class="pz" id="pzl">',
            f'<div class="pzl-hd"><h2>今日點位　{md(pm["next"])}（{wd(pm["next"])}）</h2><span>{e(upd)} 更新</span></div>',
+           c858(pm),
            '<div class="pzl-g">',
            '<div class="pzl-rows">' + "".join(rows) + "</div>",
            f'<div class="pzl-ch"><div class="pz-chart">{lvchart(pm, cn, bands)}'
