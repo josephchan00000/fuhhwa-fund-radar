@@ -81,40 +81,31 @@ def units() -> dict[str, list[tuple]]:
     return {c: sorted(v) for c, v in out.items()}
 
 
-def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], got: str) -> list[float] | None:
-    """減資、變更面額：恢復買賣日以前的價格 × 參考價 ÷ 停牌前收盤（換成現在的股數單位）→ 每天的倍數；沒有可用的＝None。
-    停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。Yahoo 價多半已經換算到下載那天、少數沒有
-    （6949 變更面額），看哪一種和官方價接得起來就用哪一種。"""
+def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: list | None = None) -> list[float] | None:
+    """減資、變更面額：恢復買賣日以前的價格 × 參考價 ÷ 停牌前收盤（換成現在的單位；退還股款也含在參考價裡）→ 每天的倍數；沒有可用的＝None。
+    停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。
+    yh＝那天用的是 Yahoo 價；yc＝Yahoo 每天的收盤（官方有價的日子也有）：Yahoo 多半只換算了股數、沒算退回的現金，少數完全沒換算
+    （6949 變更面額），下載之後的當然也沒有——已經換算多少，用恢復買賣前後兩天「Yahoo ÷ 官方」的變化量出來，Yahoo 那幾天只補剩下的
+    （信昌電 10/19 恢復買賣，10/13 下載的那份就已經換算了，所以不能只看日期）。"""
     T, ks = len(cal), []
+    yc = yc or [None] * T
+    both = lambda j: raw[j] and yc[j] and not yh[j]                                   # noqa: E731
+    got = max((j for j in range(T) if yc[j]), default=-1)
     for d, m, b in ev:
         i = bisect.bisect_left(cal, d)
         p = next((j for j in range(i - 1, -1, -1) if raw[j]), None) if 0 < i < T else None
-        if p is not None and (yh[p] or abs(raw[p] / b - 1) <= 0.02):
-            ks.append((i, m, d))
+        if p is None or not (yh[p] or abs(raw[p] / b - 1) <= 0.02):
+            continue
+        a, z = next((j for j in range(i - 1, -1, -1) if both(j)), None), next((j for j in range(i, T) if both(j)), None)
+        done = (yc[a] / raw[a]) / (yc[z] / raw[z] if z is not None else 1.0) if a is not None else m if i <= got else 1.0
+        ks.append((i, m, m / done))
     if not ks:
         return None
-
-    def mk(every: bool) -> list[float]:
-        M = [1.0] * T
-        for i, m, d in ks:
-            for j in range(i):
-                if every or not yh[j] or d > got:
-                    M[j] *= m
-        return M
-
-    def gap(M) -> float:                                  # 官方價與 Yahoo 價交接的那幾天，換算後還差多少
-        t, k = 0.0, None
-        for j in range(T):
-            if raw[j]:
-                if k is not None and yh[k] != yh[j]:
-                    t += abs(math.log(raw[j] * M[j] / (raw[k] * M[k])))
-                k = j
-        return t
-    A = mk(False)
-    if not any(yh):
-        return A
-    B = mk(True)
-    return A if gap(A) <= gap(B) else B
+    M = [1.0] * T
+    for i, m, y in ks:
+        for j in range(i):
+            M[j] *= y if yh[j] else m
+    return M
 
 
 def _roll(xs: list, w: int, fn) -> list:
@@ -196,7 +187,8 @@ class Px:
             raw = S["c"]
             if sum(1 for x in raw if x) < 130:
                 continue
-            M = _unit_mul(self.cal, raw, S["yh"], U[c], max(D.yh.get(c) or {}, default="")) if c in U else None
+            yq = D.yh.get(c) or {}
+            M = _unit_mul(self.cal, raw, S["yh"], U[c], [(yq.get(d) or [None] * 4)[3] for d in self.cal]) if c in U else None
             F = _basis([x and x * M[i] for i, x in enumerate(raw)] if M else raw)
             if M or any(f != 1.0 for f in F):
                 K = [(M[i] if M else 1.0) / f for i, f in enumerate(F)]

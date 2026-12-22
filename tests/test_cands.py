@@ -531,14 +531,19 @@ def test_official_reference_price_converts_capital_reductions(tmp_path, monkeypa
     raw = [5.8, 5.9, 5.91, None, None, 6.45, 6.5]
     m = 7.06 / 5.91
     no = [False] * 7
-    M = PT._unit_mul(cal, raw, no, U["2601"], "")
+    M = PT._unit_mul(cal, raw, no, U["2601"])
     assert M == pytest.approx([m] * 5 + [1.0] * 2) and raw[5] / (raw[2] * M[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
-    assert PT._unit_mul(cal, [x and x * 1.05 for x in raw], no, U["2601"], "") is None       # 停牌前收盤對不上
-    assert PT._unit_mul(cal[:5], raw[:5], no[:5], U["2601"], "") is None                    # 還沒恢復買賣
+    assert PT._unit_mul(cal, [x and x * 1.05 for x in raw], no, U["2601"]) is None          # 停牌前收盤對不上
+    assert PT._unit_mul(cal[:5], raw[:5], no[:5], U["2601"]) is None                       # 還沒恢復買賣
     yh = [True, True] + [False] * 5
-    done = [5.8 * m, 5.9 * m] + raw[2:]                                                     # Yahoo 那兩天已經換算過
-    assert PT._unit_mul(cal, done, yh, U["2601"], "2026-10-13")[:3] == pytest.approx([1.0, 1.0, m])
-    assert PT._unit_mul(cal, raw, yh, U["2601"], "2026-10-13")[:3] == pytest.approx([m, m, m])
+    for k in (m, 1.0, 1.3):                                                                 # Yahoo 換算過全部／完全沒換算／只換算股數（退還股款沒算）
+        y = [5.8 * k, 5.9 * k, 5.91 * k, None, None, 6.45, 6.5]
+        X = PT._unit_mul(cal, y[:2] + raw[2:], yh, U["2601"], y)
+        assert X[:3] == pytest.approx([m / k, m / k, m]) and y[1] * X[1] == pytest.approx(5.9 * m)      # 換算後和官方那段接得起來
+    early = PT._unit_mul(cal, [5.8 * m, 5.9 * m] + raw[2:], yh, U["2601"], [5.8 * m, 5.9 * m, 5.91 * m, None, None, None, None])   # 恢復買賣以前下載、但已經換算
+    assert early[:3] == pytest.approx([1.0, 1.0, m])
+    late = PT._unit_mul(cal, raw, yh, U["2601"], [5.8, 5.9, 5.91, None, None, None, None])   # 下載之後才減資：Yahoo 還沒換算
+    assert late[:3] == pytest.approx([m, m, m])
 
 
 def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):
