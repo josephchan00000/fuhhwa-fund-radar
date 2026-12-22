@@ -1,53 +1,39 @@
 {
- "as_of": "2026-12-22 15:34",
- "count": 6,
+ "as_of": "2026-12-22 15:39",
+ "count": 4,
  "fund_count": 0,
- "etf_count": 6,
+ "etf_count": 4,
  "usqm_count": 0,
  "items": [
   {
    "src": "etf",
-   "name": "8473（日本股票，名稱待補）",
+   "name": "山林水",
    "ticker": "8473",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.3,
-   "country": "日本"
+   "weight": 0.3
   },
   {
    "src": "etf",
-   "name": "4911（日本股票，名稱待補）",
+   "name": "德英",
    "ticker": "4911",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.22,
-   "country": "日本"
+   "weight": 0.22
   },
   {
    "src": "etf",
-   "name": "4768（日本股票，名稱待補）",
+   "name": "晶呈科技",
    "ticker": "4768",
    "count": 1,
    "etfs": [
     "00421A"
    ],
-   "weight": 0.13,
-   "country": "日本"
-  },
-  {
-   "src": "etf",
-   "name": "1802（日本股票，名稱待補）",
-   "ticker": "1802",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.11,
-   "country": "日本"
+   "weight": 0.13
   },
   {
    "src": "etf",
@@ -58,17 +44,6 @@
     "00425A"
    ],
    "weight": 0.1
-  },
-  {
-   "src": "etf",
-   "name": "2801（日本股票，名稱待補）",
-   "ticker": "2801",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.04,
-   "country": "日本"
   }
  ]
 }
