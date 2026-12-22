@@ -195,6 +195,16 @@ def test_list_waits_until_the_month_revenue_is_complete():
     assert L.lacking({**ctx, "funds": dict(enumerate(old))}, 31) == ["第 3 季財報"]
 
 
+def test_redo_keeps_the_first_version():
+    """重記的那一週：新名單照常記、不標 late，第一次記的整份留在 was；只准列過的日子。"""
+    assert L.REDO == {"2026-12-11"}
+    first = {"t": "2026-12-11 15:14", "R60": [["2221", 99]], "A": []}
+    W = {"2026-12-11": {"was": first}}
+    assert L.add_week(W, "2026-12-11", {"R60": [["2221", 99], ["8996", 95]], "A": [["1", 90]]}, "2026-12-23 05:10")
+    w = W["2026-12-11"]
+    assert w["was"] == first and len(w["R60"]) == 2 and w["t"] == "2026-12-23 05:10" and "late" not in w
+
+
 def test_add_week_is_append_only_and_marks_late_books():
     W = {}
     assert L.add_week(W, "2027-01-08", {"R1": [["2330", 95]]}, "2027-01-08 15:40", "abc")

@@ -98,6 +98,10 @@ def context(DL) -> dict:
             "snaps": bt3d.month_end_caps(), "listed": set(lst)}
 
 
+# 紀錄只增不改，只有這裡列的例外（一次）：記的時候資料沒到齊、下一個交易日開盤前其實已經到齊的那一週，照同一套規則重記，原本那份留在 was。
+#   2026-12-11：15:14 記的時候 11 月營收還沒進來（R60 只有 7 檔、應該 57 檔），營收 12/12 08:55 進來、12/14 才開盤。
+#   不重記的話，12/18 起幾乎每一檔都被當成「新上名單」，N8 先買的順序會錯（到 12/22 為止 N8 八格都滿、沒有買賣受影響）。
+REDO = {"2026-12-11"}
 FULL = 0.95                           # 一個月（季）的公司數到前一期的這個比例＝到齊
 
 
@@ -194,6 +198,8 @@ def add_week(weeks: dict, d: str, sig: dict, t: str, r1v: str | None = None, why
     why＝day_signals 記的「符合哪幾條」（只記跟著這一本一起新增的；配置頁顯示用）。"""
     old = weeks.get(d)
     new = dict(old) if old else {"t": t}
+    if set(new) == {"was"}:                                # 重記（REDO）：這一週還沒有任何一本
+        new["t"], old = t, None
     changed = False
     for b in S.BOOKS:
         if b in sig and b not in new:
@@ -967,6 +973,9 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
             if d not in ix or not complete(DL, d):
                 continue
             w = rec["weeks"].get(d) or {}
+            if d in REDO and w and "was" not in w and not lacking(ctx, ix[d]):
+                rec["weeks"][d] = {"was": w}
+                w = {}
             sets = {}
             for b in S.BOOKS:
                 if b in w:
