@@ -581,41 +581,55 @@ def test_official_share_changes_are_not_trades_even_with_one_etf():
 
 
 def test_late_labels_are_moved_back_to_the_real_day():
-    """etfinfo 2026-10-08 以前給九檔的揭露日晚一天：換成真正那天；星期一、假日、別檔、之後的都照原樣。"""
+    """etfinfo 2026-10-08 以前給十檔的揭露日晚一天（00402A 晚兩天）：換成真正那天；星期一、假日、別檔、之後的都照原樣。"""
     from arm.lab import collect as C
     assert C.pos_day("00999A", "2026-08-10") == "2026-08-07" and C.pos_day("00984A", "2026-08-10") == "2026-08-10"
     assert C.pos_day("00980A", "2026-09-29") == "2026-09-24"                    # 中秋與教師節連假
     assert C.pos_day("00988A", "2026-08-11") == "2026-08-10" and C.pos_day("00988A", "2026-08-12") == "2026-08-12"         # 對錯交錯的，逐日列
+    assert C.pos_day("00402A", "2026-09-29") == "2026-09-23" and C.pos_day("00402A", "2026-10-08") == "2026-10-08"        # 晚兩個交易日
     assert C.pos_day("00980A", "2026-10-12") == "2026-10-12" and C.pos_day("00982A", "2026-09-14") == "2026-09-14" and C.pos_day("0050", "2026-08-10") == "2026-08-10"
 
 
 def _late_labels(D, days) -> dict:
-    """權重 ÷（股數 × 收盤）在同一檔 ETF 裡每檔股票要一樣；誤差除以「權重只有兩位小數」的雜訊，持股少、權重小的也判得出來。
-    標的那天對不上、前一個交易日反而對得上＝晚一天。→ {ETF: [日]}"""
+    """權重 ÷（股數 × 收盤）在同一檔 ETF、同一個幣別裡每檔股票要一樣；誤差除以「權重只有兩位小數」的雜訊，持股少、權重小的也判得出來。
+    標的那天對不上、前一天或前兩天反而對得上＝標晚了。→ {ETF: [日]}"""
     import statistics as st
+
+    def off(h, x):
+        q: dict = {}
+        for c, v in h.items():
+            if v[0] and v[1] and v[1] >= 0.3 and (p := D.price(c, x)) and p[1]:
+                q.setdefault("" if ledger.is_tw(c) else c.split()[-1], []).append((v[0] * p[1] / v[1], 0.005 / v[1]))
+        r = [abs(z / st.median(a for a, _ in g) - 1) / n for g in q.values() if len(g) >= 4 for z, n in g]
+        return st.median(r) if r else None
     bad: dict = {}
     for d, doc in days:
         i = D.ix[d]
         for e, ent in doc["etf"].items():
-            off = []
-            for x in (d, D.cal[i - 1]) if i else ():
-                q = [(v[0] * p[1] / v[1], 0.005 / v[1]) for c, v in ent["h"].items()
-                     if ledger.is_tw(c) and v[0] and v[1] and v[1] >= 0.3 and (p := D.price(c, x)) and p[1]]
-                m = st.median(z for z, _ in q) if len(q) >= 4 else None
-                off.append(st.median(abs(z / m - 1) / n for z, n in q) if m else None)
-            if off and None not in off and off[0] > 1.5 and off[1] < off[0] / 2:
+            a, prev = off(ent["h"], d), [x for k in (1, 2) if i >= k and (x := off(ent["h"], D.cal[i - k])) is not None]
+            if a is not None and a > 1.5 and prev and min(prev) < a / 2:
                 bad.setdefault(e, []).append(d)
     return bad
 
 
 def test_recent_disclosures_are_labelled_with_the_right_day():
-    """真的落檔：來源把日期標晚一天，買賣日與成本會整串錯一天（2026-07-28～10-08 有九檔這樣，十二月才發現）。每天早上全套測試會跑到這條。"""
+    """真的落檔：來源把日期標晚，買賣日與成本會整串錯開（2026-07-28～10-08 有十檔這樣，十二月才發現）。每天早上全套測試會跑到這條。"""
     from arm.lab import analyze
     D = analyze.Data()
-    assert not {e: v for e, v in _late_labels(D, D.pos[-15:]).items() if len(v) >= 3}, "這幾檔的揭露日標晚一天：照 collect.POS_LATE 的做法改回來"
+    assert not {e: v for e, v in _late_labels(D, D.pos[-15:]).items() if len(v) >= 3}, "這幾檔的揭露日標晚了：照 collect.POS_LATE 的做法改回來"
     P = dict(D.pos)                                                             # 這個方法抓得到：把 00988A 的 9/8 那份放回來源標的 9/9
-    late = {"etf": {"00988A": P["2026-09-08"]["etf"]["00988A"]}}
-    assert P["2026-09-08"]["etf"]["00988A"]["lab"] == "2026-09-09" and _late_labels(D, [("2026-09-09", late)]) == {"00988A": ["2026-09-09"]}
+    assert P["2026-09-08"]["etf"]["00988A"]["lab"] == "2026-09-09"
+    assert _late_labels(D, [("2026-09-09", {"etf": {"00988A": P["2026-09-08"]["etf"]["00988A"]}})]) == {"00988A": ["2026-09-09"]}
+    e, d = P["2026-12-10"]["etf"]["00402A"], "2026-12-11"                       # 沒有台股的也驗得到
+    assert not _late_labels(D, [("2026-12-10", {"etf": {"00402A": e}})]) and _late_labels(D, [(d, {"etf": {"00402A": e}})]) == {"00402A": [d]}
+
+
+def test_a_moved_disclosure_keeps_its_closing_prices_on_the_original_day():
+    """日期改回前一個交易日的那幾份，檔裡附的海外收盤是原本標的那天的：不能當成前一天的價。"""
+    from arm.lab import analyze
+    D = analyze.Data()
+    ent = dict(D.pos)["2026-08-10"]["etf"]["00988A"]
+    assert ent["lab"] == "2026-08-11" and D.pos_px[("6981 JP", "2026-08-10")][0] == 7538.0 != ent["px"]["6981 JP"][0]
 
 
 def test_official_change_tables_are_read_once_until_the_file_changes(tmp_path, monkeypatch):
@@ -638,23 +652,21 @@ def test_close_now_is_the_same_as_the_whole_series():
         assert all((D.close_now(c, i) is None) == (x is None) and (x is None or abs(D.close_now(c, i) - x) < 1e-3) for i, x in enumerate(s))
 
 
-def test_issued_shares_follow_a_share_dividend_before_the_official_table_does(monkeypatch):
-    """上市配股：發行股數那張表晚約一個月才更新，先照官方倍數換；更新了就不再換。減資停牌期間就更新好了，不換。
-    那張表 2026-09-10 才開始，更早除權的拿月底快照比（緯穎 9/2 除權，9/30 少算三分之二）。"""
+def test_issued_shares_follow_corporate_actions_before_the_official_table_does(monkeypatch):
+    """上市配股：發行股數那張表晚 10～54 個交易日才更新，先照官方倍數換；更新了就不再換。減資多半停牌期間就更新好（不換），還沒更新的（聯昌）也換。
+    那張表 2026-09-10 才開始，更早的拿月底快照比（緯穎 9/2 除權，9/30 少算三分之二）。"""
     from arm.lab import analyze, packtest as PT
     D = analyze.Data.__new__(analyze.Data)
-    D.cal = [f"2026-09-{i:02d}" for i in range(1, 11)]
+    D.cal = [f"2026-09-{i:02d}" for i in range(1, 21)]
     D.ix = {d: i for i, d in enumerate(D.cal)}
-    D.mkt = {d: {"x_tw": {"6669": [1, 1000], "1516": [1, 750]}, "q_tp": {}} for d in D.cal}
-    ev = {"6669": [("2026-09-05", 0.4, True)], "1516": [("2026-09-05", 1.333, False)]}
-    monkeypatch.setattr(PT, "share_events", lambda: {"6669": [("2026-09-05", 0.4, 0.4)]})
-    monkeypatch.setattr(PT, "units", lambda: {"1516": [("2026-09-05", 1.333, 1)]})
-    monkeypatch.setattr(D, "unit", lambda c: type("U", (), {"ev": ev[c]}), raising=False)
-    assert D.issued() == {"6669": 2500, "1516": 750}
-    D.mkt["2026-09-10"]["x_tw"]["6669"] = [1, 2500]
-    assert D.issued()["6669"] == 2500
-    monkeypatch.setattr(PT.store, "read", lambda kind, k: {"s": {"6669": [10, 1000]}} if (kind, k) == ("v3me_tw", "2026-08") else None)
+    D.mkt = {d: {"x_tw": {"6669": [1, 1000], "1516": [1, 750 if d >= "2026-09-12" else 1000], "2431": [1, 1000]}, "q_tp": {}} for d in D.cal}
     se = {"6669": [("2026-09-05", 0.4, 0.4)]}
+    monkeypatch.setattr(PT, "share_events", lambda: se)
+    monkeypatch.setattr(PT, "units", lambda: {"1516": [("2026-09-15", 4 / 3, 1)], "2431": [("2026-09-15", 1.25, 1)]})
+    assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
+    D.mkt["2026-09-20"]["x_tw"] = {"6669": [1, 2500], "1516": [1, 750], "2431": [1, 800]}
+    assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
+    monkeypatch.setattr(PT.store, "read", lambda kind, k: {"s": {"6669": [10, 1000]}} if (kind, k) == ("v3me_tw", "2026-08") else None)
     assert PT.issued_now({"6669": [1, 1000]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
     assert PT.issued_now({"6669": [1, 2500]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
 
@@ -933,11 +945,21 @@ def test_hd_par_value_change_restates_prices_and_dividends():
     D = _hd_fake(cal, mkt, yh)
     H = _hd_model(D, {"5904": [("2026-07-16", 25.5, None, False)]})
     s = H.ser("5904")
-    assert [d for d, _ in s["jumps"]] == ["2026-06-02", "2026-07-30"]  # Yahoo→官方、面額變更各一次
     assert [round(x, 2) for x in s["c"]] == [57.0, 57.0, 72.0, 72.0, 73.0]   # 全部換成最新口徑
     assert abs(H.divs("5904")[0][1] - 2.55) < 1e-9                     # 舊股股利 25.5 → 新股 2.55
     assert abs(H.yld("5904", "2026-07-31") - 2.55 / 73.0) < 1e-9
     assert abs(H.mom("5904", 4, 3) - (73.0 / 57.0 - 1)) < 1e-9          # 動能跨過口徑改變也正確
+
+
+def test_hd_prices_are_in_the_same_share_unit_as_the_rest_of_the_site():
+    """高股息研究的收盤和 analyze.Data 同一套換算：配股、小幅減資也要換（2026-12-23 以前只認 1.8 倍以上的）。"""
+    from arm.lab import analyze
+    D = analyze.Data()
+    H = _hd_model(D, {})
+    for c in ("2539", "6691", "1516", "2330"):
+        s, t = H.ser(c), D.series(c)["c"]
+        assert all((x is None) == (y is None) and (x is None or abs(x - y) < 1e-3) for x, y in zip(s["c"], t)), c
+        assert all(r is None or abs(r / f - x) < 1e-6 * x for r, f, x in zip(s["raw"], s["F"], s["c"])), c
 
 
 def test_hd_dividend_rescaled_by_pre_ex_close_on_yahoo_days():

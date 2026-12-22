@@ -76,46 +76,18 @@ class HD:
 
     # —— 價量（目前股數口徑）
     def ser(self, c: str) -> dict:
-        """→ {o, c: 開／收盤(目前股數口徑), raw: 原始收盤, src: 'o' 官方／'y' Yahoo, v, val, F: 口徑倍數, jumps}。
-        口徑連續化：相鄰兩個有價的交易日價格比超過 1.8 倍（台股單日漲跌幅限制 10%，不可能是真漲跌）＝口徑改變
-        （面額變更、減資、Yahoo 與官方口徑不同），之前的價格全部換到最新口徑。2026-10-14 實例：寶雅 7/30 十比一、
-        緯穎 6/3 前的 Yahoo 歷史價只有官方的三分之一。"""
+        """→ {o, c: 開／收盤(目前股數口徑), raw: 落檔的收盤, v, val, F: 口徑倍數（raw ÷ c）}。換算和全站同一套（packtest._conv）：
+        官方減資、變更面額、配股，再接相鄰收盤差 1.8 倍以上的（表上沒有的、Yahoo 與官方口徑不同）。
+        2026-12-23 以前只認 1.8 倍以上的，配股與小幅減資沒換：市值（× 最新股數）、漲幅、殖利率都偏（國揚到 9/10 的 40 日漲幅 −14% → +5%）。"""
         if c in self._ser:
             return self._ser[c]
-        D = self.D
-        T = D.T
-        raw, ro, src, v, val = [None] * T, [None] * T, [None] * T, [None] * T, [None] * T
-        for i, d in enumerate(D.cal):
-            doc = D.mkt.get(d)
-            q = None
-            if doc:
-                for part in ("q_tw", "q_tp"):
-                    x = (doc.get(part) or {}).get(c)
-                    if x and x[3]:
-                        q = x
-                        break
-            if q:
-                raw[i], ro[i], src[i], v[i], val[i] = q[3], q[0], "o", q[4], q[5]
-                continue
-            if doc and doc.get("q_tw") and doc.get("q_tp"):
-                continue                                        # 官方兩市齊全卻沒有此檔＝當天沒交易
-            y = (D.yh.get(c) or {}).get(d)
-            if y and y[3]:
-                raw[i], ro[i], src[i], v[i] = y[3], y[0], "y", y[4]
-        F, jumps = [1.0] * T, []
-        f, later = 1.0, None
-        for i in range(T - 1, -1, -1):                          # 由新往舊：口徑跳動就把更早的價格換算
-            if raw[i] is not None:
-                if later is not None:
-                    r = raw[i] / raw[later]
-                    if r > 1.8 or r < 1 / 1.8:
-                        f *= r
-                        jumps.append((D.cal[later], round(r, 4)))
-                later = i
-            F[i] = f
-        cc = [None if raw[i] is None else raw[i] / F[i] for i in range(T)]
-        oo = [None if ro[i] is None else ro[i] / F[i] for i in range(T)]
-        self._ser[c] = {"o": oo, "c": cc, "raw": raw, "src": src, "v": v, "val": val, "F": F, "jumps": jumps[::-1]}
+        from . import packtest as PT
+        if not hasattr(self, "_off"):
+            self._off, self._ue, self._se = PT._off(self.D), PT.units(), PT.share_events()
+        S = PT._series(self.D, c, self._off)
+        K = PT._conv(self.D, c, S, self._ue.get(c), self._se.get(c)).K or [1.0] * self.D.T
+        now = lambda xs: [None if x is None else x * k for x, k in zip(xs, K)]
+        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "F": [1 / k for k in K]}
         return self._ser[c]
 
     def mom(self, c: str, i: int | None, n: int = 40) -> float | None:

@@ -643,6 +643,7 @@ def save_agg(day: str, agg: dict) -> None:
 
 def tw_shares_close() -> tuple[dict, dict, float]:
     """最新官方分片的發行股數、收盤、全部上市櫃普通股市值合計。"""
+    from . import packtest as PT
     sh, px = {}, {}
     for d in reversed(store.dates("mkt")[-15:]):
         doc = store.read("mkt", d) or {}
@@ -652,9 +653,7 @@ def tw_shares_close() -> tuple[dict, dict, float]:
         for c, r in tw.items():
             if c not in px and r and len(r) > 3 and r[3]:
                 px[c] = r[3]
-        for c, r in xt.items():
-            if c not in sh and r and len(r) > 1 and r[1]:
-                sh[c] = r[1]
+        sh.update(PT.issued_now(xt, d, store.dates("mkt"), lambda x: store.read("mkt", x)))
         for c, r in tp.items():
             if r and len(r) > 6 and r[6] and c not in sh:
                 sh[c] = r[6]

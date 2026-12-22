@@ -163,22 +163,27 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     return n
 
 
-# 2026-10-08 以前 etfinfo 給這幾檔的揭露日標晚一天（內容是前一個交易日的部位；00984A、00993A 的星期一是對的）。
-# 驗法：權重 ÷（股數 × 收盤）同一檔 ETF 裡要一樣——用前一個交易日的收盤差 0.1%，用標的那天差 1～5%。2026-12-23 分片已經改回真正的日期（每一份的 lab＝原本標的日期）。
-POS_LATE = {"00980A": "2026-07-29", "00985A": "2026-07-29", "00987A": "2026-07-29", "00984A": "2026-07-29", "00993A": "2026-07-29",
-            "00999A": "2026-08-05", "00982A": "2026-09-16", "00992A": "2026-09-16"}
-POS_LATE_TO, POS_MON_OK = "2026-10-08", {"00984A", "00993A"}
+# 2026-10-08 以前 etfinfo 給這幾檔的揭露日標晚一天（00402A 晚兩天），內容是前一個交易日的部位；00984A、00993A 的星期一是對的。
+# 驗法：權重 ÷（股數 × 收盤）同一檔 ETF 裡要一樣——用真正那天的收盤，誤差只剩權重兩位小數的雜訊；台股少的用美股收盤驗。
+# 2026-12-23 分片已經改回真正的日期（每一份的 lab＝原本標的日期）。
+POS_LATE = {**dict.fromkeys(("00980A", "00985A", "00987A", "00984A", "00993A"), ("2026-07-29", "2026-10-08", 1)), "00999A": ("2026-08-05", "2026-10-08", 1),
+            **dict.fromkeys(("00982A", "00992A"), ("2026-09-16", "2026-10-08", 1)), "00402A": ("2026-08-05", "2026-10-07", 2)}   # {ETF: (起, 迄, 晚幾個交易日)}
+POS_MON_OK = {"00984A", "00993A"}
 POS_LATE_DAYS = {"00988A": {f"2026-{x}" for x in ("07-28 07-29 07-30 08-03 08-05 08-06 08-11 08-14 08-17 08-18 08-21 08-24 08-25 08-31 09-01 09-02 09-09").split()}}   # 對錯交錯，逐日列
 
 
 def pos_day(etf: str, d: str) -> str:
     """揭露標的日期 → 真正是哪一天的部位。"""
     x = date.fromisoformat(d)
-    if d not in POS_LATE_DAYS.get(etf, ()) and (not POS_LATE.get(etf, "9") <= d <= POS_LATE_TO or (etf in POS_MON_OK and x.weekday() == 0)):
-        return d
-    x -= timedelta(days=1)
-    while x.weekday() >= 5 or twholidays.is_closed(x):
+    a, b, n = POS_LATE.get(etf) or ("9", "", 0)
+    if d in POS_LATE_DAYS.get(etf, ()):
+        n = 1
+    elif not a <= d <= b or (etf in POS_MON_OK and x.weekday() == 0):
+        n = 0
+    for _ in range(n):
         x -= timedelta(days=1)
+        while x.weekday() >= 5 or twholidays.is_closed(x):
+            x -= timedelta(days=1)
     return x.isoformat()
 
 
@@ -438,23 +443,11 @@ def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | No
     min_cap（元）有給時，另把上市櫃所有市值 ≥ min_cap 的普通股納入（長線成長股回測用）。"""
     import json as _json
     t0 = time.time()
-    mk = dict(store.load("mkt", last=15))
-    q_tw, q_tp, iss = {}, {}, {}
-    for d in sorted(mk):
-        q_tw.update(mk[d].get("q_tw") or {})
-        q_tp.update(mk[d].get("q_tp") or {})
-        for c, x in (mk[d].get("x_tw") or {}).items():
-            if x and len(x) > 1 and x[1]:
-                iss[c] = x[1]
-    caps = sorted(((c, q[3] * iss[c]) for c, q in q_tw.items() if c in iss and q and q[3]
-                   and len(c) == 4 and c.isdigit() and not c.startswith("00")), key=lambda x: -x[1])
-    uni = {c for c, _ in caps[:top]}
+    from .v3data import current_list
+    caps = [(c, m, v) for c, m, v in current_list() if v]
+    uni = set([c for c, m, _ in caps if m == "tw"][:top])
     if min_cap:
-        uni |= {c for c, v in caps if v >= min_cap}
-        for c, q in q_tp.items():                      # 上櫃：發行股數在日收盤表第 7 欄
-            if len(c) == 4 and c.isdigit() and q and q[3] and len(q) > 6 and q[6] \
-                    and q[3] * q[6] >= min_cap:
-                uni.add(c)
+        uni |= {c for c, _, v in caps if v >= min_cap}
     for _, doc in store.load("pos"):
         for ent in (doc.get("etf") or {}).values():
             uni |= {c for c in (ent.get("h") or {}) if len(c) == 4 and c.isdigit()}
@@ -646,26 +639,9 @@ def backfill_rev_hist(codes: list[str], *, budget_s: float = 1200) -> int:
 # ── 高股息研究資料：股利（證交所逐年＋上櫃 FinMind）與單季 EPS（FinMind），可重跑續補 ───────────
 
 def hd_universe(n: int = 320) -> list[str]:
-    """最新一天上市＋上櫃普通股市值前 n 名（高股息指數母體都在這裡面：00919 前 300、00929 科技前 200、0056 前 150）。
-    上市發行股數（MI_QFIIS）不是每天都有 → 往前找最近一份。"""
-    q_tw = q_tp = x_tw = None
-    for d in reversed(store.dates("mkt")):
-        doc = store.read("mkt", d) or {}
-        q_tw = q_tw or doc.get("q_tw")
-        q_tp = q_tp or doc.get("q_tp")
-        x_tw = x_tw or doc.get("x_tw")
-        if q_tw and q_tp and x_tw:
-            break
-    caps = {}
-    for c, r in (q_tw or {}).items():
-        iss = ((x_tw or {}).get(c) or [None, None])[1]
-        if r and r[3] and iss:
-            caps[c] = r[3] * iss
-    for c, r in (q_tp or {}).items():
-        if r and r[3] and len(r) > 6 and r[6]:
-            caps[c] = r[3] * r[6]
-    ok = [c for c in caps if len(c) == 4 and c.isdigit() and not c.startswith("00") and not c.startswith("91")]
-    return sorted(ok, key=lambda c: -caps[c])[:n]
+    """最新一天上市＋上櫃普通股市值前 n 名（高股息指數母體都在這裡面：00919 前 300、00929 科技前 200、0056 前 150）。"""
+    from .v3data import current_list
+    return [c for c, _, v in current_list() if v and not c.startswith("91")][:n]
 
 
 def _hd_cfg_codes() -> set[str]:

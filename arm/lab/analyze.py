@@ -85,13 +85,13 @@ class Data:
         self.cal = sorted(cal)
         self.ix = {d: i for i, d in enumerate(self.cal)}
         self.T = len(self.cal)
-        # 海外／退回用報價：pos 分片裡揭露當下的收盤
+        # 海外／退回用報價：pos 分片裡揭露當下的收盤（日期改正過的那幾份，收盤是原本標的那天的 → 記在原標日）
         self.pos_px: dict[tuple[str, str], tuple] = {}
         for d, doc in self.pos:
             for ent in (doc.get("etf") or {}).values():
                 for c, v in (ent.get("px") or {}).items():
                     if v and v[0]:
-                        self.pos_px[(c, d)] = (float(v[0]), v[1])
+                        self.pos_px[(c, ent.get("lab") or d)] = (float(v[0]), v[1])
 
     # —— 報價
     def quote(self, code: str, d: str):
