@@ -60,7 +60,8 @@
 - **換名 `etfholdings.fix_overseas()`**：海外檔裡「中文名＋代號是台股代號（`data/stock_industry.json` 的鍵；讀不到就一律當撞名）」的列，依序改用 ①prev 同代號的英文名 ②持股同代號的名稱
   ③簡介庫同代號、同國別的公司名（英文名優先）④都沒有＝`名稱待補`（網頁照樣先列代號）。簡介庫裡這家海外公司本來就是中文名（4502 武田藥品有限公司）的照用。
 - **報價**：`contributions` 對海外檔的 4 碼列不收沒有 `ccy` 的報價（＝台股官方報價）、不沿用上一班的台股報價、不掛台股產業別、出清列不拿別檔 ETF 的同代號名稱。
-  日股本身的收盤目前沒有來源（`yahooq.to_yahoo` 只認帶交易所字尾的代號），這些列漲跌顯示 —。
+- **日股報價（12-22 起）**：4 碼列用 `etfholdings.ovs_qkey` 的鍵抓（日本→`8306 JP`→Yahoo `8306.T`）；`overseas_quote_keys(doc)` 併進 `yahooq.fetch_foreign_on`，`contributions` 先查此鍵，不與台股同代號互蓋。
+- **籌碼雷達（12-22 起）**：`collect.overseas_etfs` 的海外檔不進 pos、不寫 `names.json`；`collect.purge_overseas` 清掉舊分片（00421A 收了 9 天）、`names.json` 還原 101 筆。
 - **在哪裡生效**：抓取端 `merge()` 每檔合併完就跑 `fix_overseas`（下一班 `etf_holdings.yml` 起落檔就是修過的名稱，之後 prev 也乾淨）；
   **建頁端 `view()` 也套同一規則**（`_scrub_overseas`：名稱照修過的持股／prev 換、拿掉沒有 ccy 的收盤／漲跌／貢獻／產業別、異動金額改股數口徑、detail 標 `ovs`＝國別），
   所以 main 上已落檔的資料下一次建頁就修好，不必等 CI 重抓。簡介與缺口檢查見 [持股簡介補齊](holdings-intro.md)。

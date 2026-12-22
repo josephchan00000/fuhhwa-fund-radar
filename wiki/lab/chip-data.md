@@ -9,7 +9,7 @@
 
 ### 分片 `data/lab/`（必須入庫，`.gitignore` 已加例外）
 
-- `pos/{揭露日}.json.gz`：各 ETF 每日持股股數／權重（＋揭露當下收盤，供海外估成本）。來源 `data/etf_holdings.json`，etf_holdings.yml 每輪 `fetch_lab.py --pos-only` 寫入；
+- `pos/{揭露日}.json.gz`：各 ETF 每日持股股數／權重（＋揭露當下收盤，供海外估成本）；債券 ETF 與海外持股 ETF（00421A 日股，`collect.overseas_etfs`）不收，見 [ETF 持股資料](../main/etf-holdings.md)。來源 `data/etf_holdings.json`，etf_holdings.yml 每輪 `fetch_lab.py --pos-only` 寫入；
   歷史由 `lab_backfill.yml` 走 git 歷史回補（需 fetch-depth 0）。
 - `mkt/{交易日}.json.gz`：官方全市場部件 q_tw（MI_INDEX 價量＋加權指數）／q_tp（櫃買日收盤＋發行股數）／i_tw（T86）／i_tp（櫃買三大法人）／
   m_tw・m_tp（融資融券）／l_tw（TWT93U 借券賣出餘額）／x_tw（MI_QFIIS 外資持股比＋發行股數）。

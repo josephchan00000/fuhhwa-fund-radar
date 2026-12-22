@@ -121,6 +121,30 @@ def _foreign_profiles(profiles: dict | None = None) -> dict[str, list[tuple[str,
     return out
 
 
+# 海外檔國別 → 彭博交易所碼（報價用 'XXXX JP' 去 Yahoo 抓；只列 4 碼裸代號會撞台股的市場）
+COUNTRY_EXCH = {"日本": "JP"}
+
+
+def ovs_qkey(sid, country: str | None) -> str | None:
+    """海外檔 4 碼裸代號的報價鍵（'8306'＋日本 → '8306 JP'）；不是裸代號或國別沒對照回 None。"""
+    cc = COUNTRY_EXCH.get(country or "")
+    return f"{str(sid).strip()} {cc}" if cc and bare_code(sid) else None
+
+
+def overseas_quote_keys(doc: dict | None, profiles: dict | None = None) -> set[str]:
+    """全部海外檔（持股＋prev）要去抓的報價鍵——給 fetch_etf_holdings 併進 yahooq.fetch_foreign_on。"""
+    out: set[str] = set()
+    for e in ((doc or {}).get("etfs") or {}).values():
+        if not isinstance(e, dict) or not is_overseas(e):
+            continue
+        c = overseas_country(e, profiles)
+        for sid in [h.get("stock_id") for h in e.get("holdings") or []] + list(e.get("prev") or {}):
+            k = ovs_qkey(sid, c)
+            if k:
+                out.add(k)
+    return out
+
+
 def overseas_country(entry: dict | None, profiles: dict | None = None) -> str | None:
     """海外檔的國別（英文名那些列在簡介庫裡最多的國別，例 00421A → 日本）；查不到回 None。"""
     fp = _foreign_profiles(profiles)
@@ -676,6 +700,11 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
     # 海外檔的 4 碼裸代號不是台股（見 fix_overseas）：台股報價（沒有 ccy）、台股產業別、
     # 別檔 ETF 的同代號名稱一律不用
     ovs = is_overseas(entry)
+    country = overseas_country(entry) if ovs else None
+
+    def _qk(sid):
+        """報價鍵：海外檔的裸代號換成帶交易所碼的鍵（'8306' → '8306 JP'），其餘照舊。"""
+        return (ovs_qkey(sid, country) if ovs else None) or sid
 
     def _tw_clash(sid, q=None):
         return ovs and bare_code(sid) and not (q or {}).get("ccy")
@@ -688,7 +717,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
         d_sh = (sh - p["shares"]) if (sh is not None and p.get("shares") is not None) else None
         d_w = (round(w - p["weight"], 2)
                if (w is not None and p.get("weight") is not None) else None)
-        q = (quotes or {}).get(sid) or {}
+        q = (quotes or {}).get(_qk(sid)) or (quotes or {}).get(sid) or {}   # 台股同代號的報價下面 _tw_clash 擋
         if q and pd and q.get("date") not in (None, pd):
             q = {}                                        # 報價日≠pd：不混日（2026-10-21 錯日事故）
         if _tw_clash(sid, q):
@@ -709,7 +738,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                      "chg_pct": chg, "contrib": contrib,
                      # qd＝這列漲跌的報價日（網頁只顯示 qd＝pd 的列）；pend＝海外當地還沒收盤
                      "qd": pd if chg is not None else None,
-                     "pend": bool(chg is None and sid in (pending or ())),
+                     "pend": bool(chg is None and _qk(sid) in (pending or ())),
                      # 收盤價（金額 ＝ Δ股數 × 收盤）與產業別（方塊圖外層分組）——
                      # 兩者只有 CI 端取得到（容器 proxy 擋 twse/tpex），存進落檔供渲染。
                      # ccy＝海外報價幣別（Yahoo 補源）——_moves 據此不把外幣收盤算成金額
@@ -735,7 +764,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                 or (names or {}).get(sid) or sid)
 
     def _dropped_px(sid):
-        q = (quotes or {}).get(sid) or {}
+        q = (quotes or {}).get(_qk(sid)) or (quotes or {}).get(sid) or {}
         if (q.get("close") is not None and not (pd and q.get("date") not in (None, pd))
                 and not _tw_clash(sid, q)):
             return q.get("close"), q.get("ccy")
