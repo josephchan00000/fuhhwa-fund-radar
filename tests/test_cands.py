@@ -444,6 +444,27 @@ def test_trial_record_covers_the_period_still_held(cand_pkg):
     assert new[P.cal[T - 1]] == pytest.approx(val(T - 1) / val(T - 2) - 1, abs=2e-4)
 
 
+def test_trial_record_does_not_depend_on_the_last_day(cand_pkg):
+    """資料截到哪一天，那天以前的紀錄都要一樣（紀錄只增不改，算錯就留著）：換股日當天、前一天、後兩天都試。"""
+    cand_pkg("c994", TW_MOM)
+    it = _item("c994", mk="tw", engine="tw_stock", kind="per", b="L", p={"look": 60},
+               pick={"top": 0.0, "nmin": 4, "umin": 8}, grid={"look": [40, 60, 80], "pick": [[0.0, 3], [0.0, 4], [0.0, 6]]})
+    mod, N = R.module("c994"), 400
+    full = R.tw_live_daily(it, mod, _tw_panel(T=N), object())
+    from arm.lab import packtest as PT
+    form = [t for t in PT._month_ends(_tw_panel(T=N).cal) if 250 < t < N - 25][-1]
+    for T in (form, form + 1, form + 2, form + 3):                              # 最後一天＝換股日前一天、當天、後一天、後兩天
+        P = _tw_panel(T=N)
+        P.cal, P.T, P.tr = P.cal[:T], T, P.tr[:T]
+        P.ix = {d: i for i, d in enumerate(P.cal)}
+        for x in P.s.values():
+            x.update({k: v[:T] for k, v in x.items() if isinstance(v, list) and len(v) == N})
+        for box in (P.cap, P.liq):
+            box.update({c: v[:T] for c, v in box.items() if isinstance(v, list) and len(v) == N})
+        got = R.tw_live_daily(it, mod, P, object())
+        assert max(got) == P.cal[-1] and all(v == pytest.approx(full[d], abs=1e-12) for d, v in got.items()), T
+
+
 def test_tw_stock_peek_catches_future_price(cand_pkg):
     cand_pkg("c993", '''from .. import bt3s
 from .. import packtest as PT
