@@ -269,9 +269,11 @@ jobs:
             python3 scripts/fetch_fcst.py --backfill 260 --full --budget 2400
           elif [ "$MODE" = "probefs" ]; then
             python3 scripts/backfill_lab.py --probe-fs
-          elif [ "$MODE" = "unitfill" ]; then
-            # 官方減資、變更面額表與上市除權明細補回 2013 年（wiki/lab/chip-data.md；只跑一次、可接著跑）→ unit_hist.json、stkdiv_hist.json
-            timeout 14400 python3 scripts/backfill_units.py --budget-min 220 || true
+          elif [ "${MODE#unitfill}" != "$MODE" ]; then
+            # 官方減資、變更面額表與上市除權明細補回 2013 年（wiki/lab/chip-data.md；只跑一次、可接著跑）→ unit_hist.json、stkdiv_hist.json；
+            # unitfill:units＝只抓前兩張表（幾分鐘）、unitfill:detail＝只抓除權明細（約兩小時）
+            ONLY="${MODE#unitfill}"; ONLY="${ONLY#:}"
+            timeout 14400 python3 scripts/backfill_units.py --budget-min 220 ${ONLY:+--only $ONLY} || true
           elif [ "${MODE#indfill}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --ind-hist --budget-min 50
           elif [ "$MODE" = "icfill" ]; then
