@@ -1043,8 +1043,8 @@ UNIT_SRC = (                                              # 減資、變更面�
     ("上櫃面額", "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate={a}&endDate={b}&response=json", "/"))
 
 
-def parse_units(doc: dict) -> list[list] | None:
-    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價]]；看不懂表頭＝None（不當成沒有）。"""
+def parse_units(doc: dict, *, why: bool = False) -> list[list] | None:
+    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價]]；看不懂表頭＝None（不當成沒有）。why＝多一欄減資原因（彌補虧損、退還股款…；面額表沒有這一欄＝空字串）。"""
     tabs = [doc] if doc.get("fields") else (doc.get("tables") or [])
     out, seen = [], False
     for t in tabs:
@@ -1053,12 +1053,13 @@ def parse_units(doc: dict) -> list[list] | None:
         kd, kc, kb, kr = at("恢復買賣日期"), at("代號"), at("收盤價格"), at("參考價")
         if None in (kd, kc, kb, kr):
             continue
-        seen = True
+        seen, kw = True, at("原因")
         for r in t.get("data") or []:
             m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
             b, x = num(r[kb]), num(r[kr])
             if m and b and x and b > 0 and x > 0:
-                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x])
+                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x]
+                           + ([_TAG.sub("", str(r[kw])).strip() if kw is not None else ""] if why else []))
     return out if seen else None
 
 
