@@ -53,6 +53,9 @@ def test_mops_fills_the_board_that_has_not_turned_over(monkeypatch, tmp_path):
     monkeypatch.setattr(market, "log", lambda *a, **k: None)
     ym, out = market.fetch_revenue("2026-11")
     assert ym == "2026-11" and out["2330"][0] == 9.0 and out["3081"][0] == 2.0 and sorted(asked) == [("sii", 2026, 11, 0), ("sii", 2026, 11, 1)]
+    monkeypatch.setattr(market, "fetch_mops_rev", lambda *a, **k: {"2330": [9.0, 1.0, 1.0]} if a[3] == 0 else None)   # 國外（KY）那頁抓不到
+    ym, out = market.fetch_revenue("2026-11")
+    assert ym == "2026-11" and set(out) == {"3081"}                                  # 這一邊當成還沒到，下一班再抓；不能只少 KY 就當成到齊
     assert collect._rev_want(date(2026, 12, 10)) is None and collect._rev_want(date(2026, 12, 11)) == "2026-11"
     assert collect._rev_want(date(2026, 10, 12)) is None and collect._rev_want(date(2026, 10, 13)) == "2026-09"      # 10/10 週六：期限順延到 10/12
     monkeypatch.setattr(store, "LAB", tmp_path)

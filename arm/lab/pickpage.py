@@ -1298,7 +1298,7 @@ function pkMark(c,n,s){const M=pkMine(),X=pkBx()||{};
   pkMineSave(M);pkBoomDraw();if(typeof pkCalDraw==='function')pkCalDraw('tw');}
 function pkSt(r){const X=pkBx()||{};if(r[6]==='h'){const h=(X.hold||[]).find(x=>x[0]===r[0]);
     return h&&h[3]&&h[2]?`<span class="pkst s">${pkMd(h[2])} 開盤賣</span>`:'<span class="pkst h">拿著</span>';}
-  return r[6]==='b'?`<span class="pkst b">${pkMd(X.buyd)} 開盤${X.trial?'會':''}買</span>`:'<span class="pkst w">等空位</span>';}
+  return r[6]==='b'?`<span class="pkst b">${pkMd(X.buyd)} 開盤${X.trial?'會':''}買</span>`:`<span class="pkst w">${X.past?'等新名單':'等空位'}</span>`;}
 function pkRow(r,no){return `<tr class=pkqr><td class=l>${no?`<span class="pkno${r[6]==='b'?' b':''}">${no}</span>`:''}<a data-c="${esc(r[0])}" data-co="${esc(r[0])}"><b>${esc(r[1])}</b></a> <span class=cd>${esc(r[0])}</span>`+
     `<div class="sm2 pkwhy">${esc(r[4]||'')}</div><div class="sm2 mo">強度 ${f(r[2],0)}・收盤 ${fp(r[5])}</div></td>`+
     `<td class=hm>${f(r[2],0)}</td><td class=hm>${fp(r[5])}</td><td class=pkstc>${pkSt(r)}</td><td class=pkmc>${pkMarkBtns(r[0],r[1])}</td></tr>`;}

@@ -672,6 +672,48 @@ def test_panel_skips_dividend_events_already_absorbed_by_the_page_basis():
     assert px["1101"]["f"][0] == pytest.approx(0.3353)                                         # 沒有口徑資料的照舊乘
 
 
+def test_volume_cap_uses_the_shares_traded_that_day():
+    """量的上限（20 日均量的 5%）和買的股數要同一個單位；之後才減資，不能回頭改掉以前買了幾股（2026-12-22 第四次審查）。"""
+    n = 30
+    sh = []
+    for m in (1.0, 2.0):                                                                    # 沒減資／後來 2 股併 1 股：價格 ×2、量 ÷2，f 是含息價 ÷ 當時成交價
+        p = L.series([10.0 * m] * n, [10.2 * m] * n, [9.9 * m] * n, [10.0 * m] * n, [m] * n, [1e8] * n, [1e6 / m] * n)
+        if m != 1:
+            p["m"] = {i: m for i in range(n)}
+        bk = L.Book({"1": p}, n, None, S.TRADE_N8)
+        assert bk._buy(25, "1", 24)
+        sh.append(bk.pos["1"]["sh"])
+    assert sh == [50000.0, 50000.0]
+
+
+def test_equal_weight_line_does_not_count_a_stock_dividend_twice(monkeypatch):
+    """大比例配股那天（緯穎 9/2）口徑已經換算過，合格等權線不能再乘一次倍數。"""
+    from types import SimpleNamespace as NS
+    from arm.lab import bt3d, superx as SX
+    cal = [f"2026-{m:02d}-{d:02d}" for m in (8, 9, 10) for d in range(1, 29)]
+    j = cal.index("2026-09-02")
+    raw = [100.0] * j + [33.53 * 1.02] * (len(cal) - j)
+    F = [raw[j - 1] / raw[j] if i < j else 1.0 for i in range(len(cal))]
+    c = [x / f for x, f in zip(raw, F)]
+    P = NS(cal=cal, codes=["1"], s={"1": {"o": c, "h": c, "l": c, "c": c, "v": c}}, liq={"1": [1e9] * len(cal)}, basis={"1": F})
+    monkeypatch.setattr(SX, "AGE_MIN", 1)
+    nav = L.ew_series({"P": P, "pxs": {"1": NS(first=0)}, "snaps": [("2026-08-01", {"1": 1e12})]}, j - 2, j + 1, {"1": [(cal[j], 0.3353, None)]})
+    assert nav == pytest.approx([1.0, 1.0, 1.02, 1.02]) and bt3d.tr_series(P, "1", [], None)[1] is None
+
+
+def test_plan_state_says_when_the_share_unit_changed(monkeypatch):
+    """買進後減資：買進價照當時的、現價是現在的單位，要寫換算後的買進價，不然看起來像賠了一大半。"""
+    rec, ctx, bk, px, cal, sig, hold = _plan_fixture()
+    monkeypatch.setitem(S.TRADE, "hold", hold)
+    c = next(iter(bk.pos))
+    ei = bk.pos[c]["ei"]
+    a = next(h for h in L.plan_state(rec, ctx)["hold"] if h["c"] == c)
+    assert not any("換算" in w for w in a["why"])
+    px[c]["m"] = {i: 1.5 for i in range(ei + 1)}
+    b = next(h for h in L.plan_state(rec, ctx)["hold"] if h["c"] == c)
+    assert b["epx"] == a["epx"] and b["why"][-1].endswith(f"{a['epx'] * 1.5:,.2f} 元")
+
+
 def test_book_curve_for_pick_page_scoreboard():
     """選股頁成績單：那本帳與加權報酬指數每天的值（兩邊都有的日子）；不到兩天＝沒有。"""
     from arm.lab import sxlive as SL

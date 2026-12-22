@@ -108,6 +108,11 @@ def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: li
     return M
 
 
+def unit_note(px: float) -> str:
+    """買進之後減資、變更面額或大比例配股：買進價是當時的、現價是現在的單位，兩個不能直接相除 → 寫一句換算後的買進價。"""
+    return f"買進後減資、變更面額或大比例配股：買進價換算成現在的單位是 {px:,.2f} 元"
+
+
 def _roll(xs: list, w: int, fn) -> list:
     """xs[i-w+1..i] 的 max／min（單調佇列；None 跳過；窗內全 None → None）。fn＝max 或 min。"""
     out = [None] * len(xs)

@@ -92,7 +92,11 @@ def run(DL, names: dict | None = None) -> dict:
         return {}
     names = names or DL.names
     P = live_panel(DL)
-    A = bt3d.tr_panel(P)                                  # 含息：算報酬用（顯示價格用 P）
+    A = bt3d.tr_panel(P)                                  # 含息：算報酬用
+    K = getattr(P, "mul", None) or {}
+    m_at = lambda c, i: K[c][i] if c in K else 1.0        # noqa: E731
+    paid = lambda c, i, opn=True: (lambda x: x and x / m_at(c, i))(P.s[c]["o" if opn else "c"][i])   # noqa: E731 —— 顯示用：當時的成交價
+    moved = lambda c, a, z: abs(m_at(c, a) / m_at(c, z) - 1) > 1e-6      # noqa: E731 —— 這段期間減資、變更面額或大比例配股過
     dev = trades.load_ev()                                # 除權息（逐筆交易列出來、和還原倍數核對）
     E = bt3.Elig(P)
     rev = PT.load_rev()
@@ -119,9 +123,12 @@ def run(DL, names: dict | None = None) -> dict:
         inf = trades.info_p7(cal) if src == "p7" else trades.info_p3(cal, eps)
         fu = bt3.vs_ew(bt3.account(A, pk, b, log=flog), bt3s._ew(A, b, fwd_rows, pk)) if pk else []
         ftr = trades.build(cal, pk, fu, flog, b, [trq.get(d) for d in cal],
-                           px=lambda c, i, opn: P.s[c]["o" if opn else "c"][i], scores={t: sc for t, _, sc in fwd_rows},
+                           px=paid, scores={t: sc for t, _, sc in fwd_rows},
                            info=inf, fw_from=SINCE, roll=src == "p7",
                            divs=lambda c, a, z: trades.divs_in(dev, c, a, z)) if pk else None
+        for x in (ftr or {}).get("tr") or []:
+            if x.get("sd") and moved(x["c"], cal.index(x["bd"]), cal.index(x["sd"])):
+                x["kc"] = 1
         # 策略健檢（docs/lab_selfopt_plan.md）：前瞻逐筆（含進場特徵）與每期一批的持有路徑；analyze.run 取走、不進頁面
         hl = health.from_account(A, pk, flog, b, scores={t: sc for t, _, sc in fwd_rows}, fw_from=SINCE) if pk \
             else {"tr": [], "bk": []}
@@ -145,13 +152,14 @@ def run(DL, names: dict | None = None) -> dict:
                 picks = []
                 for c in got[0][2]:
                     s = P.s[c]
-                    o = s["o"][t + 1] if t + 1 < T else None
+                    o = paid(c, t + 1) if t + 1 < T else None
                     last = P.close_on_or_before(c, T - 1, t)
                     ao, al = A.s[c]["o"][t + 1] if t + 1 < T else None, A.close_on_or_before(c, T - 1, t)
                     picks.append({"c": c, "n": names.get(c, c), "sc": round(sc[c], 2), "entry": o, "now": last,
                                   "now_r": round((al / ao - 1) * 100, 2) if ao and al else None,
                                   "cap": round((P.cap[c][t] or 0) / 1e8), "why": _why(src, c, sc[c], ym_of.get(t), rev, eps,
-                                                                                     q_of.get(t))})
+                                                                                     q_of.get(t))
+                                  + ([PT.unit_note(s["o"][t + 1] / m_at(c, T - 1))] if o and moved(c, t + 1, T - 1) else [])})
                 now = {"d": cal[t], "ent": ent, "out": out_d, "n_uni": len(sc), "picks": picks,
                        "entered": t + 1 < T, "ym": ym_of.get(t), "q": q_of.get(t)}
         nxt = None
@@ -172,7 +180,7 @@ def run(DL, names: dict | None = None) -> dict:
                     ftr["tr"].append({"c": x["c"], "d": now["d"], "bd": now["ent"], "bp": round(x["entry"], 2), "sd": cal[-1],
                                       "sp": None if x.get("now") is None else round(x["now"], 2), "r": x.get("now_r"),
                                       "hd": T - 1 - cur[0], "rk": i + 1, "st": "open", "fw": True, "sc": x.get("sc"),
-                                      "info": inf(x["c"], cur[0])})
+                                      "info": inf(x["c"], cur[0]), "kc": 1 if moved(x["c"], cur[0] + 1, T - 1) else 0})
         if k == "v3l":                                  # 策略熔斷（ks，ksspec VER 2）：財報驚喜（大型股）前瞻的逐日淨值
             try:
                 from . import ks as KS

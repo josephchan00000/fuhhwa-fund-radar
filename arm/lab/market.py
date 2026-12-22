@@ -661,8 +661,8 @@ def fetch_revenue(want: str | None = None) -> tuple[str | None, dict]:
             with ThreadPoolExecutor(2) as ex:
                 d = list(ex.map(lambda k: fetch_mops_rev(mkt, int(want[:4]), int(want[5:7]), k, retries=1, timeout=20), (0, 1)))
             log(f"月營收 {want} 官方介面還沒換月，改抓公開資訊觀測站 {mkt}：{len(d[0] or {})}＋{len(d[1] or {})} 檔")
-            if d[0]:
-                y, o = want, {c: v for c, v in {**d[0], **(d[1] or {})}.items() if CODE_RE.match(c)}
+            if d[0] and d[1]:                              # 國外（KY）那頁抓不到也不能收：只少 4%，會被當成到齊，名單就少那幾家
+                y, o = want, {c: v for c, v in {**d[0], **d[1]}.items() if CODE_RE.match(c)}
         if y:
             got.append((y, o))
     if not got:

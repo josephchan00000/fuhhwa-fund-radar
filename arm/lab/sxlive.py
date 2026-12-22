@@ -344,7 +344,7 @@ class Book:
         sh = min(tgt, T["max_weight"] * eq) / raw
         adv = self._prev(p["avv"], i)
         if _ok(adv) and T["max_adv"] < math.inf:
-            sh = min(sh, T["max_adv"] * adv)
+            sh = min(sh, T["max_adv"] * adv * (p.get("m") or {}).get(i, 1.0))   # avv 是現在的單位，換回當天的股數
         rate = T["commission"] * T["discount"]
         sh = self._lots(min(sh, self.cash / (raw * (1 + rate))))
         while sh > 0 and sh * raw + self._fee(sh * raw) > self.cash + 1e-6:
@@ -379,6 +379,14 @@ class Book:
                 self.orders.append((c, float(sc), i, i + 1))
                 pend.add(c)
 
+    def units(self, c: str, ei: int, sh: float, epx: float | None) -> float:
+        """別本帳接過來的股數 → 這本帳的還原股數。那一份的股數、買進價可能已經換成分割後的單位（N8B 的緯穎）：看買進價和哪一種對得上。"""
+        q = self.px[c]
+        f, m, o = q["f"][ei], (q.get("m") or {}).get(ei), _raw(q, "o", ei)
+        if m and epx and o and abs(epx - o * m) < abs(epx - o):
+            f /= m
+        return sh / f
+
     def take(self, seed: dict, cal: list[str], i: int) -> float:
         """VER 3：接手——seed 的持股、現金原封不動放進來（股數照那本帳；還原股數用頁面的除權息倍數重算），
         每一檔記下接手那天收盤的市值（v0）。→ 接手那天收盤的總資產。"""
@@ -388,11 +396,7 @@ class Book:
         for p in seed.get("pos") or []:
             c = p["c"]
             ei, si = ix[p["ent"]], ix[p["sig"]]
-            q = self.px[c]
-            f, m = q["f"][ei], (q.get("m") or {}).get(ei)
-            if m and p.get("epx") and abs(p["epx"] - _raw(q, "o", ei) * m) < abs(p["epx"] - _raw(q, "o", ei)):
-                f /= m                                     # 那一份的股數、買進價已經換成分割後的單位（N8B 的緯穎）
-            k = p["sh"] / f
+            k = self.units(c, ei, p["sh"], p.get("epx"))
             cl = self.px[c]["c"][i] if _ok(self.px[c]["c"][i]) else self.px[c]["cff"][i]
             self.pos[c] = {"k": k, "sh": p["sh"], "ei": ei, "si": si, "epx": p.get("epx"), "cin": p["cin"],
                            "pend": p.get("pend"), "v0": k * cl}
@@ -465,6 +469,7 @@ def ew_series(ctx: dict, i0: int, i1: int, ev: dict | None = None) -> list:
     cal = P.cal
     sd = [d for d, _ in ctx["snaps"]]
     ev = bt3d.events() if ev is None else ev
+    offd = bt3d._official(P) if getattr(P, "D", None) is not None else None
     adj: dict = {}
     nav, v = [1.0], 1.0
     for t in range(i0 + 1, i1 + 1):
@@ -480,11 +485,10 @@ def ew_series(ctx: dict, i0: int, i1: int, ev: dict | None = None) -> list:
                     and first is not None and t - 1 - first >= SX.AGE_MIN):
                 continue
             if c not in adj:
-                F = bt3d.factor_events(cal, [(d, f) for d, f, _ in ev.get(c) or []])
                 cff, prev = [None] * len(cal), None
-                for i, x in enumerate(s["c"]):
+                for i, x in enumerate(bt3d.tr_series(P, c, ev.get(c) or [], offd)[0]["c"]):
                     if x is not None:
-                        prev = x * F[i]
+                        prev = x
                     cff[i] = prev
                 adj[c] = cff
             a, b = adj[c][t - 1], adj[c][t]
@@ -680,6 +684,7 @@ def plan_state(rec: dict, ctx: dict, names: dict | None = None, trial: list | No
     bt（買進日不晚於接手那天＝回測）、rl（上線以來：接手那天收盤或之後實際買進起算，含息、不含成本）。
     VER 4：book＝哪一本（預設 TAKE_BOOK＝R60，交易計畫與今年逐月表用；PLAN_BOOK＝N8，選股頁與推播用）。
     名單一律是 LIST_BOOK（R60）的；N8 要買的照它的順序（新上名單的先、同週數依強度）與 8 格的買法估。"""
+    from . import packtest as PT
     from .strategy import trading_days_after
     P = ctx["P"]
     cal = P.cal
@@ -733,9 +738,12 @@ def plan_state(rec: dict, ctx: dict, names: dict | None = None, trial: list | No
         rank = next((k + 1 for k, (cc, _) in enumerate((W.get(sd) or {}).get(S.LIST_BOOK) or []) if cc == c), None)
         why = ([f"{int(sd[5:7])}/{int(sd[8:])} 那週名單第 {rank} 名"] if rank else []) + why_of(sd, c)
         r = float(cl / o - 1) if _ok(cl) and _ok(o) and o else None
+        m, bpx = (p.get("m") or {}), _raw(p, "o", ei)
+        if bpx and abs(m.get(ei, 1.0) / m.get(i1, 1.0) - 1) > 1e-6:
+            why = why + [PT.unit_note(bpx * m.get(ei, 1.0) / m.get(i1, 1.0))]
         take = bool(q.get("v0")) and i0 is not None
         c0 = (p["c"][i0] if _ok(p["c"][i0]) else p["cff"][i0]) if take else None
-        out["hold"].append({"c": c, "n": nm.get(c, c), "ent": cal[ei], "sig": sd, "epx": _raw(p, "o", ei), "why": why,
+        out["hold"].append({"c": c, "n": nm.get(c, c), "ent": cal[ei], "sig": sd, "epx": bpx, "why": why,
                             "px": (cl / p["f"][i1]) if _ok(cl) and _ok(p["f"][i1]) and p["f"][i1] else None, "r": r,
                             "w": float(q["k"] * cl / eq) if _ok(cl) and eq else None, "due": due,
                             "out": out["next"] if q["pend"] else sell, "sell": bool(q["pend"]),
