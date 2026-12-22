@@ -723,14 +723,19 @@ def update_units(now: datetime | None = None, fetch=None) -> int:
     return n
 
 
+def stkdiv_want(rows: list) -> list[tuple[str, str]]:
+    """上市除權、還沒有明細的 [(除權日, 代號)]，新的在前（特別股沒有明細頁，不列）。"""
+    have = {(r[0], r[1]) for r in rows}
+    return sorted({(r[0], r[1]) for _, doc in store.load("divtw") for r in doc.get("rows") or []
+                   if r[0] >= UNIT_FROM and r[3] != "息" and r[1].isdigit() and (r[0], r[1]) not in have}, reverse=True)
+
+
 def update_stkdiv(limit: int = 8, fetch=None) -> tuple[int, int]:
     """上市「權」「權息」的官方明細 → stkdiv.json {"rows": [[除權日, 代號, 每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]]}。
     divtw 有、這裡還沒有的一筆一個請求，新的先抓、一次最多 limit 筆；連續兩筆抓不到就停、下一班再來。→ (新增幾筆, 還差幾筆)"""
     fetch = fetch or market.twse_exright_detail
     rows = [list(r) for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []]
-    have = {(r[0], r[1]) for r in rows}
-    want = sorted({(r[0], r[1]) for _, doc in store.load("divtw") for r in doc.get("rows") or []
-                   if r[0] >= UNIT_FROM and r[3] != "息" and (r[0], r[1]) not in have}, reverse=True)
+    want = stkdiv_want(rows)
     n = bad = 0
     for d, c in want[:limit]:
         x = fetch(c, d)

@@ -12,6 +12,7 @@ import calendar
 import re
 from datetime import date, timedelta
 
+from .. import clock
 from . import heatdata as HD
 from . import store
 
@@ -46,6 +47,7 @@ OTHER = {"ytd_us.json": ("今年美股表", lambda d: d.get("data_last"), 14), "
          "earn_us_raw.json": ("美股財報季資料", lambda d: _mid(x.get("at") for x in (d.get("s") or {}).values()), 8),
          "ks_live.json": ("策略熔斷", lambda d: min((max(x["d"]) for x in (d.get("ser") or {}).values() if x.get("d")), default=None), "td5"),
          "unitchg.json": ("減資與面額變更表", lambda d: min((str(v)[:10] for v in (d.get("at") or {}).values()), default=None), 5),
+         "stkdiv.json": ("上市配股明細", lambda d: _stk_gap(d.get("rows") or []), 7),
          "sxlive.json": ("新飆股前瞻記錄", lambda d: d.get("last"), 13)}
 # 一個檔裡好幾個市場各抓各的：分開看
 SPLIT = {"fwd_agg": {"tw": "台股分析師預估", "spx": "美股分析師預估"}}
@@ -58,6 +60,12 @@ def _mid(xs) -> str | None:
     """中間那一筆：一兩家抓不到不算停住，一半以上停住才算。"""
     xs = sorted(x for x in xs if x)
     return xs[len(xs) // 2] if xs else None
+
+
+def _stk_gap(rows: list) -> str:
+    """最早一筆還沒有明細的除權日；都有＝今天（沒有停住）。"""
+    from . import collect
+    return min((d for d, _ in collect.stkdiv_want(rows)), default=clock.today_tw().isoformat())
 
 
 def rule(name: str) -> tuple[str, str, int] | None:

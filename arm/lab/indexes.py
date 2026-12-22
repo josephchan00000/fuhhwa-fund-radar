@@ -332,6 +332,7 @@ def tw50_replay(D, ix: dict, h0050: dict, issued: dict) -> list[dict]:
 def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list]:
     """所有被動 ETF 近 N 個交易日的「真加減碼＋新進／出清」，依個股彙整（張、占 20 日均量倍數）。"""
     recent = set(D.cal[-days:])
+    mul = lambda c, d: u.A[D.ix[d]] if hasattr(D, "unit") and (u := D.unit(c)) else 1.0   # noqa: E731 —— 配股、減資：股數換成現在的單位
     agg: dict[str, dict] = {}
     for ev in L.events:
         m = meta.get(ev.etf) or {}
@@ -340,7 +341,7 @@ def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list
         if ev.kind == LG.HOLD:
             continue
         a = agg.setdefault(ev.code, {"sh": 0.0, "etfs": set(), "new": set(), "exit": set()})
-        a["sh"] += ev.conv if ev.kind != LG.EXIT else -ev.s0
+        a["sh"] += (ev.conv if ev.kind != LG.EXIT else -ev.s0) / mul(ev.code, ev.date)
         a["etfs"].add(ev.etf)
         if ev.kind == LG.NEW:
             a["new"].add(ev.etf)
@@ -349,7 +350,7 @@ def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list
     out = []
     for c, a in agg.items():
         vs = [((D.mkt.get(d) or {}).get("q_tw") or (D.mkt.get(d) or {}).get("q_tp") or {}).get(c) for d in D.cal[-20:]]
-        vs = [r[4] for r in vs if r and r[4]]
+        vs = [r[4] / mul(c, d) for d, r in zip(D.cal[-20:], vs) if r and r[4]]
         av = sum(vs) / len(vs) if vs else None
         out.append([c, names.get(c, c), round(a["sh"] / 1000), round(a["sh"] / av, 2) if av else None,
                     sorted(a["new"]), sorted(a["exit"]), sorted(a["etfs"])])

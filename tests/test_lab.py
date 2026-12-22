@@ -554,6 +554,28 @@ def test_stock_dividend_credit_without_price_move_is_corporate_action():
     assert not [e for e in L.events if e.code == "2885" and e.kind == ledger.ADD]
 
 
+def test_official_share_changes_are_not_trades_even_with_one_etf():
+    """官方表上的配股、面額變更：只有一檔 ETF 持有也認得（寶雅 8/10 一拆十，五檔主動 ETF 各被記成「加碼 9 倍」）；早一天、晚一天入帳、
+    入帳當天又有買賣都分得開；除權後才買的不換算；剛除權還沒入帳的，成本先換成現在的單位（left）。"""
+    fil = {f"{1400 + i}": 9000.0 for i in range(6)}
+    days = ["2026-08-06", "2026-08-07", "2026-08-10", "2026-08-11", "2026-08-12"]
+    px = _px({("5904", d): (p, p) for d, p in zip(days, (500.0, 500.0, 50.0, 50.0, 50.0))})
+    ev = lambda c: [("2026-08-10", 0.1, True)] if c == "5904" else []                    # noqa: E731
+
+    def run(shares, n=5):
+        L = ledger.build([_pos(d, "A", {**fil, **({"5904": float(s)} if s else {})}) for d, s in zip(days[:n], shares)], px, cal={d: i for i, d in enumerate(days)}, ev=ev)
+        return L, [(e.date, e.kind, round(e.conv)) for e in L.events if e.code == "5904" and e.kind != ledger.HOLD]
+    L, tr = run((0, 1000, 10000, 10000, 10000))
+    assert tr == [("2026-08-07", "new", 1000)] and L.pos[("A", "5904")].avg - 50.0 < 1e-6 and L.ca == [("2026-08-10", "5904", 10.0)]
+    assert run((0, 1000, 1000, 10000, 10000))[1] == run((0, 1000, 1010, 10010, 10010))[1] == [("2026-08-07", "new", 1000)]      # 晚一天入帳
+    assert run((1000, 10000, 10000, 10000, 10000))[1] == []                                    # 早一天入帳
+    assert run((0, 1000, 8000, 8000, 8000))[1][1:] == [("2026-08-10", "cut", -2000)]         # 入帳當天賣 2,000 股
+    assert run((0, 0, 0, 5000, 8000))[1][1:] == [("2026-08-12", "add", 3000)]
+    L, tr = run((0, 1000, 1000), 3)                                                            # 剛除權、還沒入帳
+    P = L.pos[("A", "5904")]
+    assert len(tr) == 1 and abs(P.avg * L.left("5904", P.u) - 50.0) < 1e-6 and abs(P.shares / L.left("5904", P.u) - 10000) < 1e-6
+
+
 # ── 策略紙上交易 ─────────────────────────────────────────────────────
 
 def _st_series(o, c, h=None, l=None):

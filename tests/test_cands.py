@@ -564,7 +564,8 @@ def test_share_dividends_convert_and_rights_issues_do_not():
     cal = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(n)]
     off = set(range(5, n)) - {15, 16}
     raw, yh, yc = _yh_case(n, off, ex, 0.8)
-    M, ks, paid = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])
+    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])
+    paid = PT._after(ks, n)
     assert ks == [(ex, pytest.approx(0.8))]
     assert M[0] == M[15] == 1.0 and paid[0] == paid[15] == M[14] == pytest.approx(0.8)          # 當時成交價那一份：Yahoo 日也是 0.8
     assert [x * m for x, m in zip(raw, M)] == pytest.approx([80.0] * n)                      # 整段同一個單位：沒有假跳空
@@ -576,12 +577,36 @@ def test_share_dividends_convert_and_rights_issues_do_not():
     raw, yh, yc = _yh_case(n, off - {27}, ex, 0.95, win=6)                                   # 官方缺的那天剛好在那 6 天裡：旁邊量得出來
     M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.94, None)])
     assert ks == [] and raw[27] == pytest.approx(95.0) and raw[27] * M[27] == pytest.approx(100.0)
-    raw, yh, _ = _yh_case(n, set(range(n)), ex, 0.8)                                         # 沒有 Yahoo：官方表有寫配股才換
-    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, 0.95)])[0][:2] == pytest.approx([0.8, 0.8])
+    raw, yh, yc = _yh_case(n, set(range(n)), ex, 0.8)                                        # 官方明細有寫配股：直接用，不看 Yahoo（大樹醫藥、騰雲量錯）
+    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, 0.8)])[0][:2] == pytest.approx([0.8, 0.8])
+    assert PT._unit_mul(cal, raw, yh, [], [x * 1.1 for x in yc[:ex]] + yc[ex:], [(cal[ex], 0.76, 0.8)])[0][:2] == pytest.approx([0.8, 0.8])
+    assert PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.76, 1.0)])[:2] == (None, [])      # 明細寫只有現金增資：Yahoo 怎麼換都不換
     assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, None)])[:2] == (None, [])
     raw, yh, yc = _yh_case(n, set(range(5, n)), ex, 0.8)                                     # Yahoo 那段一天壞價（南光 4215 元）不影響別天
     yc[7] = 9999.0
     assert [x * m for x, m in zip(raw, PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])[0])] == pytest.approx([80.0] * n)
+
+
+def test_share_dividend_ratio_comes_from_the_official_detail(tmp_path, monkeypatch):
+    """上市的配股在除權息明細那一張（stkdiv.json）、上櫃的在計算結果表自己的欄位；還沒抓到明細＝None（才用量的）。每班只補還沒有的。"""
+    from arm.lab import collect, market, packtest as PT, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    F = ["股票代號", "股票名稱", "(每股配發現金股利)除息", "(增資配股) 除權", "A. 按普通股股東持股比例每千股無償配股", "B. 員工紅利轉增資", "C. (有償) 現金增資",
+         "每股認購金額", "a. 公開承銷", "b. 員工認購", " c. 原股東認購", "按股東持股比例每千股認購"]
+    row = ["2614  ", "東森            ", "0.4 元／股", "", "1,080 股", "0 股", "125,000,000 股", "12.8 元／股", "1 股", "2 股", "100,000,000 股", "305.56282065 股"]
+    assert market.parse_exright_detail({"fields": F, "data": [row]}) == [1080.0, 0.4, 305.56282065, 12.8]
+    assert market.parse_exright_detail({"stat": "很抱歉"}) is None and market.parse_exright_detail({"fields": F[:3], "data": [row]}) is None
+    store.write("divtw", "2026", {"rows": [["2026-10-06", "2614", 1, "權息", 20.0, 9.5], ["2026-09-01", "3135", 1, "權", 100.0, 95.0], ["2026-10-07", "2330", 5, "息", 1000.0, 995.0],
+                                           ["2026-08-18", "6225", 1, "權", 44.4, 30.04]]})
+    store.write("v3div", "2026", {"rows": [["2026-08-04", "6469", 77.4, 70.04, 3.15763797, 59.95515051], ["2026-09-21", "3260", 396.5, 373.35, 18.0, 0.0], ["2026-07-01", "8069", 200.0, 195.0, 5.0, 0.0]]})
+    ask = []
+    ans = {"2614": [1080.0, 0.4, 305.6, 12.8], "6225": [0.0, 0.0, 868.7, 17.65]}
+    assert collect.update_stkdiv(fetch=lambda c, d: ask.append((c, d)) or ans.get(c)) == (2, 1)
+    assert ask == [("2614", "2026-10-06"), ("3135", "2026-09-01"), ("6225", "2026-08-18")]          # 新的先抓；純現金股利不抓
+    assert collect.update_stkdiv(fetch=lambda c, d: None) == (0, 1)
+    H = {c: [(d, k and round(k, 4)) for d, _, k in v] for c, v in PT.share_events().items()}
+    assert H == {"2614": [("2026-10-06", 0.4808)], "3135": [("2026-09-01", None)], "6225": [("2026-08-18", 1.0)],
+                 "6469": [("2026-08-04", 0.9434)], "3260": [("2026-09-21", 1.0)]}
 
 
 def test_total_return_uses_only_the_cash_part_of_a_converted_share_dividend():

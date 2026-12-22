@@ -19,6 +19,7 @@ import math
 import statistics
 from collections import deque
 from datetime import date
+from typing import NamedTuple
 
 from . import store, ta
 from .backtest import exit_day
@@ -82,9 +83,18 @@ def units() -> dict[str, list[tuple]]:
 
 
 def share_events() -> dict[str, list[tuple]]:
-    """有配股（或不知道有沒有）的除權息：bt3d.events 去掉只有現金股利的 → {代號: [(除權日, 參考價 ÷ 前收, 現金部分倍數或 None)]}。"""
-    from . import bt3d
-    return {c: v for c, x in bt3d.events().items() if (v := [e for e in x if e[2] is None or e[1] / e[2] < 0.997])}
+    """有配股或現金增資的除權 → {代號: [(除權日, 參考價 ÷ 前收, 配股倍數)]}；配股倍數＝1 ÷ (1 ＋ 每股配幾股)，只有現金增資＝1，官方明細還沒抓到＝None。
+    上櫃的計算結果表自己就寫每千股配幾股（v3div 第 6 欄）；上市的只有合計，配股在明細那一張（stkdiv.json，collect.update_stkdiv）。"""
+    from . import bt3d, store
+    stk = {(r[1], r[0]): r[5] for _, doc in store.load("v3div") for r in doc.get("rows") or [] if len(r) > 5 and r[5] is not None}
+    stk.update({(r[1], r[0]): r[2] for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []})
+    out: dict[str, list] = {}
+    for c, x in bt3d.events().items():
+        for d, f, fc in x:
+            n = stk.get((c, d))
+            if n or fc is None or f / fc < 0.997:                                         # 只有現金股利的不列
+                out.setdefault(c, []).append((d, f, None if n is None else 1 / (1 + n / 1000)))
+    return out
 
 
 def _yh_ratio(raw: list, yh: list[bool], yc: list) -> list:
@@ -112,26 +122,30 @@ FAR = 9                              # 現金增資 Yahoo 只換算除權前六�
 
 def _share_ks(cal: list[str], raw: list, yh: list[bool], r: list, sh: list[tuple], ex: list[str]) -> list[tuple]:
     """配股：除權日以前的官方價換成現在股數單位的倍數 → [(第幾天, 倍數)]。現金增資不換算（沒參加的人股數沒變，價格也常常沒跌）。
-    倍數＝除權前 FAR 天以上與除權後「Yahoo ÷ 官方」的變化（Yahoo 換算配股、不換算現金股利；沒有變＝現金增資）；
-    量不到的用官方表寫的配股部分（上櫃有；上市「權」「權息」沒寫、也可能是現金增資，不換算）。ex＝減資、變更面額的日子（同一段裡有兩件＝分不開，不量）。"""
+    倍數用官方明細寫的（share_events）；還沒抓到的才用除權前 FAR 天以上與除權後「Yahoo ÷ 官方」的變化量（Yahoo 換算配股、不換算現金股利），
+    量不到＝不換算。ex＝減資、變更面額的日子（同一段裡有兩件＝分不開，不量）。"""
     T, out = len(cal), []
     at = {bisect.bisect_left(cal, d) for d in [d for d, _, _ in sh] + list(ex)}
-    for d, f, fc in sh:
+    for d, f, k in sh:
         i = bisect.bisect_left(cal, d)
         if not 0 < i < T or not any(raw[j] and not yh[j] for j in range(i)):
             continue                                                                  # 之前都是 Yahoo 價：它自己換算過
-        a = None if any(i - FAR < x < i for x in at) else _side(r, i - FAR, -1, 5, at)
-        z = _side(r, i, 1, 1, at)
-        m = a / z if a and z and f * 0.985 <= a / z <= 1.003 else None
-        k = m if m else (f / fc if fc else None)
-        if k and k < 0.997:
+        if k is None:
+            a = None if any(i - FAR < x < i for x in at) else _side(r, i - FAR, -1, 5, at)
+            z = _side(r, i, 1, 1, at)
+            k = a / z if a and z and f * 0.985 <= a / z <= 0.997 else 1.0
+        if k < 0.9995:
             out.append((i, k))
     return out
 
 
-def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: list | None = None, sh: list[tuple] | None = None) -> tuple[list[float] | None, list[tuple], list[float]]:
-    """每一天的價格換成現在股數單位的倍數 → (落檔的價格要乘的倍數；都不用換＝None, 用到的配股 [(第幾天, 倍數)], 當時的成交價要乘的倍數)。
-    後兩個只在 Yahoo 價的日子不同（Yahoo 那份可能已經換算過一部分）。
+def _after(es: list[tuple], T: int) -> list[float]:
+    """第 j 天之後的每一件倍數乘起來＝第 j 天的成交價換成現在單位要乘的倍數。"""
+    return [math.prod(m for i, m in es if i > j) for j in range(T)] if es else [1.0] * T
+
+
+def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: list | None = None, sh: list[tuple] | None = None) -> tuple[list[float] | None, list[tuple], list[tuple]]:
+    """每一天的價格換成現在股數單位的倍數 → (落檔的價格要乘的倍數；都不用換＝None, 用到的配股 [(第幾天, 倍數)], 用到的減資、變更面額 [(第幾天, 倍數)])。
     官方價是當時的成交價：之後每一件減資、變更面額（ev：恢復買賣日、參考價 ÷ 停牌前收盤、停牌前收盤；退還股款也含在參考價裡）與
     配股（sh，見 _share_ks）的倍數乘起來。停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。
     yh＝那天用的是 Yahoo 價；yc＝Yahoo 每天的收盤（官方有價的日子也有）。Yahoo 換算過什麼不一定：配股、減資多半換算股數、不含退回的現金，
@@ -147,7 +161,7 @@ def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: li
             un.append((i, m))
     es = ks + un
     cut = {i for i, _ in es} | {bisect.bisect_left(cal, d) for d, _, _ in sh or []}   # 沒換算的（現金增資）那天比例也會變
-    after = [math.prod(m for i, m in es if i > j) for j in range(T)] if es else [1.0] * T   # 第 j 天之後的每一件
+    after = _after(es, T)
     off0 = next((j for j in range(T) if raw[j] and not yh[j]), T)                     # 官方價的第一天
     got = max((j for j in range(T) if yc and yc[j]), default=-1)
     early = _side(r, off0, 1, 5, cut)
@@ -161,22 +175,31 @@ def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: li
             M[j] = m / (q if abs(q - 1) > 0.003 else 1.0)
         else:                                                                         # 量不到：下載日以前的當作 Yahoo 都換算過
             M[j] = after[max(j, got)]
-    return (M if any(abs(x - 1) > 1e-12 for x in M) else None), ks, after
+    return (M if any(abs(x - 1) > 1e-12 for x in M) else None), ks, un
 
 
-def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = None) -> tuple:
-    """一檔（_series 的結果）換成現在股數單位的倍數 → (口徑倍數 F, 換算倍數 K＝換算後 ÷ 落檔的價格, 換算後 ÷ 當時的成交價, {除權日: 配股倍數})；
-    不用換算＝K 是 None。
-    先照官方減資、變更面額參考價與配股（_unit_mul），再接相鄰收盤差 1.8 倍以上的（_basis：表上沒有的）。Px 和 analyze.Data.series 共用。"""
-    raw, yq = S["c"], D.yh.get(c) or {}
-    M, ks, A = None, [], None
+class Unit(NamedTuple):
+    """一檔台股換成現在股數單位的倍數，都對齊交易日曆（_conv）。"""
+    F: list                          # 口徑倍數（_basis：官方表上沒有、相鄰收盤差 1.8 倍以上的）
+    K: list | None                   # 換算後 ÷ 落檔的價格；整檔都不用換算＝None
+    A: list                          # 換算後 ÷ 當時的成交價（買進價、法人買賣超、持股成本用）
+    B: list                          # 同 A，只算減資與變更面額（融資融券餘額用：配股當天餘額不變，減資、面額變更會跟著改）
+    shr: dict                        # {除權日: 配股倍數}
+    ev: list                         # [(除權日或恢復買賣日, 倍數, 股數是不是剛好 1 ÷ 倍數)]，照日期排（ETF 帳本認配股入帳用；退還股款的減資不是剛好）
+
+
+def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = None) -> Unit:
+    """一檔（_series 的結果）→ Unit。先照官方減資、變更面額參考價與配股（_unit_mul），再接相鄰收盤差 1.8 倍以上的（_basis：表上沒有的）。
+    Px 和 analyze.Data 共用。"""
+    raw, yq, T = S["c"], D.yh.get(c) or {}, len(S["c"])
+    M, ks, un = None, [], []
     if ev or sh or yq:
-        M, ks, A = _unit_mul(D.cal, raw, S["yh"], ev or [], [(yq.get(d) or [None] * 4)[3] for d in D.cal], sh)
+        M, ks, un = _unit_mul(D.cal, raw, S["yh"], ev or [], [(yq.get(d) or [None] * 4)[3] for d in D.cal], sh)
     F = _basis([x and x * M[i] for i, x in enumerate(raw)] if M else raw)
-    at = {bisect.bisect_left(D.cal, d): d for d, _, _ in sh or []}
-    if not M and all(f == 1.0 for f in F):
-        return F, None, None, {}
-    return F, [(M[i] if M else 1.0) / f for i, f in enumerate(F)], [(A[i] if A else 1.0) / f for i, f in enumerate(F)], {at[i]: k for i, k in ks}
+    day = {bisect.bisect_left(D.cal, d): d for d, *_ in list(sh or []) + list(ev or [])}
+    K = [(M[i] if M else 1.0) / f for i, f in enumerate(F)] if M or any(f != 1.0 for f in F) else None
+    return Unit(F, K, [a / f for a, f in zip(_after(ks + un, T), F)], [a / f for a, f in zip(_after(un, T), F)],
+                {day[i]: k for i, k in ks}, sorted([(day[i], k, True) for i, k in ks] + [(day[i], k, False) for i, k in un]))
 
 
 def _off(D) -> list[tuple]:
@@ -184,11 +207,10 @@ def _off(D) -> list[tuple]:
     return [(i, d, D.mkt[d]) for i, d in enumerate(D.cal) if D.mkt.get(d) and (D.mkt[d].get("q_tw") or D.mkt[d].get("q_tp"))]
 
 
-def converted(D, c: str, ev: list[tuple] | None, off: list | None = None, sh: list[tuple] | None = None) -> dict:
-    """analyze.Data.series 的台股那一段：開高低收、量換成現在的股數單位（減資、變更面額、配股），成交值照原本的。"""
-    S = _series(D, c, _off(D) if off is None else off)
-    K = _conv(D, c, S, ev, sh)[1]
+def converted(S: dict, K: list | None) -> dict:
+    """_series 的結果 → 開高低收、量換成現在的股數單位（減資、變更面額、配股），成交值照原本的（analyze.Data.series）。"""
     if K:
+        S = dict(S)
         for k in ("o", "h", "l", "c", "v"):
             S[k] = [None if x is None else x / K[i] if k == "v" else round(x * K[i], 4) for i, x in enumerate(S[k])]
     return {k: S[k] for k in ("o", "h", "l", "c", "v", "val")}
@@ -278,14 +300,12 @@ class Px:
             raw = S["c"]
             if sum(1 for x in raw if x) < nmin:
                 continue
-            F, K, paid, shr = _conv(D, c, S, U.get(c), H.get(c))
-            if shr:
-                self.shr[c] = shr
-            if K:
-                if any(x != 1.0 for x in paid):
-                    self.mul[c] = paid
-            else:
-                K = [1.0] * len(raw)
+            N = _conv(D, c, S, U.get(c), H.get(c))
+            if N.shr:
+                self.shr[c] = N.shr
+            if any(x != 1.0 for x in N.A):
+                self.mul[c] = N.A
+            F, K = N.F, N.K or [1.0] * len(raw)
             adj = lambda xs: [None if x is None else x * K[i] for i, x in enumerate(xs)]
             o, h, l, cl = adj(S["o"]), adj(S["h"]), adj(S["l"]), adj(raw)
             v = [None if x is None else x / K[i] for i, x in enumerate(S["v"])]

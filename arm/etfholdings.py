@@ -714,6 +714,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
         w = h.get("weight")
         sh = h.get("shares")
         p = prev.get(sid) or {}
+        # shortcut: 沒扣掉配股、面額變更：除權日那一次揭露會列成加碼（寶雅 8/10 一拆十）。升級：2027 年 6 月除權旺季前，用 data/lab/stkdiv.json 的配股數扣掉
         d_sh = (sh - p["shares"]) if (sh is not None and p.get("shares") is not None) else None
         d_w = (round(w - p["weight"], 2)
                if (w is not None and p.get("weight") is not None) else None)

@@ -11,6 +11,14 @@ def test_every_heat_file_is_registered():
     assert not miss, f"新的資料檔要登記在 datawatch（平常最多落後幾天）或 SKIP：{miss}"
 
 
+def test_missing_share_dividend_detail_is_reported(monkeypatch):
+    """上市除權一週還沒有明細＝停住（配股換算會退回用量的）；都有＝不報。"""
+    from arm.lab import collect
+    assert W._stk_gap((store.read_json("stkdiv.json", {}) or {}).get("rows") or []) >= "2026-12-01"
+    monkeypatch.setattr(collect, "stkdiv_want", lambda rows: [("2026-12-20", "2330"), ("2026-12-01", "2317")])
+    assert W._stk_gap([]) == "2026-12-01"
+
+
 def test_other_files_have_the_field_we_watch():
     for f, (_, get, _n) in W.OTHER.items():
         assert W.period_end(get(store.read_json(f, {}) or {})), f
