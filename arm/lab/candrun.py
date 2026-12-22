@@ -626,6 +626,21 @@ def tw_eval(it: dict, mod, P, F) -> dict:
             "now": now, "daily": daily, "acct": acct, "rows": rr, "b": b}
 
 
+def tw_live_daily(it: dict, mod, P, F) -> dict:
+    """試用紀錄用：帳戶每天的報酬，**包含現在正在抱的那一期**（照收盤價算到最後一天，不當成賣掉）。
+    tw_eval 的 acct 只有已經結束的持有期（回測判定用、不動），拿來記試用紀錄的話，季換股的要等一季才有新的日子
+    （2026-12-22 盤查：c001 停在 11/16、之後每週都是「沒有新的日子」）。
+    做法：進行中那一期的期末＝最後一天，後面接一個空的下一期——bt3.account 遇到「下一期從這天開始」就續抱不賣。"""
+    from . import bt3, bt3s
+    pk, b = it["pick"], it["b"]
+    rr = mod.rows(P, bt3.Elig(P), b, P.codes, it["p"], F)
+    end = P.T - 1
+    rr = [(t, end if x is None else x, sc) for t, x, sc in rr]
+    sel = bt3s.pick(rr, pk["top"], pk["nmin"], bool(pk.get("asc")), pk.get("umin"))
+    cv = bt3.account(P, sel + [(end, end, [])], b)["curve"]
+    return {P.cal[i1]: float(v1 / v0 - 1) for (_, v0), (i1, v1) in zip(cv, cv[1:]) if v0 > 0}
+
+
 def run_tw(it: dict, P=None, F=None, peek: bool = True) -> dict:
     from . import bt3d
     from .cands import Fin
@@ -1025,7 +1040,7 @@ def current_daily(it: dict, X: Ctx) -> dict:
         from .cands import Fin
         from . import v3live
         P = v3live.live_panel(Data(long=True))
-        return tw_eval(it, module(it["id"]), P, Fin())["acct"]
+        return tw_live_daily(it, module(it["id"]), P, Fin())
     C = X.us()
     if C is None:
         raise RuntimeError("美股資料不在（USSX_DIR 沒有指到資料分支）")

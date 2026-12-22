@@ -96,11 +96,63 @@ def test_treasury_fills_yields_the_mirror_does_not_have_yet(monkeypatch):
     box = {"us_h15": old, "ust": ust}
     monkeypatch.setattr(U.HD, "load", lambda k: dict(box.get(k) or {}))
     got = {}
-    monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update(d) or len(d))
-    monkeypatch.setattr(U, "dbn_series", lambda p: (_ for _ in ()).throw(RuntimeError("轉載站壞了")))
-    with pytest.raises(RuntimeError):                          # 轉載站失敗：照樣補，但這一項不算抓好、下一班再試
-        U.h15()
-    assert list(got) == ["2026-12-11"]
+    monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update({k: d}) or len(d))
+    assert U.h15_ust() == 1 and list(got["us_h15"]) == ["2026-12-11"]
+
+
+def test_fallbacks_run_even_when_the_mirror_hangs(daily, monkeypatch):
+    """轉載站卡住（不是報錯）：補的那兩個是自己一個來源，照樣做；而且排在轉載站後面，轉載站給的空格也補得到。"""
+    m, ran, _ = daily
+    monkeypatch.setattr(m, "run", lambda name, fn, *a, limit=None, **k: ran.append(name) or name not in ("us_h15", "us_h41"))
+    m.daily()
+    assert ran.index("us_h15") < ran.index("us_h15_ust") and ran.index("us_h41") < ran.index("us_h41_fed")
+
+
+def test_h41_due_waits_for_the_release():
+    from arm.lab import heatfetch_us as U
+    have = {"2026-12-09": [1.0, 2.0, 3.0]}
+    assert U.h41_due(have, "2026-12-17") is None                 # 週四：12/16 那一期美東下午才公布
+    assert U.h41_due(have, "2026-12-18") == "2026-12-16"         # 台北週五起就該有
+    assert U.h41_due({**have, "2026-12-16": [1.0, None, 3.0]}, "2026-12-22") == "2026-12-16"    # 有空格＝還不算有
+    assert U.h41_due({**have, "2026-12-16": [1.0, 2.0, 3.0]}, "2026-12-24") is None
+
+
+X = "&#xa0;"
+
+
+def _h41_page(day="Dec 16, 2026", ta="6,749,679", tga="924,399", tga5=None, oth="9,871"):
+    """2026-12-17 那一期官方網頁的樣子（數字是真的，只留用得到的幾列）。"""
+    return f"""<th>Wednesday<br>{day}</th> <td>Reserve Bank credit</td> {X} 6,698,964 + 6,044 + 196,854 6,703,575 <td>Others</td> {X} 1 - 161 - 2,971 1
+<td>Currency in circulation</td> 11 2,524,291 + {X} 5,740 + 77,001 2,526,909 <td>Reverse repurchase agreements</td> <sup>12</sup> {X} 332,744 + 416 + 1,175 339,458
+<td>Foreign official and international accounts</td> 330,700 - 1,071 + 1,974 329,587 <td>Others</td> {X}{X} 2,044 + 1,487 - 799 {oth}
+<td>Treasury cash holdings</td> 353 {X} 0 + 5 353 <td>U.S. Treasury, General Account</td> 849,676 - 17,843 + 16,583 {tga} <td>Foreign official</td> 9,480 + 1 + 2 9,488
+<td>Total assets</td> (0) {X} {ta} + 6,572 + 192,818 Note: <td>U.S. Treasury, General Account</td> {X} {tga5 or tga} + 101,374 + 62,982 <td>Foreign official</td> 9,488 + 1"""
+
+
+def test_h41_official_page_parse_and_self_check():
+    from arm.lab import heatfetch_us as U
+    assert U.parse_h41(_h41_page()) == ("2026-12-16", [6749679.0, 924399.0, 9871.0])
+    for bad in (_h41_page(tga5="924,398"), _h41_page(oth="9,000"), "<html>改版了</html>"):      # 兩處對不起來或改版：不寫
+        with pytest.raises(RuntimeError):
+            U.parse_h41(bad)
+
+
+def test_h41_official_fills_every_missing_wednesday():
+    """轉載站停了好幾週：最新一期之外，中間缺的也用公布日去找（週四，假日延到週五）。"""
+    from arm.lab import heatfetch_us as U
+    pages = {"current": _h41_page(), "20261211": _h41_page("Dec 9, 2026"), "20261203": _h41_page("Dec 2, 2026")}
+    n = []
+
+    def get(u):
+        k = u.rstrip("/").rsplit("/", 1)[-1]
+        n.append(k)
+        if k not in pages:
+            raise RuntimeError("GET 失敗 404")
+        return pages[k]
+    assert sorted(U.h41_official({"2026-11-25": [1, 1, 1]}, get)) == ["2026-12-02", "2026-12-09", "2026-12-16"]
+    assert n == ["current", "20261210", "20261211", "20261203"]
+    n.clear()
+    assert U.h41_official({"2026-12-16": [1, 1, 1]}, get) == {} and n == ["current"]            # 轉載站沒停：只看一頁
 
 
 def test_no_new_source_after_total_time(daily, monkeypatch, capsys):
@@ -164,3 +216,58 @@ def test_us_earnings_keep_yahoo_rows_when_nasdaq_is_down(tmp_path, monkeypatch):
         return d, None, "RuntimeError: GET 失敗 https://api.nasdaq.com: timed out"
     st = D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), nq_fetch=nq, made="2026-12-22")
     assert n == ["2026-12-15"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+
+
+# ── 2026-12-22 盤查的小問題 ─────────────────────────────────────────────────────
+
+WIKI = """<table class="wikitable" id="constituents"><tr><th>Symbol</th><th>Security</th><th>GICS Sector</th><th>Date added</th></tr>
+<tr><td><a href="x">MMM</a></td><td>3M</td><td>Industrials</td><td>1957-03-04</td></tr>
+<tr><td>BRK.B</td><td>Berkshire</td><td>Financials</td><td>2010-02-16</td></tr><tr><td>NEW</td><td>New Co</td><td>Energy</td><td></td></tr></table>"""
+
+
+def test_shiller_takes_the_data_file_not_the_first_xls():
+    from arm.lab import heatfetch_us as U
+    fig, ie = "//x/Fig3-1%20(1).xls?ver=1", "//x/ie_data.xls?ver=1"
+    assert U.shiller_link(f'<a href="{fig}">圖</a><a href="{ie}">資料</a>') == ie
+    assert U.shiller_link(f'<a href="{fig}">') == fig
+    with pytest.raises(RuntimeError):
+        U.shiller_link("<html></html>")
+
+
+def test_wiki_added_dates():
+    from arm.lab import fwdfetch as F
+    assert F.parse_wiki_added(WIKI) == {"MMM": "1957-03-04", "BRK-B": "2010-02-16", "NEW": ""}
+    assert F.parse_wiki_added("<html>改版</html>") == {}
+
+
+def test_sp500_history_is_carried_forward_from_the_current_list():
+    """歷史檔 2026-08 之後沒再更新：現有名單多的補一筆、少的在今天結束；看起來不對就不動。"""
+    from arm.lab import insider as I
+    base = [[f"A{i}", "2000-01-01", None] for i in range(500)] + [["OLD", "1990-01-01", "2001-01-01"]]
+    now = {f"A{i}": "2000-01-01" for i in range(1, 500)} | {"NEW": "2026-09-21", "ODD": ""}
+    out = I.carry_spans(base, now, "2026-12-22")
+    sp = I.Spans(out)
+    assert not sp("A0", "2026-12-22") and sp("A0", "2026-12-21") and sp("A1", "2026-12-22")
+    assert sp("NEW", "2026-09-21") and not sp("NEW", "2026-09-18") and sp("ODD", "2026-12-22") and not sp("ODD", "2026-12-21")
+    assert len(out) == len(base) + 2 and base[0][2] is None                       # 原本的不動
+    assert I.carry_spans(out, now, "2026-12-29") == out                           # 沒有變動就不再加
+    assert I.carry_spans(base, {}, "2026-12-22") is None                          # 沒抓到
+    assert I.carry_spans(base, {f"Z{i}": "" for i in range(500)}, "2026-12-22") is None    # 一次全換＝抓錯頁
+
+
+def test_ndx_falls_back_to_wikipedia_when_nasdaq_is_down(monkeypatch):
+    from arm.lab import fwdfetch as F
+    page = '<table id="constituents">' + "".join(f"<tr><td>{a}{b}Q</td><td>x</td></tr>" for a in "ABCDEFGHIJ" for b in "KLMNOPQRST") + "</table>"
+
+    def nq(*a, **k):
+        raise RuntimeError("timed out")
+
+    def get(u, timeout=0, **k):
+        if u == F.WIKI_NDX:
+            return page.encode()
+        raise RuntimeError("404")
+    monkeypatch.setattr(F, "_nq_get", nq)
+    monkeypatch.setattr(F, "_get", get)
+    monkeypatch.setattr(F.urllib.request, "urlopen", nq)
+    c = F.constituents("2026-12-22")
+    assert len(c["ndx"]) == 100 and "ixic" not in c

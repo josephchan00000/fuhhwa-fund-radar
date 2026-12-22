@@ -422,6 +422,49 @@ def test_tw_stock_eval_peek_and_tier(cand_pkg):
     assert set(out["daily"]) <= set(out["acct"]) and out["acct"]
 
 
+def test_trial_record_covers_the_period_still_held(cand_pkg):
+    """試用紀錄要有正在抱的那一期（2026-12-22：c001 只算到上一期結束的 11/16，之後一個多月都沒有新的日子）：
+    算到最後一天、已經結束的日子和回測一樣、最後一天不扣假賣出的成本、每天＝持股等權跟著收盤走。"""
+    cand_pkg("c994", TW_MOM)
+    P = _tw_panel()
+    it = _item("c994", mk="tw", engine="tw_stock", kind="per", b="L", p={"look": 60},
+               pick={"top": 0.0, "nmin": 4, "umin": 8}, grid={"look": [40, 60, 80], "pick": [[0.0, 3], [0.0, 4], [0.0, 6]]})
+    mod = R.module("c994")
+    old, new = R.tw_eval(it, mod, P, object())["acct"], R.tw_live_daily(it, mod, P, object())
+    end = max(old)
+    assert end < P.cal[-1] and max(new) == P.cal[-1]
+    assert all(new[d] == pytest.approx(old[d], abs=1e-12) for d in old if d < end)
+    assert new[end] > old[end]                                                 # 舊算法在那天多扣一次賣出成本，其實是接著抱
+    i0, T = P.ix[end], P.T
+    assert [d for d in P.cal[i0 + 1:] if d not in new] == []                    # 中間沒有缺
+    from arm.lab import bt3, bt3s
+    rr = mod.rows(P, bt3.Elig(P), "L", P.codes, it["p"], object())
+    names = bt3s.pick([rr[-1]], 0.0, 4, False, 8)[0][2]
+    val = lambda i: sum(P.s[c]["c"][i] / P.s[c]["o"][i0 + 1] for c in names)    # 開盤等權買進後不動
+    assert new[P.cal[T - 1]] == pytest.approx(val(T - 1) / val(T - 2) - 1, abs=2e-4)
+
+
+def test_trial_record_does_not_depend_on_the_last_day(cand_pkg):
+    """資料截到哪一天，那天以前的紀錄都要一樣（紀錄只增不改，算錯就留著）：換股日當天、前一天、後兩天都試。"""
+    cand_pkg("c994", TW_MOM)
+    it = _item("c994", mk="tw", engine="tw_stock", kind="per", b="L", p={"look": 60},
+               pick={"top": 0.0, "nmin": 4, "umin": 8}, grid={"look": [40, 60, 80], "pick": [[0.0, 3], [0.0, 4], [0.0, 6]]})
+    mod, N = R.module("c994"), 400
+    full = R.tw_live_daily(it, mod, _tw_panel(T=N), object())
+    from arm.lab import packtest as PT
+    form = [t for t in PT._month_ends(_tw_panel(T=N).cal) if 250 < t < N - 25][-1]
+    for T in (form, form + 1, form + 2, form + 3):                              # 最後一天＝換股日前一天、當天、後一天、後兩天
+        P = _tw_panel(T=N)
+        P.cal, P.T, P.tr = P.cal[:T], T, P.tr[:T]
+        P.ix = {d: i for i, d in enumerate(P.cal)}
+        for x in P.s.values():
+            x.update({k: v[:T] for k, v in x.items() if isinstance(v, list) and len(v) == N})
+        for box in (P.cap, P.liq):
+            box.update({c: v[:T] for c, v in box.items() if isinstance(v, list) and len(v) == N})
+        got = R.tw_live_daily(it, mod, P, object())
+        assert max(got) == P.cal[-1] and all(v == pytest.approx(full[d], abs=1e-12) for d, v in got.items()), T
+
+
 def test_tw_stock_peek_catches_future_price(cand_pkg):
     cand_pkg("c993", '''from .. import bt3s
 from .. import packtest as PT

@@ -36,6 +36,7 @@ TZ = timezone(timedelta(hours=8))
 SPF_CPROF_PAGE = "https://www.philadelphiafed.org/surveys-and-data/cprof"
 DBN = "https://api.db.nomics.world/v22/series/{p}?observations=1&format=json"
 WIKI_SP = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+WIKI_NDX = "https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"
 NQ_NDX = "https://api.nasdaq.com/api/quote/list-type/nasdaq100"
 NQ_SCREEN = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=6000&exchange=NASDAQ&download=true"
 SOX_W = "https://indexes.nasdaqomx.com/Index/WeightingData"
@@ -364,6 +365,22 @@ def parse_wiki_sp(html: str) -> list[str]:
     return out
 
 
+def parse_wiki_added(html: str) -> dict[str, str]:
+    """維基百科 S&P 500 表格 → {代號（Yahoo 格式）: 加入指數的日期}（Date added 那一欄；認不出來＝空字串）。"""
+    m = re.search(r'<table[^>]*id="constituents".*?</table>', html, re.S)
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", m.group(0), re.S) if m else []
+    txt = lambda c: re.sub(r"<[^>]+>", "", c).strip()  # noqa: E731
+    hdr = [txt(c).lower() for c in re.findall(r"<th[^>]*>(.*?)</th>", rows[0], re.S)] if rows else []
+    j = hdr.index("date added") if "date added" in hdr else None
+    out = {}
+    for r in rows:
+        cells = [txt(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)]
+        if cells and re.match(r"^[A-Z][A-Z.\-]{0,6}$", cells[0]):
+            d = re.search(r"\d{4}-\d{2}-\d{2}", cells[j]) if j is not None and j < len(cells) else None
+            out[_ysym(cells[0])] = d.group(0) if d else ""
+    return out
+
+
 def parse_wiki_gics(html: str) -> dict[str, str]:
     """維基百科 S&P 500 表格 → {代號（Yahoo 格式）: GICS 類別}（第三欄；產業泡沫的美股類股用，docs/lab_risk_plan.md 第 12 節）。"""
     m = re.search(r'<table[^>]*id="constituents".*?</table>', html, re.S)
@@ -419,6 +436,7 @@ def constituents(day: str) -> dict:
     try:
         html = _get(WIKI_SP, timeout=90).decode("utf-8", "replace")
         out["spx"] = parse_wiki_sp(html)
+        out["spx_added"] = parse_wiki_added(html)
         gics = parse_wiki_gics(html)
         if len(gics) >= 400:
             out["gics"] = gics
@@ -428,6 +446,14 @@ def constituents(day: str) -> dict:
         out["ndx"] = [s for s, _ in parse_nq_rows(json.loads(_nq_get(NQ_NDX).decode("utf-8")))]
     except Exception as e:                                    # noqa: BLE001
         log(f"[fwd] 那斯達克 100 成分股 ✗ {type(e).__name__} {str(e)[:120]}")
+    if len(out.get("ndx") or []) < 90:                         # 那斯達克網站連不上（2026-12-17 起）：用維基百科的現有名單
+        try:
+            nx = parse_wiki_sp(_get(WIKI_NDX, timeout=60).decode("utf-8", "replace"))
+            if 95 <= len(nx) <= 110:
+                out["ndx"] = nx
+                log(f"[fwd] 那斯達克 100 成分股改用維基百科（{len(nx)} 檔）")
+        except Exception as e:                                # noqa: BLE001
+            log(f"[fwd] 那斯達克 100 成分股（維基百科）✗ {type(e).__name__} {str(e)[:120]}")
     try:
         rows = parse_nq_rows(json.loads(_nq_get(NQ_SCREEN, timeout=90).decode("utf-8")))
         rows = [r for r in rows if r[1]]
@@ -500,6 +526,7 @@ def update_us(*, budget_s: float = 240, workers: int = 4, today: date | None = N
     today = today or datetime.now(TZ).date()
     doc = load_us()
     const = constituents(today.isoformat())
+    const.pop("spx_added", None)                               # 內部人名單才用，不存進這份
     for k in ("spx", "ixic", "ndx", "sox"):
         if not const.get(k):
             const[k] = (doc.get("const") or {}).get(k) or []          # 這次抓不到：沿用上一份

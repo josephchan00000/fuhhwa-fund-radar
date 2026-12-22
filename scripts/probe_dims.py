@@ -249,6 +249,83 @@ def nfci_api() -> None:
             print("   ", ln[:200], flush=True)
 
 
+def h41() -> None:
+    """聯準會 H.4.1（資產負債表週報）官方網頁：DBnomics 轉載會停（2026-11-04 之後一個月、12-09 之後），找第二個來源。
+    看目錄頁列到哪一期、每期網頁長什麼樣；總資產、財政部帳戶、逆回購（其他）三個數字要和已有的 us_h41 對得起來。"""
+    head("聯準會 H.4.1 官方網頁")
+    base = "https://www.federalreserve.gov/releases/h41/"
+    b = show("目錄頁", base, n=200)
+    rel = sorted(set(re.findall(rb"/releases/h41/(20\d{6})/", b)))
+    print("    目錄頁列的期別（最後 8 個）", [x.decode() for x in rel[-8:]], flush=True)
+    for u in ("current/default.htm", "current/h41.htm", "current/", "current/h41.txt", "current/h41.pdf",
+              "20261217/default.htm", "20261217/h41.htm", "20261217/", "20261210/default.htm", "20261210/", "20261203/"):
+        b = show(u, base + u, n=120)
+        if b[:4] == b"%PDF":
+            continue
+        t = re.sub(r"<[^>]+>", " ", b.decode("utf-8", "replace"))
+        t = re.sub(r"&nbsp;|&#160;", " ", t)
+        t = re.sub(r"\s+", " ", t)
+        for k in ("Release Date", "Week ended", "Total assets", "U.S. Treasury, General Account", "Treasury General Account",
+                  "Reverse repurchase agreements", "Others"):
+            for m in list(re.finditer(re.escape(k), t, re.I))[:3]:
+                print(f"      [{k}] …{t[max(0, m.start() - 20):m.end() + 130]}", flush=True)
+    head("備用：財政部每日現金、紐約聯準銀行逆回購")
+    show("財政部 DTS 現金餘額", "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance"
+         "?filter=record_date:gte:2026-12-14&page[size]=20", n=900)
+    show("紐約聯準銀行 逆回購", "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-07&endDate=2026-12-22", n=600)
+
+
+def h41_check() -> None:
+    """官方網頁解析出來的三個數字，和已有的 us_h41（DBnomics）逐期比對；再跑一次真的補法。只印不存。"""
+    from datetime import date, timedelta
+    from arm.lab import heatdata as HD, heatfetch_us as U
+    head("H.4.1 官方網頁 vs 已有的資料")
+    have = HD.load("us_h41")
+    same = n = 0
+    for w in sorted(have)[-30:]:
+        got = None
+        for k in (1, 2, 0):
+            st, b = get(U.H41_PAGE.format(p=(date.fromisoformat(w) + timedelta(days=k)).strftime("%Y%m%d")), timeout=45)
+            if st != 200:
+                continue
+            try:
+                got = U.parse_h41(b.decode("utf-8", "replace"))
+            except RuntimeError as e:
+                print("   ", w, k, e, flush=True)
+                continue
+            if got[0] == w:
+                break
+        n += 1
+        ok = bool(got) and got[0] == w and got[1] == have[w]
+        same += ok
+        print(f"    {w} {'一樣' if ok else '✗ 不一樣'} 已有 {have[w]} 官方 {got}", flush=True)
+    print(f"    {n} 期裡 {same} 期三個數字都一樣", flush=True)
+    cut = {k: v for k, v in have.items() if k <= sorted(have)[-4]}
+    print("    假裝轉載站停了 3 週：", U.h41_official(cut), "\n    真的要補的：", U.h41_official(have), flush=True)
+
+
+def small_check() -> None:
+    """2026-12-22 盤查的小問題：Shiller 抓對檔案沒有、現有成分股名單接得上沒有。用真的程式跑，只印不存。"""
+    from arm.clock import today_tw
+    from arm.lab import fwdfetch as F, heatdata as HD, heatfetch_us as U, insider as I
+    head("Shiller")
+    U._replace = lambda k, src, new: print("    ", k, len(new), {m: new[m] for m in sorted(new)[-4:]}, flush=True)
+    U.shiller()
+    old = HD.load("us_shiller")
+    print("     已有", {m: old[m] for m in sorted(old)[-3:]}, flush=True)
+    head("成分股")
+    c = F.constituents(today_tw().isoformat())
+    M = I.load_members()
+    sp = I.carry_spans(M["spx"], c.get("spx_added") or {}, today_tw().isoformat())
+    print("     S&P 500 現有", len(c.get("spx") or []), "加入日", sum(1 for v in (c.get("spx_added") or {}).values() if v), flush=True)
+    if sp:
+        k = {tuple(r) for r in M["spx"]}
+        print("     期間異動", [r for r in sp if tuple(r) not in k], flush=True)
+    old = set(((F.load_us() or {}).get("const") or {}).get("ndx") or [])
+    nx = set(c.get("ndx") or [])
+    print("     那斯達克 100", len(nx), "多", sorted(nx - old)[:12] if old else "（沒有舊名單可比）", "少", sorted(old - nx)[:12], flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -257,6 +334,12 @@ def main(argv: list[str]) -> int:
         nfci_browser()
     if "nfciapi" in groups:
         nfci_api()
+    if "h41" in groups:
+        h41()
+    if "small" in groups:
+        small_check()
+    if "h41c" in groups:
+        h41_check()
     if "tw" in groups:
         tw()
     if "us" in groups:
