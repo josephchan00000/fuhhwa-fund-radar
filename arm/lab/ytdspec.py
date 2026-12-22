@@ -61,6 +61,7 @@ VER 2（2026-10-29；corespec VER 5、sxlivespec VER 5）——算出 N8 版的�
 """
 VER = 2
 SPEC_DATE = "2026-10-29"
+# shortcut: 年份寫死；2027 年起表停在 2026 年底、標題寫 2026 年。升級：2027 年 1 月第一週寫 VER 3（先問使用者；docs/code_debt.md）
 YEAR = 2026
 
 NOLOOK, HOLD, LIVE = "nolook", "hold", "live"

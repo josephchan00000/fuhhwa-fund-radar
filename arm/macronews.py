@@ -31,7 +31,7 @@ SPEC_MACRO = f"""【版型：昨夜美股交易時段・總經／政策面速寫
 
 範圍（只收下列三類，其餘不收）：
   ① 川普主導的美國政府政策（白宮／行政命令／關稅／對中／外交）
-  ② 聯準會重大訊息（主席 Powell／副主席／FOMC 會議與聲明／利率路徑）
+  ② 聯準會重大訊息（主席沃許（Kevin Warsh）／副主席／FOMC 會議與聲明／利率路徑）
   ③ 重大國際政策（戰爭、制裁、能源／出口管制／科技封鎖）
 {usnews.SRC_RULE_GLOBAL}
 （政策面以 Reuters／Bloomberg／WSJ／FT 的 Top News／Most Read／Market Wrap 為主要掃描面；）

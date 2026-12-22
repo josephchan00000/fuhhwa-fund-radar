@@ -61,7 +61,7 @@ def build_prompt(today: date) -> str:
 昨夜美股對應交易日（美東，請以實際交易日查證）：{ses:%Y/%m/%d}
 {anchor}
 {manchor + chr(10) if manchor else ''}{wk + chr(10) if wk else ''}{xr + chr(10) if xr else ''}{prior + chr(10) * 2 if prior else ''}建議關鍵字（僅為搜尋起點，選題以版型內「選題流程」為準）：White House, executive order, tariff, China, sanction, foreign policy, Trump,
-Federal Reserve, Powell, Jefferson, FOMC, statement, minutes, rate, export control,
+Federal Reserve, Warsh, Powell, Jefferson, FOMC, statement, minutes, rate, export control,
 Gaza, Ukraine, semiconductor, energy；投行＋(policy/Fed/tariff)。
 
 請產出一份，存成：reports/macronews/{today:%Y-%m-%d}.md
