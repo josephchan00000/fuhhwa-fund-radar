@@ -97,17 +97,25 @@ def research(root: Path, log=print) -> dict:
     return {"ver": S.VER, "spec_fp": S.fingerprint(), "rows": rs}
 
 
+def _pct(xs: list[float], q: float) -> float:
+    """百分位數，線性內插（同 numpy.percentile 預設）。不用 numpy：fut_preopen.yml 那一步沒裝。"""
+    v = sorted(xs)
+    k = (len(v) - 1) * q / 100
+    lo = math.floor(k)
+    hi = min(lo + 1, len(v) - 1)
+    return v[lo] + (v[hi] - v[lo]) * (k - lo)
+
+
 def summary(rows: list[dict], today: str) -> dict | None:
     """只用 today 以前的日子。不到 C_MIN 天＝None（不出數字）。cover＝每一天用它以前的日子算 P80、實際有沒有包住（只列）。"""
-    import numpy as np
     from . import pmautospec as S
     past = sorted((r for r in rows or [] if r.get("d", "") < today and r.get("em")), key=lambda r: r["d"])
     if len(past) < S.C_MIN:
         return None
-    z = np.array([abs(r["o"] - r["est"]) / r["em"] for r in past])
-    hit = [bool(z[i] <= np.percentile(z[:i], S.P80)) for i in range(S.C_MIN, len(z))]
+    z = [abs(r["o"] - r["est"]) / r["em"] for r in past]
+    hit = [z[i] <= _pct(z[:i], S.P80) for i in range(S.C_MIN, len(z))]
     return {"n": len(past), "first": past[0]["d"], "last": past[-1]["d"],
-            "med_em": round(float(np.median(z)), 3), "p80_em": round(float(np.percentile(z, S.P80)), 3),
+            "med_em": round(_pct(z, 50), 3), "p80_em": round(_pct(z, S.P80), 3),
             "cover": [sum(hit), len(hit)]}
 
 
