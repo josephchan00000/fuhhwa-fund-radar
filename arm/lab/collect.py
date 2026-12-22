@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import subprocess
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from .. import clock, twholidays
 from ..etfholdings import _CJK, NAME_TBD, clean_name
@@ -691,6 +691,36 @@ def backfill_yahoo_long(*, n: int = 600, rng: str = "5y", budget_s: float = 2400
                 break
     market.log(f"Yahoo 長歷史（{rng}）：宇宙 {len(todo)} 檔、本輪新增 {k} 檔、累計 {len(yhl_codes())} 檔")
     return k
+
+
+UNIT_FROM = "2026-06-01"             # 官方收盤分片從 2026-06-03 起；更早是 Yahoo 價，已經換算過
+
+
+def update_units(now: datetime | None = None, fetch=None) -> int:
+    """官方減資、變更面額恢復買賣參考價（四張表各一請求）→ unitchg.json {"rows": [[日, 代號, 停牌前收盤, 參考價, 第幾張表]], "at": {表: 抓到的時間}}。
+    平常只看最近 30 天；一天四個時段各抓一次（當天恢復買賣的可能白天才上表）。抓不到、或整段變成沒有＝沿用既有的。→ 新增或改了幾筆。"""
+    now = now or clock.now_tw()
+    fetch = fetch or market.fetch_units
+    doc = store.read_json("unitchg.json", {}) or {}
+    rows, at = [list(r) for r in doc.get("rows") or []], dict(doc.get("at") or {})
+    today, slot = now.date().isoformat(), f"{now.date().isoformat()} {now.hour // 6}"
+    n = 0
+    for k in range(len(market.UNIT_SRC)):
+        t = str(at.get(str(k)) or "")
+        if t == slot:
+            continue
+        d0 = max(UNIT_FROM, (date.fromisoformat(t[:10]) - timedelta(days=30)).isoformat()) if t else UNIT_FROM
+        got = fetch(k, d0, today)
+        old = [r for r in rows if r[4] == k and d0 <= r[0] <= today]
+        if got is None or (old and not got):
+            continue
+        new = [[*r, k] for r in got if d0 <= r[0] <= today]
+        n += sum(1 for r in new if r not in old)
+        rows = [r for r in rows if r not in old] + new
+        at[str(k)] = slot
+    if rows or at:
+        store.write_json("unitchg.json", {"rows": sorted(rows), "at": at})
+    return n
 
 
 def backfill_divtw(years: tuple) -> int:

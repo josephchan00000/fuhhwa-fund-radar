@@ -646,7 +646,9 @@ def parse_revenue(rows) -> tuple[str | None, dict]:
 def fetch_revenue(want: str | None = None) -> tuple[str | None, dict]:
     """上市、上櫃各一請求；兩邊的資料年月不同時（一邊已換月、一邊還沒），只收最新那個月的。
     want＝已經過了公告期限、應該要有的月份：官方介面會晚一兩天才換月（2026-12 上櫃 12/11、上市 12/12 才換，
-    12/11 那週的新飆股名單因此只剩 7 檔、應該 57 檔），還沒換的那一邊改抓公開資訊觀測站的彙總表。"""
+    12/11 那週的新飆股名單因此只剩 7 檔、應該 57 檔），還沒換的那一邊改抓公開資訊觀測站的彙總表
+    （國內、國外兩頁同時抓、逾時設短：整支 fetch_lab 只有 300 秒，不能讓這裡把已經抓到的那一邊也拖掉）。"""
+    from concurrent.futures import ThreadPoolExecutor
     got = []
     for url, mkt in zip(REV_URLS, ("sii", "otc")):
         y, o = None, {}
@@ -656,7 +658,8 @@ def fetch_revenue(want: str | None = None) -> tuple[str | None, dict]:
         except Exception as e:                            # noqa: BLE001
             log(f"月營收 ✗ {url[:60]} {str(e)[:80]}")
         if want and (y or "") < want:
-            d = [fetch_mops_rev(mkt, int(want[:4]), int(want[5:7]), k) for k in (0, 1)]
+            with ThreadPoolExecutor(2) as ex:
+                d = list(ex.map(lambda k: fetch_mops_rev(mkt, int(want[:4]), int(want[5:7]), k, retries=1, timeout=20), (0, 1)))
             log(f"月營收 {want} 官方介面還沒換月，改抓公開資訊觀測站 {mkt}：{len(d[0] or {})}＋{len(d[1] or {})} 檔")
             if d[0]:
                 y, o = want, {c: v for c, v in {**d[0], **(d[1] or {})}.items() if CODE_RE.match(c)}
@@ -707,13 +710,13 @@ def parse_mops_rev(html: str) -> dict[str, list]:
 _MOPS_HOST_OK: list[str] = []
 
 
-def fetch_mops_rev(mkt: str, y: int, m: int, k: int = 0) -> dict[str, list] | None:
+def fetch_mops_rev(mkt: str, y: int, m: int, k: int = 0, retries: int = 2, timeout: int = 25) -> dict[str, list] | None:
     """MOPS 營業收入彙總表一頁（mkt＝sii 上市／otc 上櫃；k＝0 國內、1 國外）。抓不到回 None；能用的主機記下來先試。"""
     hosts = list(dict.fromkeys(_MOPS_HOST_OK + list(MOPS_HOSTS)))
     for host in hosts:
         url = MOPS_REV.format(host=host, mkt=mkt, roc=y - 1911, m=m, k=k)
         try:
-            b = get_bytes(url, retries=2, timeout=25, use_cache=False)
+            b = get_bytes(url, retries=retries, timeout=timeout, use_cache=False)
         except Exception as e:                            # noqa: BLE001
             log(f"MOPS 月營收 ✗ {url} {str(e)[:120]}")
             continue
@@ -1031,6 +1034,43 @@ def tpex_exright_range(d0: str, d1: str) -> list[list] | None:
     doc = _quick_json(f"https://www.tpex.org.tw/web/stock/exright/dailyquo/exDailyQ_result.php?l=zh-tw"
                       f"&d={roc(d0)}&ed={roc(d1)}&o=json", f"櫃買除權息 {d0}～{d1}")
     return None if doc is None else parse_tp_exright(doc)
+
+
+UNIT_SRC = (                                              # 減資、變更面額恢復買賣參考價（2026-12-22 探針：四張都抓得到）
+    ("上市減資", "https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?startDate={a}&endDate={b}&response=json", ""),
+    ("上市面額", "https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate={a}&endDate={b}&response=json", ""),
+    ("上櫃減資", "https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate={a}&endDate={b}&response=json", "/"),
+    ("上櫃面額", "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate={a}&endDate={b}&response=json", "/"))
+
+
+def parse_units(doc: dict) -> list[list] | None:
+    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價]]；看不懂表頭＝None（不當成沒有）。"""
+    tabs = [doc] if doc.get("fields") else (doc.get("tables") or [])
+    out, seen = [], False
+    for t in tabs:
+        f = [str(x) for x in t.get("fields") or []]
+        at = lambda w: next((i for i, x in enumerate(f) if w in x), None)   # noqa: E731
+        kd, kc, kb, kr = at("恢復買賣日期"), at("代號"), at("收盤價格"), at("參考價")
+        if None in (kd, kc, kb, kr):
+            continue
+        seen = True
+        for r in t.get("data") or []:
+            m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
+            b, x = num(r[kb]), num(r[kr])
+            if m and b and x and b > 0 and x > 0:
+                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x])
+    return out if seen else None
+
+
+def fetch_units(k: int, d0: str, d1: str) -> list[list] | None:
+    """UNIT_SRC 第 k 張表、指定區間（ISO 日期）；抓不到或看不懂 None。"""
+    nm, url, sep = UNIT_SRC[k]
+    doc = _quick_json(url.format(a=d0.replace("-", sep), b=d1.replace("-", sep)), f"{nm} {d0}～{d1}")
+    if not isinstance(doc, dict):
+        return None
+    if not doc.get("fields") and not doc.get("tables"):       # 這段期間沒有資料：證交所只回一句話
+        return [] if "沒有符合" in str(doc.get("stat") or "") else None
+    return parse_units(doc)
 
 
 def probe_fs() -> None:

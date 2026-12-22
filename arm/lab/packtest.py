@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import math
 import statistics
 from collections import deque
@@ -70,6 +71,52 @@ def _basis(cl: list) -> list[float]:
     return F
 
 
+def units() -> dict[str, list[tuple]]:
+    """官方減資、變更面額（data/lab/unitchg.json，collect.update_units）→ {代號: [(恢復買賣日, 參考價 ÷ 停牌前收盤, 停牌前收盤)]}。"""
+    from . import store
+    out: dict[str, list] = {}
+    for d, c, b, ref, *_ in (store.read_json("unitchg.json", {}) or {}).get("rows") or []:
+        if b and ref:
+            out.setdefault(c, []).append((d, ref / b, b))
+    return {c: sorted(v) for c, v in out.items()}
+
+
+def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], got: str) -> list[float] | None:
+    """減資、變更面額：恢復買賣日以前的價格 × 參考價 ÷ 停牌前收盤（換成現在的股數單位）→ 每天的倍數；沒有可用的＝None。
+    停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。Yahoo 價多半已經換算到下載那天、少數沒有
+    （6949 變更面額），看哪一種和官方價接得起來就用哪一種。"""
+    T, ks = len(cal), []
+    for d, m, b in ev:
+        i = bisect.bisect_left(cal, d)
+        p = next((j for j in range(i - 1, -1, -1) if raw[j]), None) if 0 < i < T else None
+        if p is not None and (yh[p] or abs(raw[p] / b - 1) <= 0.02):
+            ks.append((i, m, d))
+    if not ks:
+        return None
+
+    def mk(every: bool) -> list[float]:
+        M = [1.0] * T
+        for i, m, d in ks:
+            for j in range(i):
+                if every or not yh[j] or d > got:
+                    M[j] *= m
+        return M
+
+    def gap(M) -> float:                                  # 官方價與 Yahoo 價交接的那幾天，換算後還差多少
+        t, k = 0.0, None
+        for j in range(T):
+            if raw[j]:
+                if k is not None and yh[k] != yh[j]:
+                    t += abs(math.log(raw[j] * M[j] / (raw[k] * M[k])))
+                k = j
+        return t
+    A = mk(False)
+    if not any(yh):
+        return A
+    B = mk(True)
+    return A if gap(A) <= gap(B) else B
+
+
 def _roll(xs: list, w: int, fn) -> list:
     """xs[i-w+1..i] 的 max／min（單調佇列；None 跳過；窗內全 None → None）。fn＝max 或 min。"""
     out = [None] * len(xs)
@@ -107,12 +154,13 @@ def _series(D, c: str, off: list) -> dict:
     先整段填 Yahoo，再用官方分片（只有 off 這些日子）覆蓋。"""
     T = D.T
     o, h, l, cl, v, val = ([None] * T for _ in range(6))
+    yh = [False] * T                                      # 這一天用的是不是 Yahoo 價
     yq = D.yh.get(c) or {}
     if yq:
         for i, d in enumerate(D.cal):
             y = yq.get(d)
             if y and y[3]:
-                o[i], h[i], l[i], cl[i], v[i] = y[0], y[1], y[2], y[3], y[4]
+                o[i], h[i], l[i], cl[i], v[i], yh[i] = y[0], y[1], y[2], y[3], y[4], True
     for i, d, doc in off:
         q = None
         for part in ("q_tw", "q_tp"):
@@ -121,10 +169,11 @@ def _series(D, c: str, off: list) -> dict:
                 q = x
                 break
         if q:
-            o[i], h[i], l[i], cl[i], v[i], val[i] = q[0], q[1], q[2], q[3], q[4], q[5]
+            o[i], h[i], l[i], cl[i], v[i], val[i], yh[i] = q[0], q[1], q[2], q[3], q[4], q[5], False
         elif doc.get("q_tw") and doc.get("q_tp"):
             o[i] = h[i] = l[i] = cl[i] = v[i] = val[i] = None
-    return {"o": o, "h": h, "l": l, "c": cl, "v": v, "val": val}
+            yh[i] = False
+    return {"o": o, "h": h, "l": l, "c": cl, "v": v, "val": val, "yh": yh}
 
 
 class Px:
@@ -135,7 +184,9 @@ class Px:
         self.s: dict[str, dict] = {}
         self.cap: dict[str, list] = {}
         self.liq: dict[str, list] = {}
-        self.basis: dict[str, list] = {}                 # 每檔的口徑倍數 F（_basis；sxlive.panel 用來認出已經換算過的配股）
+        self.basis: dict[str, list] = {}                 # 每檔的口徑倍數 F（_basis；sxlive.absorbed 用來認出已經換算過的配股）
+        self.mul: dict[str, list] = {}                   # 這裡的價格 ÷ 當時的成交價（減資、變更面額、口徑連續化；沒有換算的不列）
+        U = units()
         off = [(i, d, D.mkt[d]) for i, d in enumerate(self.cal)
                if D.mkt.get(d) and (D.mkt[d].get("q_tw") or D.mkt[d].get("q_tp"))]
         for c in codes:
@@ -145,10 +196,16 @@ class Px:
             raw = S["c"]
             if sum(1 for x in raw if x) < 130:
                 continue
-            F = _basis(raw)
-            adj = lambda xs: [None if x is None else x / F[i] for i, x in enumerate(xs)]
+            M = _unit_mul(self.cal, raw, S["yh"], U[c], max(D.yh.get(c) or {}, default="")) if c in U else None
+            F = _basis([x and x * M[i] for i, x in enumerate(raw)] if M else raw)
+            if M or any(f != 1.0 for f in F):
+                K = [(M[i] if M else 1.0) / f for i, f in enumerate(F)]
+                self.mul[c] = K
+            else:
+                K = [1.0] * len(raw)
+            adj = lambda xs: [None if x is None else x * K[i] for i, x in enumerate(xs)]
             o, h, l, cl = adj(S["o"]), adj(S["h"]), adj(S["l"]), adj(raw)
-            v = [None if x is None else x * F[i] for i, x in enumerate(S["v"])]
+            v = [None if x is None else x / K[i] for i, x in enumerate(S["v"])]
             val = [vl if vl else (vv * cc if vv and cc else None) for vv, cc, vl in zip(S["v"], raw, S["val"])]
             self.s[c] = {"o": o, "h": h, "l": l, "c": cl, "v": v}
             self.basis[c] = F

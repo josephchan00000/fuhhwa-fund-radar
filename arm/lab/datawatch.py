@@ -40,11 +40,12 @@ DAYS = {"fwd_agg": ("分析師預估", 6), "ecb_dec": ("歐洲央行決議", 60)
         "us_philly": ("費城聯準銀行製造業", 30), "us_shiller": ("Shiller 本益比", 45), "us_spf": ("專業預測者調查", 60),
         "us_tech_q": ("美國科技業獲利", 195), "us_tech_a": ("美國科技業獲利（年）", 640), "us_umich": ("密大消費者信心", 35),
         "us_wsts": ("全球半導體銷售", 82), "us_z1": ("美國資金流量表", 180)}
-# data/lab 底下另外幾份：檔名 → (名稱, 取最後一筆的欄位, 幾天)
+# data/lab 底下另外幾份：檔名 → (名稱, 取最後一筆的欄位, 幾天；"td5"＝台股、美股都過了 5 個交易日，農曆年連假才不會誤報)
 # （earn_us_raw、ks_live 的 made 每次建頁都會重寫，抓不到也一樣，所以看裡面資料自己的日期）
 OTHER = {"ytd_us.json": ("今年美股表", lambda d: d.get("data_last"), 14), "ussx_fin.json": ("美股個股季報", lambda d: d.get("made"), 13),
          "earn_us_raw.json": ("美股財報季資料", lambda d: _mid(x.get("at") for x in (d.get("s") or {}).values()), 8),
-         "ks_live.json": ("策略熔斷", lambda d: min((max(x["d"]) for x in (d.get("ser") or {}).values() if x.get("d")), default=None), 8),
+         "ks_live.json": ("策略熔斷", lambda d: min((max(x["d"]) for x in (d.get("ser") or {}).values() if x.get("d")), default=None), "td5"),
+         "unitchg.json": ("減資與面額變更表", lambda d: min((str(v)[:10] for v in (d.get("at") or {}).values()), default=None), 5),
          "sxlive.json": ("新飆股前瞻記錄", lambda d: d.get("last"), 13)}
 # 一個檔裡好幾個市場各抓各的：分開看
 SPLIT = {"fwd_agg": {"tw": "台股分析師預估", "spx": "美股分析師預估"}}
@@ -85,11 +86,11 @@ def period_end(k: str) -> date | None:
         return None
 
 
-def missed(last: date, today: date, kind: str) -> int:
-    """last 之後、昨天以前有幾個交易日（到 TD 就不再數）。休市表讀不到的日子當平日。"""
+def missed(last: date, today: date, kind: str, cap: int = TD) -> int:
+    """last 之後、昨天以前有幾個交易日（到 cap 就不再數）。休市表讀不到的日子當平日。"""
     from .. import twholidays, usnews
     n, d = 0, last + timedelta(days=1)
-    while d < today and n < TD:
+    while d < today and n < cap:
         shut = d.weekday() >= 5 or (d in usnews._US_MKT_HOLIDAYS if kind == "us" else twholidays.is_closed(d))
         n += not shut
         d += timedelta(days=1)
@@ -123,7 +124,7 @@ def check(now) -> list[list[str]]:
     for f, (nm, get, lim) in OTHER.items():
         v = get(store.read_json(f, {}) or {})
         e = period_end(v) if v else None
-        if e is None or (today - e).days > lim:
+        if e is None or (min(missed(e, today, k, 5) for k in ("tw", "us")) >= 5 if lim == "td5" else (today - e).days > lim):
             out.append([f, nm, str(v or "—")[:10]])
     return out
 

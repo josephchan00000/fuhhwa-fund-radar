@@ -381,27 +381,19 @@ def twcal() -> None:
 
 
 def capred() -> None:
-    """減資恢復買賣參考價、變更面額參考價（證交所、櫃買）：哪個網址有、欄名、2026-06 起的每一列。"""
-    from arm.lab import market
-    T, P = "https://www.twse.com.tw/rwd/zh/", "https://www.tpex.org.tw/"
-    for nm, url in (
-            ("上市減資", T + "reducation/TWTAUU?startDate=20260601&endDate=20261222&response=json"),
-            ("上市面額", T + "change/TWTB8U?startDate=20260601&endDate=20261222&response=json"),
-            ("上櫃減資 新站", P + "www/zh-tw/bulletin/revivt?startDate=2026/06/01&endDate=2026/12/22&response=json"),
-            ("上櫃減資 舊站", P + "web/stock/exright/revivt/revivt_result.php?l=zh-tw&d=115/06/01&ed=115/12/22&o=json"),
-            ("上櫃面額 新站", P + "www/zh-tw/bulletin/pvChgRslt?startDate=2026/06/01&endDate=2026/12/22&response=json"),
-            ("上櫃面額 舊站", P + "web/bulletin/parvaluechg/rslt_result.php?l=zh-tw&d=115/06/01&ed=115/12/22&o=json")):
-        doc = market._quick_json(url, nm)
-        if not isinstance(doc, dict):
-            print(f"[capred] {nm} ✗", str(doc)[:120])
-            continue
-        tb = [doc] if doc.get("data") else (doc.get("tables") or [])
-        print(f"[capred] {nm} 鍵 {list(doc)[:10]} stat={doc.get('stat')} 表 {len(tb)}")
-        for t in tb:
-            rows = t.get("data") or []
-            print("[capred]   欄", t.get("fields"), "列", len(rows))
-            for r in rows:
-                print("[capred]   ", str(r)[:230])
+    """減資、變更面額參考價：用正式的抓取程式抓一次，和落檔 data/lab/unitchg.json 逐筆比；另試只查今天、查到未來十天。"""
+    from datetime import timedelta
+
+    from arm import clock
+    from arm.lab import collect, market, store
+    t = clock.today_tw()
+    have = {tuple(r) for r in (store.read_json("unitchg.json", {}) or {}).get("rows") or []}
+    for k, (nm, *_) in enumerate(market.UNIT_SRC):
+        for a, b in ((collect.UNIT_FROM, t.isoformat()), (t.isoformat(), t.isoformat()), (t.isoformat(), (t + timedelta(days=10)).isoformat())):
+            r = market.fetch_units(k, a, b)
+            print(f"[capred] {nm} {a}～{b}：", "✗" if r is None else f"{len(r)} 筆", "" if a != collect.UNIT_FROM or r is None else
+                  f"落檔沒有的 {[x for x in r if (*x, k) not in have]}、多出來的 {[x for x in have if x[4] == k and list(x[:4]) not in r]}",
+                  r if r and a != collect.UNIT_FROM else "")
 
 
 def mopsrev() -> None:

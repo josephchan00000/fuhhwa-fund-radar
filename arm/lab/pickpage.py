@@ -568,6 +568,9 @@ def boom_box(P: dict) -> dict | None:
     rec = not K.get("trial") and P.get("wk") == K.get("d") and P.get("buy")   # 正式名單、那本帳已經照它排好要買的
     fill = {x["c"] for x in P.get("buy") or [] if x.get("fill")}
     free = slots - (len(held) - len(sell))
+    last = K.get("last") or P.get("d")
+    nx = PC.next_day("tw", K["d"]) if K.get("d") else None
+    old = not K.get("trial") and not rec and bool(nx and last and nx <= last)   # 那份名單的買進日已經過了（這一週的還沒算出來）：不能再叫人買
     rows, k = [], 0
     for r in K["rows"]:
         c = r["c"]
@@ -575,18 +578,19 @@ def boom_box(P: dict) -> dict | None:
             stt = "h"
         elif rec:
             stt = "b" if c in fill else "w"
+        elif old:
+            stt = "w"
         else:
             stt = "b" if k < free else "w"
             k += 1
         rows.append([c, r.get("n") or c, r.get("rs"), r.get("wk") or 1, "；".join(r.get("why") or []), r.get("px"), stt])
     from datetime import date, timedelta
-    last = K.get("last") or P.get("d")
     d0 = (date.fromisoformat(last) - timedelta(days=240)).isoformat()
     d1 = (date.fromisoformat(last) + timedelta(days=200)).isoformat()
     a, b, hol = _tw_days(d0, d1)
-    nx = PC.next_day("tw", K["d"]) if K.get("d") else None
     return {"d": K.get("d"), "last": last, "trial": bool(K.get("trial")), "fix": P.get("next_wk") if K.get("trial") else None,
             "buyd": PC.next_day("tw", P["next_wk"]) if K.get("trial") and P.get("next_wk") else nx, "top": slots, "free": free,
+            "past": old, "wait": "、".join(P.get("wait") or []) if old else "",
             "rows": rows, "hold": [[h["c"], h.get("n") or h["c"], h.get("out"), bool(h.get("sell"))] for h in P.get("hold") or []],
             "hr": {h["c"]: round(h["r"], 4) for h in P.get("hold") or [] if h.get("r") is not None},
             "px": K.get("px") or {}, "td": [a, b, hol], "hn": P.get("hold_n") or 60}
@@ -607,6 +611,10 @@ def _todo_box(P: dict, X: dict | None) -> str:
             if b and X.get("buyd"):
                 lines.append((f'{_mdw(X["buyd"])}開盤', f'<b class="up">買 {len(b)} 檔</b>（照 {_md(X["last"])} 收盤試算）：'
                               + "、".join(_e(r[1]) for r in b)))
+        elif X.get("past"):
+            fri = P.get("wk_today") and X.get("wait")
+            lines.append((f'{_mdw(X["last"])}收盤' if fri else "", (f'名單等{_e(X["wait"])}到齊才定案' if X.get("wait") else "這一週的名單還沒算出來")
+                          + (f'，最晚 {_mdw(P["next"])}早上' if fri and P.get("next") else "") + f'；下面先列 {_md(X["d"])} 那份，買進的日子已經過了'))
         elif b and X.get("buyd"):
             lines.append((f'{_mdw(X["buyd"])}開盤', f'<b class="up">買 {len(b)} 檔</b>（{_md(X["d"])} 的名單）：' + "、".join(_e(r[1]) for r in b)))
         elif X.get("free", 0) <= 0:
@@ -1302,9 +1310,9 @@ function pkSlots(X){const R=X.rows||[],B=R.filter(r=>r[6]==='b'),HL=X.hold||[],t
   const cells=K.map(h=>cell('h',h[0],h[1],h[2]?`${pkMd(h[2])} 賣`:'拿著',HR[h[0]]))      /* 手機一格約 70px：字要短；拿著的多一行買進後漲跌 */
     .concat(B.map(r=>cell('b',r[0],r[1],X.buyd?`${pkMd(X.buyd)} ${X.trial?'會買':'開盤買'}`:'會買')),Array.from({length:emp},()=>cell('e','','','空')));
   let t;
-  if(!K.length&&!SL.length)t=B.length?`<b>從現金開始</b>：${buy} ${B.length} 檔，每檔約 1/${top} 的錢。`:'從現金開始，這次沒有要買的。';
+  if(!K.length&&!SL.length)t=B.length?`<b>從現金開始</b>：${buy} ${B.length} 檔，每檔約 1/${top} 的錢。`:X.past?'從現金開始，等這一週的名單。':'從現金開始，這次沒有要買的。';
   else{t=[K.length?`<b>拿著 ${K.length} 檔</b>`:'',SL.length?`${SL[0][2]?pkMdw(SL[0][2]):''}開盤賣 ${SL.map(h=>esc(h[1])).join('、')}（抱滿 ${hn} 個交易日）`:'',
-      X.free>0?`<b>空 ${X.free} 格</b>：${B.length?`${buy} ${B.length} 檔`:'這次沒有要買的'}`:'<b>沒有空格</b>，這次不買'].filter(x=>x).join('・')+'。';
+      X.free>0?`<b>空 ${X.free} 格</b>：${B.length?`${buy} ${B.length} 檔`:X.past?'等這一週的名單':'這次沒有要買的'}`:'<b>沒有空格</b>，這次不買'].filter(x=>x).join('・')+'。';
     if(K.length&&K[0][2])t+=`下一次有空格：${pkMdw(K[0][2])}開盤賣 ${esc(K[0][1])}（抱滿 ${hn} 個交易日）。`;}
   return `<div class=pkslots>${cells.join('')}</div><div class=pksltx>${t}</div>`;}
 /* 照規則排隊：順序就是 boom_box 的列（上名單週數少的先、週數一樣比強度）。還在名單上、已經拿著的放最上面一段、不占號碼；
@@ -1314,7 +1322,7 @@ function pkBxDraw(){const box=$('#pkbx'),X=pkBx();if(!box||!X)return;const R=X.r
   const nw={};Q.forEach(r=>{nw[r[3]]=(nw[r[3]]||0)+1;});
   const lo=B.length?Math.min(...B.map(r=>r[2]==null?1e9:r[2])):null,S2=lo==null?[]:Q.slice(cut).filter(r=>r[2]!=null&&r[2]>lo);
   const ex=S2.slice().sort((a,b)=>b[2]-a[2]).slice(0,3).map(r=>`${esc(r[1])}（強度 ${f(r[2],0)}、第 ${r[3]} 週）`);
-  const cutRow=`<tr class=pkcut><td colspan=5><b>${B.length?(B.length>=top?`${top} 格買滿`:`空的 ${B.length} 格買滿`):X.free>0?'這次沒有要買的':`${top} 格都拿著`}：以下${X.trial?'照試算':''}這次不買。</b>`+
+  const cutRow=`<tr class=pkcut><td colspan=5><b>${B.length?(B.length>=top?`${top} 格買滿`:`空的 ${B.length} 格買滿`):X.past&&X.free>0?`這是 ${pkMd(X.d)} 的名單`:X.free>0?'這次沒有要買的':`${top} 格都拿著`}：以下${X.trial?'照試算':''}這次不買。</b>`+
     `等拿著的股票抱滿 ${hn} 個交易日賣掉、空出格子，下一份名單重新排。`+
     (S2.length?`<span class=pkcw>強度比買進的還高、但上名單比較久的有 ${S2.length} 檔，所以排在後面：${ex.join('、')}${S2.length>3?'等':''}。</span>`:'')+'</td></tr>';
   let h='',g=null;

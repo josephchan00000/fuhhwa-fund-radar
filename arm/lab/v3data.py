@@ -421,28 +421,42 @@ FS_PARTS = ("is_sii", "is_otc", "bs_sii", "bs_otc", "cf_sii", "cf_otc")
 FS_MIN = 200                       # 一市場一季至少幾家才算抓到（同 EPS）
 FS_RE = ((2, 7), (14, 45))         # 法定期限後第 2～7 天、第 14～45 天各再抓一次（補晚報的公司）；2026-11-20 加第一段：
                                    # 期限隔天抓的表常常少一截（2026Q3 上市少 68 家，金控、國巨、致茂、貿聯都在裡面），等兩週太久
+FS_FULL = 0.97                     # 一張表的公司數到前一季的這個比例＝到齊（名單用的 sxlive.FULL 是 0.95，這裡嚴一點）
 FS_FLOW = ("rev", "cogs", "gp", "opex", "op", "nonop", "pti", "tax", "ni", "nip", "eps",
            "ocf", "icf", "ffc")      # 損益、現金流量：當年累計 → 單季要相減
 QEND = {1: "03-31", 2: "06-30", 3: "09-30", 4: "12-31"}
 
 
 def _fs_todo(today: str) -> list[tuple[int, int, str]]:
-    """要抓的 (年, 季, 部件)：法定期限已過而沒有的；期限後 2～7 天、14～45 天兩段裡還沒補抓過的。新的季先抓。"""
+    """要抓的 (年, 季, 部件)：法定期限已過而沒有的；期限後 2～7 天、14～45 天兩段裡還沒補抓過的；45 天內公司數還不到前一季的
+    FS_FULL＝每天再抓一次。新的季先抓。期限遇假日順延到下一個交易日，天數從順延後那天起算（2027 年 5/15、8/14 是週六：
+    照原本的日期算，週一抓的第一份就落在「第 2 天」，要等兩週才補抓）。"""
     from datetime import date, timedelta
+
+    from .. import twholidays
     from .packtest import deadline
     out = []
+
+    def due(y: int, q: int) -> date:
+        d = date.fromisoformat(deadline(f"{y}-{QEND[q]}"))
+        while d.weekday() >= 5 or twholidays.is_closed(d):
+            d += timedelta(days=1)
+        return d
     for y, q in sorted(_quarters_due(), reverse=True):
         if y < 2013:
             continue
         doc = store.read("fsq", f"{y}Q{q}") or {}
         at = doc.get("at") or {}
-        dl = deadline(f"{y}-{QEND[q]}")
-        wins = [((date.fromisoformat(dl) + timedelta(days=a)).isoformat(), (date.fromisoformat(dl) + timedelta(days=b)).isoformat())
-                for a, b in FS_RE]
+        dl = due(y, q)
+        wins = [((dl + timedelta(days=a)).isoformat(), (dl + timedelta(days=b)).isoformat()) for a, b in FS_RE]
+        near = today <= wins[-1][1]
+        old = (store.read("fsq", f"{y - (q == 1)}Q{(q + 2) % 4 + 1}") or {}) if near else {}
         for p in FS_PARTS:
             if not doc.get(p):
                 out.append((y, q, p))
             elif any(lo <= today <= hi and (at.get(p) or "") < lo for lo, hi in wins):     # 每一段各補抓一次
+                out.append((y, q, p))
+            elif near and len(doc[p]) < FS_FULL * len(old.get(p) or {}) and (at.get(p) or "") < today:
                 out.append((y, q, p))
     return out
 

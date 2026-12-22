@@ -52,6 +52,17 @@ def test_known_outages_are_caught_and_normal_lag_is_not():
     assert not W.is_late("不認得的檔", "2020-01-01", date(2026, 12, 22))
 
 
+def test_kill_switch_file_over_the_lunar_new_year(monkeypatch):
+    """2027-02-01 是年前最後一個交易日、2/11 才開市：不能報「策略熔斷停住」；真的停住還是要報。"""
+    real = W.store.read_json
+    at = lambda d: (lambda f, x=None: {"ser": {"tw_v3l": {"d": [d]}}} if f == "ks_live.json" else real(f, x))   # noqa: E731
+    hit = lambda now: "ks_live.json" in [x[0] for x in W.check(now)]                      # noqa: E731
+    monkeypatch.setattr(W.store, "read_json", at("2027-02-01"))
+    assert not hit(datetime(2027, 2, 11, 7)) and not hit(datetime(2027, 2, 12, 7)) and hit(datetime(2027, 2, 24, 7))
+    monkeypatch.setattr(W.store, "read_json", at("2026-12-22"))
+    assert not hit(datetime(2026, 12, 29, 7)) and hit(datetime(2027, 1, 5, 7))
+
+
 def test_push_line_only_new_ones_and_last_day_of_the_week():
     a, b = ["us_claims", "美國失業救濟金", "2026-12-05"], ["us_m2", "美國 M2", "2026-09"]
     assert W.push_line(None, None, "2026-12-22") is None and W.push_line([a], [a], "2026-12-22") is None

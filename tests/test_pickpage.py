@@ -162,6 +162,14 @@ def test_boom_box_trial_statuses_and_card_sections():
     P2 = dict(P, hold=[{"c": f"{9000 + i}", "n": "x", "sell": False, "out": "2026-12-01"} for i in range(7)])     # 7 格滿了：只剩 1 格
     X2 = PP.boom_box(P2)
     assert [r[6] for r in X2["rows"]] == ["b", "w", "w", "w"] and X2["hold"][0] == ["9000", "x", "2026-12-01", False] and len(X2["hold"]) == 7
+    wait = {**P, "d": "2026-12-11", "next": "2026-12-14", "next_wk": "2026-12-18", "wk_today": True, "wait": ["11 月營收"],     # 這一週的名單在等營收
+            "pick": {**P["pick"], "trial": False, "d": "2026-12-04", "last": "2026-12-11"}}
+    X3 = PP.boom_box(wait)
+    assert X3["past"] and {r[6] for r in X3["rows"]} <= {"h", "w"}                                                 # 12/7 已經過了：不能叫人去買
+    t3 = PP._todo_box(wait, X3)
+    assert "名單等11 月營收到齊才定案，最晚 12/14（一）早上" in t3 and "買 " not in t3 and "12/7" not in t3
+    X4 = PP.boom_box({**wait, "d": "2026-12-04", "wait": None, "pick": {**wait["pick"], "last": "2026-12-04"}})       # 名單當天晚上：照常列下週一要買的
+    assert not X4["past"] and X4["buyd"] == "2026-12-07" and "b" in {r[6] for r in X4["rows"]}
     V = PP.tw_view({"adv": _A(), "n8": P}, {"R": {}}, today="2026-10-28")
     from arm.lab import eqqueue as Q                    # 個股報告每天晚上那班讀同一份事件（10/30 名單改 7 欄時，舊的讀法漏改過一次）
     page = "const D=" + json.dumps({"pick": {"tw": V}}, ensure_ascii=False, separators=(",", ":")) + ";"

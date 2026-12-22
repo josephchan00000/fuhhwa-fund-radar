@@ -511,6 +511,65 @@ def test_share_unit_changes_are_not_returns():
     assert bt3d._unit_jumps(d, d, d, [True, False, False])                                    # Yahoo 價接官方價那天：單位不同
 
 
+def test_missing_official_files_are_not_a_halt():
+    """官方收盤檔缺三天（2026-07-29～31 有過）：那幾天照跌停一路跌下來是真的跌，不能當成減資。"""
+    from arm.lab import bt3d
+    c = [10.0, 10.0, None, None, None, 8.2, 8.1]
+    no = [False] * 7
+    assert bt3d._unit_jumps(c, c, c, no, [True] * 7) and bt3d._unit_jumps(c, c, c, no, [True, True, False, False, False, True, True]) is None
+
+
+def test_official_reference_price_converts_capital_reductions(tmp_path, monkeypatch):
+    """減資、變更面額照官方恢復買賣參考價換算：益航 10/05 5.91 → 參考價 7.06 → 收 6.45 是 −8.6%，不是 +9.1%。
+    停牌前收盤對不上的不用；Yahoo 那段看哪一種和官方價接得起來（多半已換算、6949 沒有）。"""
+    from arm.lab import packtest as PT, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.91, 7.06, 0]]})
+    U = PT.units()
+    assert U["2601"][0][0] == "2026-10-05"
+    cal = ["2026-09-18", "2026-09-21", "2026-09-22", "2026-09-23", "2026-10-02", "2026-10-05", "2026-10-06"]
+    raw = [5.8, 5.9, 5.91, None, None, 6.45, 6.5]
+    m = 7.06 / 5.91
+    no = [False] * 7
+    M = PT._unit_mul(cal, raw, no, U["2601"], "")
+    assert M == pytest.approx([m] * 5 + [1.0] * 2) and raw[5] / (raw[2] * M[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
+    assert PT._unit_mul(cal, [x and x * 1.05 for x in raw], no, U["2601"], "") is None       # 停牌前收盤對不上
+    assert PT._unit_mul(cal[:5], raw[:5], no[:5], U["2601"], "") is None                    # 還沒恢復買賣
+    yh = [True, True] + [False] * 5
+    done = [5.8 * m, 5.9 * m] + raw[2:]                                                     # Yahoo 那兩天已經換算過
+    assert PT._unit_mul(cal, done, yh, U["2601"], "2026-10-13")[:3] == pytest.approx([1.0, 1.0, m])
+    assert PT._unit_mul(cal, raw, yh, U["2601"], "2026-10-13")[:3] == pytest.approx([m, m, m])
+
+
+def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):
+    from datetime import datetime
+    from arm.lab import collect, market, store
+    tw = {"stat": "OK", "fields": ["恢復買賣日期", "股票代號", "名稱", "停止買賣前收盤價格", "恢復買賣參考價", "漲停價格", "除權參考價"],
+          "data": [["115/12/18", "6108", "競國", "33.60", "43.71", "48.05", "--"]]}
+    tp = {"stat": "ok", "tables": [{"fields": ["恢復買賣日期", "股票代號", "名稱", "最後交易日之收盤價格", "減資恢復買賣開始日參考價格", "除權參考價"],
+                                    "data": [["1151019", "6173", "信昌電", "1,284.00", "301.49", "0.00"]]}]}
+    assert market.parse_units(tw) == [["2026-12-18", "6108", 33.6, 43.71]] and market.parse_units(tp) == [["2026-10-19", "6173", 1284.0, 301.49]]
+    assert market.parse_units({"fields": ["日期"], "data": []}) is None                      # 表頭變了：當成抓不到，不當成沒有
+    monkeypatch.setattr(market, "_quick_json", lambda u, w: {"stat": "很抱歉，沒有符合條件的資料!"})
+    assert market.fetch_units(0, "2026-12-01", "2026-12-22") == []
+    monkeypatch.setattr(market, "_quick_json", lambda u, w: None)
+    assert market.fetch_units(0, "2026-12-01", "2026-12-22") is None
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    ask = []
+
+    def fetch(k, a, b):
+        ask.append((k, a, b))
+        return {0: [["2026-12-18", "6108", 33.6, 43.71]], 2: [["2026-10-19", "6173", 284.0, 301.49]]}.get(k, [] if k == 1 else None)
+    assert collect.update_units(datetime(2026, 12, 22, 16), fetch) == 2 and {x[1] for x in ask} == {collect.UNIT_FROM}
+    doc = store.read_json("unitchg.json")
+    assert [r[1] for r in doc["rows"]] == ["6173", "6108"] and set(doc["at"]) == {"0", "1", "2"}      # 第 3 張抓不到：下一班再抓、不記時間
+    ask.clear()
+    collect.update_units(datetime(2026, 12, 22, 17), fetch)
+    assert [x[0] for x in ask] == [3]                                                      # 同一個時段不重抓
+    collect.update_units(datetime(2026, 12, 23, 9), lambda k, a, b: [])
+    assert store.read_json("unitchg.json")["rows"] == doc["rows"]                           # 整段突然變成沒有：沿用
+
+
 def test_trial_waits_for_both_boards_and_the_index(tmp_path, monkeypatch):
     """最後一天只有上市或上櫃一邊的報價、或對照的指數還沒到：先不記（只增不改，記錯就改不回來）。"""
     from arm.lab import analyze, bt3d, v3live

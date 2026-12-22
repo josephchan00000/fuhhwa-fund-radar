@@ -103,6 +103,7 @@ def context(DL) -> dict:
 #   不重記的話，12/18 起幾乎每一檔都被當成「新上名單」，N8 先買的順序會錯（到 12/22 為止 N8 八格都滿、沒有買賣受影響）。
 REDO = {"2026-12-11"}
 FULL = 0.95                           # 一個月（季）的公司數到前一期的這個比例＝到齊
+Q_KEYS = ("rev", "op", "nip", "eps", "eqp")   # 季報分三張表抓（每股盈餘、損益、資產負債），每一種欄位都要到齊
 
 
 def lacking(ctx: dict, j: int) -> list[str]:
@@ -116,7 +117,8 @@ def lacking(ctx: dict, j: int) -> list[str]:
     out = []
     if ym and k >= 1 and sum(ym in f.rv for f in fs) < FULL * sum(ctx["rf"][k - 1][1] in f.rv for f in fs):
         out.append(f"{int(ym[5:7])} 月營收")
-    if q and sum(q in f.fq for f in fs) < FULL * sum(SX.qprev(q) in f.fq for f in fs):
+    n = lambda q, k: sum((f.fq.get(q) or {}).get(k) is not None for f in fs)   # noqa: E731
+    if q and any(n(q, k) < FULL * n(SX.qprev(q), k) for k in Q_KEYS):
         out.append(f"第 {int(q[5:7]) // 3} 季財報")
     return out
 
@@ -242,32 +244,40 @@ def absorbed(cal: list[str], basis: list | None, close: list, d: str) -> bool:
     """除權息日 d 那一跳是不是已經被頁面價格的口徑連續化（packtest._basis：相鄰收盤差 1.8 倍以上就把更早的價格換算）吃掉了。
     大比例配股或分割（例 2026-08-14 世紀 5314、2026-09-02 緯穎 6669）會這樣；再乘一次除權倍數＝還原兩次，
     持有跨過那天的部位會被算成漲好幾倍（2026-10-29 接手 N8B 時發現）。"""
+    return jump_at(cal, basis, close, d) is not None
+
+
+def jump_at(cal: list[str], basis: list | None, close: list, d: str) -> float | None:
+    """absorbed 的那一跳是幾倍（前一個有價日 ÷ 那天，都是當時的價格）；那天沒有被連續化＝None。"""
     if not basis:
-        return False
+        return None
     ie = next((i for i, x in enumerate(cal) if x >= d), None)
     if not ie:
-        return False
+        return None
     jp = next((i for i in range(ie - 1, -1, -1) if close[i] is not None), None)
-    return jp is not None and abs(basis[jp] / basis[ie] - 1) > 1e-9
+    return basis[jp] / basis[ie] if jp is not None and abs(basis[jp] / basis[ie] - 1) > 1e-9 else None
 
 
 def panel(ctx: dict, codes, ev: dict | None = None) -> dict:
-    """codes 的引擎欄位（頁面同一份價量 × 官方除權息還原倍數）。av＝頁面的 20 日均成交值（同 superx 合格判斷）。
-    已經被口徑連續化換算過的除權息（absorbed）不再乘。"""
+    """codes 的引擎欄位：含息價和試用紀錄同一套算法（bt3d.tr_series：除權息、減資、變更面額），f＝含息價 ÷ 當時的成交價
+    （股數、買進價照當時的價格算）。av＝頁面的 20 日均成交值（同 superx 合格判斷）。
+    2026-12-22 以前沒有換算減資：A 帳柏承 12/21 恢復買賣記成 +13.6%，照官方參考價是 −9.8%。"""
     from . import bt3d
     from . import packtest as PT
     P = ctx["P"]
     cal = P.cal
     ev = bt3d.events() if ev is None else ev
-    bas = getattr(P, "basis", {}) or {}
+    offd = bt3d._official(P) if getattr(P, "D", None) is not None else None
     out = {}
     for c in codes:
-        s = P.s.get(c)
-        if not s:
+        if not P.s.get(c):
             continue
-        F = bt3d.factor_events(cal, [(d, f) for d, f, _ in ev.get(c) or [] if not absorbed(cal, bas.get(c), s["c"], d)])
-        adj = [[None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")]
-        out[c] = series(*adj, F, P.liq.get(c) or [None] * len(cal), PT._rmean(s["v"], 20, 1))
+        s, F = bt3d.tr_series(P, c, ev.get(c) or [], offd)
+        K = (getattr(P, "mul", None) or {}).get(c)
+        F = [(F[i] if F else 1.0) * (K[i] if K else 1.0) for i in range(len(cal))]
+        out[c] = series(s["o"], s["h"], s["l"], s["c"], F, P.liq.get(c) or [None] * len(cal), PT._rmean(P.s[c]["v"], 20, 1))
+        if K:
+            out[c]["m"] = {i: x for i, x in enumerate(K) if x != 1.0}     # 這幾天的價格換算過單位
     return out
 
 
@@ -378,7 +388,11 @@ class Book:
         for p in seed.get("pos") or []:
             c = p["c"]
             ei, si = ix[p["ent"]], ix[p["sig"]]
-            k = p["sh"] / self.px[c]["f"][ei]
+            q = self.px[c]
+            f, m = q["f"][ei], (q.get("m") or {}).get(ei)
+            if m and p.get("epx") and abs(p["epx"] - _raw(q, "o", ei) * m) < abs(p["epx"] - _raw(q, "o", ei)):
+                f /= m                                     # 那一份的股數、買進價已經換成分割後的單位（N8B 的緯穎）
+            k = p["sh"] / f
             cl = self.px[c]["c"][i] if _ok(self.px[c]["c"][i]) else self.px[c]["cff"][i]
             self.pos[c] = {"k": k, "sh": p["sh"], "ei": ei, "si": si, "epx": p.get("epx"), "cin": p["cin"],
                            "pend": p.get("pend"), "v0": k * cl}
@@ -1023,6 +1037,8 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
                 wd = max((d for d, w in W.items() if S.LIST_BOOK in w and d <= last), default=None)
                 cur, cur_d = ((W[wd][S.LIST_BOOK], wd) if wd else ([], None))
                 cw = ((W.get(wd) or {}).get("why") or {}).get(S.LIST_BOOK) or {} if wd else {}
+            if last not in week_ends(last, last) or not (W.get(last) or {}).get(S.LIST_BOOK):
+                n8["wait"] = lacking(ctx, ix[last]) or None   # 選股頁：名單在等哪一份資料
             if cur_d:
                 n8["pick"] = pick_state(ctx, last, W, cur, cur_d, bool(tfull), rules_for(int(cur_d[:4]), S.LIST_BOOK, R),
                                         cw, nm, hist)

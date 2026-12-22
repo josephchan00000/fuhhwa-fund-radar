@@ -183,7 +183,8 @@ def test_week_ends_follow_the_official_holidays():
 def test_list_waits_until_the_month_revenue_is_complete():
     """2026-12-11 的名單是 11 月營收還沒進來時記的：7 檔，到齊後算 57 檔。沒到齊、或只有一邊的，都要看得出來。"""
     from types import SimpleNamespace as NS
-    F = lambda a, b: NS(rv={m: 1 for m in a}, fq={q: 1 for q in b})                       # noqa: E731
+    row = {k: 1.0 for k in L.Q_KEYS}
+    F = lambda a, b: NS(rv={m: 1 for m in a}, fq={q: row for q in b})                     # noqa: E731
     ctx = {"rf": [(10, "2026-10"), (30, "2026-11")], "qitems": [(15, "2026-09-30")]}
     q = ["2026-06-30", "2026-09-30"]
     full = [F(["2026-10", "2026-11"], q)] * 100
@@ -193,6 +194,9 @@ def test_list_waits_until_the_month_revenue_is_complete():
     assert L.lacking({**ctx, "funds": dict(enumerate(half))}, 29) == []                    # 那個月還沒到公告期限：不用等
     old = [F(["2026-10", "2026-11"], q[:1])] * 100
     assert L.lacking({**ctx, "funds": dict(enumerate(old))}, 31) == ["第 3 季財報"]
+    for part in ({"eps": 1.0}, {"eqp": 1.0}):                                              # 三張表分開抓：只到每股盈餘或資產負債也是沒到齊
+        one = [NS(rv={"2026-10": 1, "2026-11": 1}, fq={q[0]: row, q[1]: part})] * 100
+        assert L.lacking({**ctx, "funds": dict(enumerate(one))}, 31) == ["第 3 季財報"]
 
 
 def test_redo_keeps_the_first_version():
@@ -638,7 +642,8 @@ def test_why_text_uses_plain_words():
 
 
 def test_panel_skips_dividend_events_already_absorbed_by_the_page_basis():
-    """大比例配股（相鄰收盤差 1.8 倍以上）頁面價格已經換算成現在的單位；panel 不能再乘一次除權倍數（2026-10-29：緯穎 9/2、世紀 8/14）。"""
+    """大比例配股（相鄰收盤差 1.8 倍以上）頁面價格已經換算成現在的單位；panel 不能再乘一次除權倍數（2026-10-29：緯穎 9/2、世紀 8/14），
+    那一天的漲跌照官方參考價算（2026-12-22：原本固定記 0）；f 照舊是「含息價 ÷ 當時的成交價」。"""
     from arm.lab import packtest as PT
     cal = ["2026-08-27", "2026-08-28", "2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03"]
     raw = [7000.0, 7100.0, None, 7800.0, 2610.0, 2700.0]
@@ -651,12 +656,19 @@ def test_panel_skips_dividend_events_already_absorbed_by_the_page_basis():
     P.s = {"6669": {"o": adj, "h": adj, "l": adj, "c": adj, "v": [1.0] * 6}, "1101": {"o": adj, "h": adj, "l": adj, "c": adj,
                                                                                         "v": [1.0] * 6}}
     P.liq = {}
-    P.basis = {"6669": F}
+    P.basis, P.mul = {"6669": F}, {"6669": [1 / f for f in F]}
     ev = {"6669": [("2026-09-02", 0.3353, None)], "1101": [("2026-09-02", 0.3353, None)]}
     assert L.absorbed(cal, F, adj, "2026-09-02") and not L.absorbed(cal, F, adj, "2026-08-28")
     assert not L.absorbed(cal, None, adj, "2026-09-02")
     px = L.panel({"P": P}, ["6669", "1101"], ev)
-    assert px["6669"]["f"][0] == 1.0 and px["6669"]["c"][0] == pytest.approx(7000 * 2610 / 7800)   # 只換算一次
+    c = px["6669"]["c"]
+    assert c[0] == pytest.approx(7000 * 0.3353) and px["6669"]["f"][0] == pytest.approx(0.3353)   # 只換算一次、買進價是當時的
+    assert c[4] / c[3] == pytest.approx(2610 / (7800 * 0.3353))
+    bk = L.Book(px, 6)                                                                          # 接手的股數、買進價是換算後的單位：不能再除一次
+    v = bk.take({"cash": 0, "pos": [{"c": "6669", "ent": cal[0], "sig": cal[0], "sh": 3000.0, "epx": 7000 * 2610 / 7800, "cin": 1.0}]}, cal, 3)
+    assert v == pytest.approx(3000 * 2610, rel=0.002)
+    v = bk.take({"cash": 0, "pos": [{"c": "6669", "ent": cal[0], "sig": cal[0], "sh": 1000.0, "epx": 7000.0, "cin": 1.0}]}, cal, 3)
+    assert v == pytest.approx(1000 * 7800)
     assert px["1101"]["f"][0] == pytest.approx(0.3353)                                         # 沒有口徑資料的照舊乘
 
 

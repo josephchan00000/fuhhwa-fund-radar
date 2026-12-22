@@ -29,12 +29,22 @@ def main() -> None:
         except Exception:                                 # noqa: BLE001
             ref = None
         collect.update_extra_etfs(ref)
+        try:                                              # 這一班週末也跑：公告期限剛好是週五時，名單等的月營收不必等到下週一
+            want = collect._rev_want(clock.today_tw())
+            if want and not collect.rev_full(want):
+                collect.update_revenue()
+        except Exception as e:                            # noqa: BLE001
+            print(f"[lab] 月營收失敗：{e}")
     if "--pos-only" in sys.argv[1:] or "--extra" in sys.argv[1:]:
         return
     today = clock.today_tw()
     days = collect.candidate_days(today, RECENT_CAL_DAYS)
     st = collect.fill_market(days, lambda d: list(market.ALL_PARTS), budget_s=240, today=today)
     print(f"[lab] 官方市場分片：{st}")
+    try:
+        print(f"[lab] 減資、變更面額參考價：新增或更新 {collect.update_units()} 筆")
+    except Exception as e:                                # noqa: BLE001
+        print(f"[lab] 減資、變更面額參考價失敗：{e}")
     try:
         collect.update_tdcc()
     except Exception as e:                                # noqa: BLE001

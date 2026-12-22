@@ -45,14 +45,14 @@ def test_mops_fills_the_board_that_has_not_turned_over(monkeypatch, tmp_path):
             market.REV_URLS[1]: [{"公司代號": "3081", "資料年月": "11511", "營業收入-當月營收": "2"}]}
     asked = []
 
-    def mops(mkt, y, m, k=0):
+    def mops(mkt, y, m, k=0, **kw):
         asked.append((mkt, y, m, k))
         return {"2330": [9.0, 1.0, 1.0]} if k == 0 else {"9105": [8.0, 1.0, 1.0]}
     monkeypatch.setattr(market, "get_bytes", lambda url, **k: json.dumps(rows[url]).encode())
     monkeypatch.setattr(market, "fetch_mops_rev", mops)
     monkeypatch.setattr(market, "log", lambda *a, **k: None)
     ym, out = market.fetch_revenue("2026-11")
-    assert ym == "2026-11" and out["2330"][0] == 9.0 and out["3081"][0] == 2.0 and asked == [("sii", 2026, 11, 0), ("sii", 2026, 11, 1)]
+    assert ym == "2026-11" and out["2330"][0] == 9.0 and out["3081"][0] == 2.0 and sorted(asked) == [("sii", 2026, 11, 0), ("sii", 2026, 11, 1)]
     assert collect._rev_want(date(2026, 12, 10)) is None and collect._rev_want(date(2026, 12, 11)) == "2026-11"
     assert collect._rev_want(date(2026, 10, 12)) is None and collect._rev_want(date(2026, 10, 13)) == "2026-09"      # 10/10 週六：期限順延到 10/12
     monkeypatch.setattr(store, "LAB", tmp_path)
