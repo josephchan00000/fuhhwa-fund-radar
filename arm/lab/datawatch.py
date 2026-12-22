@@ -34,18 +34,29 @@ DAYS = {"fwd_agg": ("分析師預估", 6), "ecb_dec": ("歐洲央行決議", 60)
         "cbcbank": ("央行銀行資料", 68), "exports": ("台灣出口", 68), "mmf": ("美國貨幣基金", 60), "money": ("台灣貨幣供給", 68),
         "ndc": ("景氣對策信號", 68), "ndc_first": ("景氣對策信號（首次公布）", 68), "orders": ("外銷訂單", 62), "pmi": ("台灣 PMI", 42),
         "sfbflow": ("外資淨匯入", 45), "taiexm": ("加權指數月均", 68), "twcap": ("上市總市值", 68), "twmgn": ("融資月資料", 68),
-        "twcpi": ("台灣物價", 46), "twgdp": ("台灣 GDP", 160), "twgdp_yoy": ("台灣 GDP 年增率", 160), "us_bls": ("美國就業與物價", 46),
-        "us_payems": ("美國非農就業", 46), "uscpi": ("美國 CPI", 50), "us_cli": ("OECD 領先指標", 50), "us_cp": ("美國企業獲利", 165),
+        "twcpi": ("台灣物價", 52), "twgdp": ("台灣 GDP", 160), "twgdp_yoy": ("台灣 GDP 年增率", 160), "us_bls": ("美國就業與物價", 46),
+        "us_payems": ("美國非農就業", 46), "uscpi": ("美國 CPI", 50), "us_cli": ("OECD 領先指標", 50), "us_cp": ("美國企業獲利", 190),
         "us_ebp": ("信用利差", 55), "us_ff49*": ("美股產業報酬", 80), "us_gdp": ("美國 GDP", 135), "us_m2": ("美國 M2", 70),
         "us_philly": ("費城聯準銀行製造業", 30), "us_shiller": ("Shiller 本益比", 45), "us_spf": ("專業預測者調查", 60),
         "us_tech_q": ("美國科技業獲利", 195), "us_tech_a": ("美國科技業獲利（年）", 640), "us_umich": ("密大消費者信心", 35),
         "us_wsts": ("全球半導體銷售", 82), "us_z1": ("美國資金流量表", 180)}
 # data/lab 底下另外幾份：檔名 → (名稱, 取最後一筆的欄位, 幾天)
-OTHER = {"ytd_us.json": ("今年美股表", "data_last", 14), "ussx_fin.json": ("美股個股季報", "made", 13),
-         "earn_us_raw.json": ("美股財報季資料", "made", 6), "ks_live.json": ("策略熔斷", "made", 6), "sxlive.json": ("新飆股前瞻記錄", "last", 13)}
+# （earn_us_raw、ks_live 的 made 每次建頁都會重寫，抓不到也一樣，所以看裡面資料自己的日期）
+OTHER = {"ytd_us.json": ("今年美股表", lambda d: d.get("data_last"), 14), "ussx_fin.json": ("美股個股季報", lambda d: d.get("made"), 13),
+         "earn_us_raw.json": ("美股財報季資料", lambda d: _mid(x.get("at") for x in (d.get("s") or {}).values()), 8),
+         "ks_live.json": ("策略熔斷", lambda d: min((max(x["d"]) for x in (d.get("ser") or {}).values() if x.get("d")), default=None), 8),
+         "sxlive.json": ("新飆股前瞻記錄", lambda d: d.get("last"), 13)}
+# 一個檔裡好幾個市場各抓各的：分開看
+SPLIT = {"fwd_agg": {"tw": "台股分析師預估", "spx": "美股分析師預估"}}
 # 不會再更新的歷史段、名單與設定（沒有「最後一天」可看）
 SKIP = {"taiex90", "us_cftc_big", "us_cftc_big_nq", "breadth_check", "calcons", "ins_members", "ins_state", "psy_cv", "psy_cv_drift",
         "reldates", "us_bls_cal", "_state", "_state_us"}
+
+
+def _mid(xs) -> str | None:
+    """中間那一筆：一兩家抓不到不算停住，一半以上停住才算。"""
+    xs = sorted(x for x in xs if x)
+    return xs[len(xs) // 2] if xs else None
 
 
 def rule(name: str) -> tuple[str, str, int] | None:
@@ -101,10 +112,16 @@ def check(now) -> list[list[str]]:
             continue
         d = HD.load(name)
         ks = [k for k, v in d.items() if v is not None and period_end(k)] if isinstance(d, dict) else []
-        if ks and is_late(name, max(ks), today):
-            out.append([name, rule(name)[0], max(ks)])
-    for f, (nm, key, lim) in OTHER.items():
-        v = (store.read_json(f, {}) or {}).get(key)
+        for part, nm in (SPLIT.get(name) or {None: None}).items():
+            xs = [k for k in ks if part is None or (d[k] or {}).get(part)]
+            if ks and is_late(name, max(xs, default="1900-01-01"), today):
+                out.append([name if part is None else f"{name}:{part}", nm or rule(name)[0], max(xs, default="—")])
+    from . import collect                                       # 月營收：過了公告期限還沒到齊（新飆股、月營收驚喜的名單要用）
+    want = collect._rev_want(today)
+    if want and not collect.rev_full(want):
+        out.append(["rev", f"{int(want[5:7])} 月營收", (store.dates("rev") or ["—"])[-1]])
+    for f, (nm, get, lim) in OTHER.items():
+        v = get(store.read_json(f, {}) or {})
         e = period_end(v) if v else None
         if e is None or (today - e).days > lim:
             out.append([f, nm, str(v or "—")[:10]])
@@ -116,10 +133,12 @@ def _d(k: str) -> str:
 
 
 def push_line(cur: list | None, prev: list | None, last: str) -> str | None:
-    """這天才停住的；一週最後一天（週五）把還沒好的全部再列一次。同名的（好幾份）只寫一次。"""
+    """這天才停住的；一週最後一個交易日把還沒好的全部再列一次。同名的（好幾份）只寫一次。"""
     if not cur:
         return None
     old = {x[0] for x in prev or []}
-    xs = cur if date.fromisoformat(last).weekday() == 4 else [x for x in cur if x[0] not in old]
+    from .strategy import trading_days_after
+    d = date.fromisoformat(last)                                # 下一個交易日已經是下一週＝這一天是這週最後一個交易日（12/24、12/31 都是週四）
+    xs = cur if date.fromisoformat(trading_days_after(last, 1)[0]).isocalendar()[:2] != d.isocalendar()[:2] else [x for x in cur if x[0] not in old]
     seen = list(dict.fromkeys(f"{x[1]}（停在 {_d(x[2])}）" for x in xs))
     return ("資料停住：" + "、".join(seen[:4]) + (f" 等 {len(seen)} 項" if len(seen) > 4 else "") + "，來源可能壞了，要修。") if seen else None

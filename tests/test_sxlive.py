@@ -180,6 +180,21 @@ def test_week_ends_follow_the_official_holidays():
     assert L.week_ends(S.START, S.START) == []                      # START 當天颱風休市：那一週不記（第一筆 10/30）
 
 
+def test_list_waits_until_the_month_revenue_is_complete():
+    """2026-12-11 的名單是 11 月營收還沒進來時記的：7 檔，到齊後算 57 檔。沒到齊、或只有一邊的，都要看得出來。"""
+    from types import SimpleNamespace as NS
+    F = lambda a, b: NS(rv={m: 1 for m in a}, fq={q: 1 for q in b})                       # noqa: E731
+    ctx = {"rf": [(10, "2026-10"), (30, "2026-11")], "qitems": [(15, "2026-09-30")]}
+    q = ["2026-06-30", "2026-09-30"]
+    full = [F(["2026-10", "2026-11"], q)] * 100
+    assert L.lacking({**ctx, "funds": dict(enumerate(full))}, 31) == []
+    half = full[:55] + [F(["2026-10"], q)] * 45
+    assert L.lacking({**ctx, "funds": dict(enumerate(half))}, 31) == ["11 月營收"]
+    assert L.lacking({**ctx, "funds": dict(enumerate(half))}, 29) == []                    # 那個月還沒到公告期限：不用等
+    old = [F(["2026-10", "2026-11"], q[:1])] * 100
+    assert L.lacking({**ctx, "funds": dict(enumerate(old))}, 31) == ["第 3 季財報"]
+
+
 def test_add_week_is_append_only_and_marks_late_books():
     W = {}
     assert L.add_week(W, "2027-01-08", {"R1": [["2330", 95]]}, "2027-01-08 15:40", "abc")

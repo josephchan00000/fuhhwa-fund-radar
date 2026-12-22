@@ -98,6 +98,25 @@ def context(DL) -> dict:
             "snaps": bt3d.month_end_caps(), "listed": set(lst)}
 
 
+FULL = 0.95                           # 一個月（季）的公司數到前一期的這個比例＝到齊
+
+
+def lacking(ctx: dict, j: int) -> list[str]:
+    """第 j 天的規則要用的那個月營收、那一季財報，有沒有還沒進來的（或只進來上市、上櫃一邊）→ ["11 月營收", …]；都到齊＝[]。
+    2026-12-11 那週的名單就是營收還沒進來時記的：只剩 7 檔，資料到齊後算是 57 檔。"""
+    from . import superx as SX
+    fs = list(ctx["funds"].values())
+    k = bisect.bisect_right([t for t, _ in ctx["rf"]], j) - 1
+    ym = ctx["rf"][k][1] if k >= 0 else None
+    q = SX.latest_q(ctx["qitems"], j)
+    out = []
+    if ym and k >= 1 and sum(ym in f.rv for f in fs) < FULL * sum(ctx["rf"][k - 1][1] in f.rv for f in fs):
+        out.append(f"{int(ym[5:7])} 月營收")
+    if q and sum(q in f.fq for f in fs) < FULL * sum(SX.qprev(q) in f.fq for f in fs):
+        out.append(f"第 {int(q[5:7]) // 3} 季財報")
+    return out
+
+
 WHY_MAX = 60                          # 每週每本最多記幾檔「符合哪幾條」（配置頁只列前 20）
 
 
@@ -926,6 +945,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
     """補記新的訊號週、重算成績；只有 CI 寫回。→ 紀錄（含 nav、trades、open、stats）。"""
     from .. import clock
     from . import superx as SX
+    from .strategy import trading_days_after
     now = now or clock.now_tw()
     if write_file is None:
         write_file = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -954,10 +974,16 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
                 rs = (r1 if r1 else None) if b == "R1" else rules_for(int(d[:4]), b, R)
                 if rs is not None:
                     sets[b] = rs
+            miss = lacking(ctx, ix[d]) if sets else []
+            if miss and now.date().isoformat() < trading_days_after(d, 1)[0]:   # 週末還會再跑好幾班：等資料到齊再記；最晚下一個交易日早上照現有的記
+                print(f"[sxlive] {d} 的名單先不記：{'、'.join(miss)}還沒到齊")
+                continue
             if sets:
                 wy: dict = {}
                 sg = day_signals(ix[d], ctx, sets, why=wy)
                 add_week(rec["weeks"], d, sg, t, r1v, why={b: v for b, v in wy.items() if b == S.LIST_BOOK})
+                if miss:
+                    rec["weeks"][d]["miss"] = miss
         rec["last"] = last
         i0 = start_index(cal)
         if i0 is not None and i0 <= ix[last]:
@@ -972,7 +998,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
         hist = load_hist()
         tr, tfull, tw = [], [], {}
         rl = rules_for(int(last[:4]), S.LIST_BOOK, R) if last else None
-        if last and last not in week_ends(last, last):      # 這一週還沒結束：試算到今天收盤為止符合的股票
+        if last and last not in week_ends(last, last) and not lacking(ctx, ix[last]):   # 這一週還沒結束：試算到今天收盤為止符合的股票（資料沒到齊就不試算，頁面留上一份名單）
             tfull = trial_list(ctx, last, R, why=tw)
             tr = [{"c": c, "n": nm.get(c, c), "rs": round(float(rs), 1), "why": _why_lines(rl, tw.get(c))}
                   for c, rs in tfull[:S.LIST_SHOW]]

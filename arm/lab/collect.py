@@ -470,13 +470,34 @@ def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | No
 
 # ── 月營收（官方，每月一次）與營收歷史（FinMind，只抓長線候選股） ───────────
 
+REV_FULL = 0.95                      # 一個月的公司數到前一個月的這個比例＝到齊（只有上市或只有上櫃時大約一半）
+
+
+def _rev_want(today: date) -> str | None:
+    """過了公告期限（每月 10 日，遇假日順延）的隔天起，應該要有上個月的營收 → 'YYYY-MM'；還沒到＝None。
+    期限當天不算：公司可以報到半夜，那天抓到的彙總表還缺一些。"""
+    from .. import twholidays
+    d = today.replace(day=10)
+    while d.weekday() >= 5 or twholidays.is_closed(d):
+        d += timedelta(days=1)
+    return (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m") if today > d else None
+
+
+def rev_full(ym: str) -> bool:
+    """那個月的營收進來了沒、有沒有只進來一半（和前一個有資料的月份比家數）。"""
+    n = len((store.read("rev", ym) or {}).get("s") or {})
+    prev = [m for m in store.dates("rev") if m < ym]
+    return n >= 1000 and (not prev or n >= REV_FULL * len((store.read("rev", prev[-1]) or {}).get("s") or {}))
+
+
 def update_revenue() -> bool:
     last = store.dates("rev")
     if last and (clock.today_tw() - date.fromisoformat(last[-1] + "-01")).days < 35:
         # 已有最近一個月；每月 10 日後才可能有新月份
         if clock.today_tw().day < 10 or last[-1] >= (clock.today_tw().replace(day=1) - timedelta(days=1)).strftime("%Y-%m"):
             return False
-    ym, data = market.fetch_revenue()
+    want = _rev_want(clock.today_tw())
+    ym, data = market.fetch_revenue(want if want and not rev_full(want) else None)
     if not ym or len(data) < 1000:
         market.log(f"月營收解析偏少：{len(data)} 檔（{ym}）")
         return False

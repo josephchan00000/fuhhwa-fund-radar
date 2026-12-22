@@ -643,19 +643,25 @@ def parse_revenue(rows) -> tuple[str | None, dict]:
     return ym, out
 
 
-def fetch_revenue() -> tuple[str | None, dict]:
-    """上市、上櫃各一請求；兩邊的資料年月不同時（一邊已換月、一邊還沒），只收最新那個月的。"""
+def fetch_revenue(want: str | None = None) -> tuple[str | None, dict]:
+    """上市、上櫃各一請求；兩邊的資料年月不同時（一邊已換月、一邊還沒），只收最新那個月的。
+    want＝已經過了公告期限、應該要有的月份：官方介面會晚一兩天才換月（2026-12 上櫃 12/11、上市 12/12 才換，
+    12/11 那週的新飆股名單因此只剩 7 檔、應該 57 檔），還沒換的那一邊改抓公開資訊觀測站的彙總表。"""
     got = []
-    for url in REV_URLS:
+    for url, mkt in zip(REV_URLS, ("sii", "otc")):
+        y, o = None, {}
         try:
-            rows = json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8"))
+            y, o = parse_revenue(json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8")))
+            log(f"月營收 {url[:60]}：{y} {len(o)} 檔")
         except Exception as e:                            # noqa: BLE001
             log(f"月營收 ✗ {url[:60]} {str(e)[:80]}")
-            continue
-        y, o = parse_revenue(rows)
+        if want and (y or "") < want:
+            d = [fetch_mops_rev(mkt, int(want[:4]), int(want[5:7]), k) for k in (0, 1)]
+            log(f"月營收 {want} 官方介面還沒換月，改抓公開資訊觀測站 {mkt}：{len(d[0] or {})}＋{len(d[1] or {})} 檔")
+            if d[0]:
+                y, o = want, {c: v for c, v in {**d[0], **(d[1] or {})}.items() if CODE_RE.match(c)}
         if y:
             got.append((y, o))
-        log(f"月營收 {url[:60]}：{y} {len(o)} 檔")
     if not got:
         return None, {}
     ym = max(y for y, _ in got)

@@ -370,6 +370,30 @@ def blocked() -> None:
         print("     FRED ICNSA", type(e).__name__, str(e)[:200], flush=True)
 
 
+def mopsrev() -> None:
+    """月營收：公開資訊觀測站彙總表和官方介面（已入庫的 2026-11）是不是同一份、一頁要多久、出表日期（多久更新一次）。"""
+    import time
+
+    from arm.lab import market, store
+    have = (store.read("rev", "2026-11") or {}).get("s") or {}
+    for mkt in ("sii", "otc"):
+        got = {}
+        for k in (0, 1):
+            t = time.time()
+            got.update(market.fetch_mops_rev(mkt, 2026, 11, k) or {})
+            print(f"[mopsrev] {mkt} {k}：累計 {len(got)} 家、{time.time() - t:.0f} 秒")
+        both = [c for c in got if c in have]
+        diff = [(c, got[c][0], have[c][0]) for c in both if got[c][0] != have[c][0]]
+        print(f"[mopsrev] {mkt} 和已入庫的比：共同 {len(both)} 家、營收不同 {len(diff)} 家 {diff[:5]}；入庫沒有的 {sorted(set(got) - set(have))[:8]}")
+        for m in (11, 12):
+            url = market.MOPS_REV.format(host=market.MOPS_HOSTS[0], mkt=mkt, roc=115, m=m, k=0)
+            try:
+                txt = market._decode(market.get_bytes(url, retries=1, timeout=25, use_cache=False))
+                print(f"[mopsrev] {mkt} {m} 月 出表日期：{re.findall(r'出表日期[^<]{0,20}', txt)[:2]}、{len(market.parse_mops_rev(txt))} 家")
+            except Exception as e:                        # noqa: BLE001
+                print(f"[mopsrev] {mkt} {m} 月 ✗ {str(e)[:100]}")
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -388,6 +412,8 @@ def main(argv: list[str]) -> int:
         small_check()
     if "h41c" in groups:
         h41_check()
+    if "mopsrev" in groups:
+        mopsrev()
     if "tw" in groups:
         tw()
     if "us" in groups:

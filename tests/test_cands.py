@@ -481,6 +481,36 @@ def test_dividends_count_in_the_trial_record_and_shown_prices_do_not_move():
     assert bt3d.tr_panel(P, {c: [(d, 0.5, None)]}).s[c]["c"] == raw
 
 
+def test_dividend_factors_on_days_priced_by_yahoo(monkeypatch):
+    """Yahoo 價已經還原過下載日以前的配股：那幾天只乘現金那一半（2026-12-22：配股還原兩次，每次除權多算 5～10%，差點寫進試用紀錄）。"""
+    from arm.lab import bt3d
+    P = _tw_panel(120)
+    c, cal = P.codes[0], P.cal
+    raw = P.s[c]["c"]
+    P.D = type("D", (), {"yh": {c: {d: 1 for d in cal[:80]}}, "mkt": {d: {"q_tw": {c: [1, 1, 1, 1]}} for d in cal[80:]}})()
+    r = lambda ev, i: (lambda X: X.s[c]["c"][i] / X.s[c]["c"][i - 1] / (raw[i] / raw[i - 1]))(bt3d.tr_panel(P, {c: ev}))
+    assert r([(cal[60], 0.90, 0.98)], 60) == pytest.approx(1 / 0.98)                    # Yahoo 那段：只有現金
+    assert r([(cal[100], 0.90, 0.98)], 100) == pytest.approx(1 / 0.90)                  # 官方那段：整個倍數
+    monkeypatch.setattr(bt3d.store, "read", lambda k, x: {"src": "yahoo", "t": cal[59:61], "c": [10.0, 9.0], "a": [9.5, 9.0]} if k == "v3px" else None)
+    assert r([(cal[60], 0.90, None)], 60) == pytest.approx(1 / 0.95)                    # 官方沒寫現金多少：用長歷史那份隱含的
+    monkeypatch.setattr(bt3d.store, "read", lambda k, x: None)
+    assert r([(cal[60], 0.90, None)], 60) == pytest.approx(1.0)                         # 都沒有：不猜
+
+
+def test_share_unit_changes_are_not_returns():
+    """減資停牌後恢復買賣（競國 12/18 +43%、富采 11/16 +54%）是股數變了，不是漲。真的漲跌與一般停牌不動。"""
+    from arm.lab import bt3d
+    no = [False] * 12
+    c = [10.0, 10.1, 10.0, None, None, None, None, 15.0, 15.2, 15.1, 15.3, 15.0]
+    h, l = [None if x is None else x * 1.02 for x in c], [None if x is None else x * 0.98 for x in c]   # noqa: E741
+    G = bt3d._unit_jumps(h, l, c, no)
+    assert G[7:] == [1.0] * 5 and abs(c[7] / (c[2] * G[2]) - 1) < 0.02 and G[0] == G[2]
+    assert bt3d._unit_jumps(h, l, [x and (10.5 if x > 14 else x) for x in c], no) is None        # 停牌後只漲 5%：真的漲
+    d = [10.0, 13.0, 13.1]                                                                   # 沒停牌的大漲（剛上市沒有漲跌限制）：不動
+    assert bt3d._unit_jumps(d, d, d, [False] * 3) is None
+    assert bt3d._unit_jumps(d, d, d, [True, False, False])                                    # Yahoo 價接官方價那天：單位不同
+
+
 def test_trial_waits_for_both_boards_and_the_index(tmp_path, monkeypatch):
     """最後一天只有上市或上櫃一邊的報價、或對照的指數還沒到：先不記（只增不改，記錯就改不回來）。"""
     from arm.lab import analyze, bt3d, v3live

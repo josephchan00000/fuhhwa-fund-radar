@@ -89,9 +89,56 @@ def factor_events(cal: list[str], ev: list[tuple[str, float]]) -> list[float]:
     return F
 
 
+def _yh_cash(c: str, ev: list[tuple]) -> list[tuple]:
+    """Yahoo 價的日子要乘的倍數：配股、分割 Yahoo 已經還原過，只剩現金那一半（同 factor_yahoo）。官方表沒寫現金多少的
+    （上市「權」「權息」）用長歷史分片的 Yahoo 還原收盤在當天隱含的倍數；連那個都沒有＝當作沒有現金股利。"""
+    if all(fc is not None for _, _, fc in ev):
+        return [(d, fc) for d, _, fc in ev]
+    doc = store.read("v3px", c) or {}
+    t, x, a = doc.get("t") or [], doc.get("c") or [], (doc.get("a") if doc.get("src") == "yahoo" else None) or []
+    out = []
+    for d, _, fc in ev:
+        i = bisect.bisect_left(t, d)
+        if fc is None and 0 < i < len(a) and all((x[i - 1], a[i - 1], x[i], a[i])):
+            fc = (a[i - 1] / x[i - 1]) / (a[i] / x[i])
+        out.append((d, 1.0 if fc is None else fc))
+    return out
+
+
+def _yh_days(P, c: str) -> tuple[list[bool], str]:
+    """（每一天用的是不是 Yahoo 價、Yahoo 那份的下載日）：官方分片沒有那天才用 Yahoo（analyze.Data.quote 同一個順序）。"""
+    D = getattr(P, "D", None)
+    q = (getattr(D, "yh", None) or {}).get(c) or {}
+    mk = getattr(D, "mkt", None) or {}
+    off = lambda d: any((((mk.get(d) or {}).get(k) or {}).get(c) or [None] * 4)[3] for k in ("q_tw", "q_tp"))   # noqa: E731
+    return [d in q and not off(d) for d in P.cal], max(q, default="")
+
+
+JUMP = 0.11                          # 台股一天最多漲跌 10%：超過就不是真的漲跌
+HALT = 4                             # 減資、換股面額一定先停牌：中間至少少這麼多個交易日
+
+
+def _unit_jumps(h: list, l: list, c: list, yd: list[bool]) -> list[float] | None:
+    """減資恢復買賣（停牌後第一天）、官方價與 Yahoo 價交接的那天，除權息都算進去之後還跳超過漲跌停＝股數單位變了，不是漲跌
+    （2026-12-18 競國停牌後「+43%」、11/16 富采「+54%」）→ 更早的價格換到新的單位。
+    那天真正的參考價沒有存，用「漲跌停 ±10% 裝得下當天最高、最低價」的範圍中點估。沒有這種日子＝None。"""
+    G, hit, g, later = [1.0] * len(c), False, 1.0, None
+    for i in range(len(c) - 1, -1, -1):
+        if c[i] is None:
+            G[i] = g
+            continue
+        if later is not None and abs(c[later] / c[i] - 1) > JUMP and (later - i >= HALT or yd[i] != yd[later]):
+            hi, lo = h[later] or c[later], l[later] or c[later]
+            g *= (hi / 1.1 + lo / 0.9) / 2 / c[i]
+            hit = True
+        G[i], later = g, i
+    return G if hit else None
+
+
 def tr_panel(P, ev: dict | None = None):
     """每日面板（packtest.Px，價格＝官方原始價）→ 開高低收乘上除權息還原倍數的一份（含息，和研究用的 Panel、對照的報酬指數同一個口徑）。
     P 本身不動（頁面要顯示當時價）；市值、成交值不變；已被口徑連續化換算過的除權息（sxlive.absorbed）不再乘。
+    2026-06-03 以前（與零星幾天）是 Yahoo 價：下載日以前的配股它已經還原過，只乘現金那一半，不然配股會還原兩次。
     2026-12-22 審查：試用紀錄與前瞻帳戶原本拿不含股利的價格去比含息的大盤，除息旺季一年少算約 5 個百分點。"""
     import copy
     from .sxlive import absorbed
@@ -99,10 +146,19 @@ def tr_panel(P, ev: dict | None = None):
     bas = getattr(P, "basis", {}) or {}
     Q = copy.copy(P)
     Q.s, Q._win, Q._el = {}, {}, {}
+    d0 = P.cal[0] if P.cal else ""
     for c, s in P.s.items():
-        e = [(d, f) for d, f, _ in ev.get(c) or [] if d > P.cal[0] and not absorbed(P.cal, bas.get(c), s["c"], d)]
-        F = factor_events(P.cal, e) if e else None
-        Q.s[c] = s if F is None else {**s, **{k: [None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")}}
+        e = [x for x in ev.get(c) or [] if d0 < x[0] and not absorbed(P.cal, bas.get(c), s["c"], x[0])]
+        F = factor_events(P.cal, [(d, f) for d, f, _ in e]) if e else None
+        yd, got = _yh_days(P, c)
+        if F and any(yd):
+            k = sum(1 for x in e if x[0] <= got)           # 下載之後才除權的，Yahoo 那份還沒還原
+            Y = factor_events(P.cal, _yh_cash(c, e[:k]) + [(d, f) for d, f, _ in e[k:]])
+            F = [Y[i] if y else F[i] for i, y in enumerate(yd)]
+        mul = lambda s, F: {**s, **{k: [None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")}}   # noqa: E731
+        s = mul(s, F) if F else s
+        G = _unit_jumps(s["h"], s["l"], s["c"], yd)
+        Q.s[c] = mul(s, G) if G else s
     return Q
 
 

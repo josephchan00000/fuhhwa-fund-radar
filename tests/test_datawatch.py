@@ -12,8 +12,25 @@ def test_every_heat_file_is_registered():
 
 
 def test_other_files_have_the_field_we_watch():
-    for f, (_, key, _n) in W.OTHER.items():
-        assert W.period_end((store.read_json(f, {}) or {}).get(key)), f
+    for f, (_, get, _n) in W.OTHER.items():
+        assert W.period_end(get(store.read_json(f, {}) or {})), f
+    ks = sorted(HD.load("fwd_agg"))
+    for name, parts in W.SPLIT.items():
+        assert all(any((HD.load(name)[k] or {}).get(p) for k in ks[-5:]) for p in parts), name
+
+
+def test_files_rewritten_every_day_are_judged_by_their_own_data(monkeypatch):
+    """每次建頁都重寫的檔：寫檔日期永遠是今天，抓不到也看不出來，要看裡面資料的日期；兩個市場放同一檔的分開看。"""
+    now = datetime(2026, 12, 22, 23, 0)
+    docs = {"earn_us_raw.json": {"made": "2026-12-22", "s": {c: {"at": "2026-12-01"} for c in "ABC"}},
+            "ks_live.json": {"made": "2026-12-22", "ser": {"a": {"d": ["2026-12-22"]}, "b": {"d": ["2026-12-01"]}}}}
+    monkeypatch.setattr(store, "read_json", lambda f, d=None: docs.get(f, {"data_last": "2026-12-21", "made": "2026-12-21", "last": "2026-12-22"}))
+    real = HD.load
+    fw = {"2026-12-01": {"tw": 1, "spx": 1}, "2026-12-22": {"tw": 1}}
+    monkeypatch.setattr(HD, "load", lambda n: fw if n == "fwd_agg" else real(n))
+    out = {x[0]: x[2] for x in W.check(now)}
+    assert out["earn_us_raw.json"] == out["ks_live.json"] == out["fwd_agg:spx"] == "2026-12-01"
+    assert "fwd_agg:tw" not in out and "ytd_us.json" not in out
 
 
 def test_period_end():
@@ -31,14 +48,16 @@ def test_known_outages_are_caught_and_normal_lag_is_not():
     # 平常：週末、耶誕與元旦連假、農曆年（2027-02-04～02-10 休市）
     assert not W.is_late("us_px_spx", "2026-12-18", date(2026, 12, 21)) and not W.is_late("us_px_spx", "2026-12-24", date(2026, 12, 29))
     assert not W.is_late("margin", "2027-02-03", date(2027, 2, 12)) and W.is_late("margin", "2027-02-03", date(2027, 2, 17))
+    assert not W.is_late("us_cp", "2026-09", date(2027, 3, 31))                          # 第 4 季企業獲利 3 月底才公布
     assert not W.is_late("不認得的檔", "2020-01-01", date(2026, 12, 22))
 
 
-def test_push_line_only_new_ones_and_fridays():
+def test_push_line_only_new_ones_and_last_day_of_the_week():
     a, b = ["us_claims", "美國失業救濟金", "2026-12-05"], ["us_m2", "美國 M2", "2026-09"]
     assert W.push_line(None, None, "2026-12-22") is None and W.push_line([a], [a], "2026-12-22") is None
     assert W.push_line([a, b], [a], "2026-12-22") == "資料停住：美國 M2（停在 9 月），來源可能壞了，要修。"
-    assert "失業救濟金（停在 12/5）" in W.push_line([a, b], [a, b], "2026-12-18")          # 週五全部再列一次
+    assert "失業救濟金（停在 12/5）" in W.push_line([a, b], [a, b], "2026-12-18")          # 一週最後一個交易日全部再列一次
+    assert W.push_line([a], [a], "2026-12-24") and W.push_line([a], [a], "2026-12-31") and not W.push_line([a], [a], "2026-12-23")   # 週五休市的那幾週是週四
     e = [["us_etf_XLB", "美股類股 ETF", "2026-12-01"], ["us_etf_XLC", "美股類股 ETF", "2026-12-01"]]
     assert W.push_line(e, None, "2026-12-22").count("美股類股 ETF") == 1
 
