@@ -247,15 +247,15 @@ def _log(*a) -> None:
     print("[usstk]", *a, flush=True)
 
 
-def _get(url: str, *, timeout: int = 60, headers: dict | None = None) -> bytes:
+def _get(url: str, *, timeout: int = 60, headers: dict | None = None, retries: int = 2) -> bytes:
     from ..http import get_bytes
-    return get_bytes(url, retries=2, timeout=timeout, use_cache=False, headers=headers)
+    return get_bytes(url, retries=retries, timeout=timeout, use_cache=False, headers=headers)
 
 
-def fetch_earn_day(d: str) -> tuple[str, list | None, str]:
+def fetch_earn_day(d: str, *, timeout: int = 60, retries: int = 2) -> tuple[str, list | None, str]:
     from .fwdfetch import NASDAQ_HDR
     try:
-        b = _get(EARN_URL.format(d=d), headers=NASDAQ_HDR, timeout=60)
+        b = _get(EARN_URL.format(d=d), headers=NASDAQ_HDR, timeout=timeout, retries=retries)
         rows = earn_rows(json.loads(b.decode("utf-8")))
         return d, rows, "ok" if rows is not None else f"格式不對：{b[:120]!r}"
     except Exception as e:                                    # noqa: BLE001

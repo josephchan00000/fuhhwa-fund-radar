@@ -337,6 +337,24 @@ def stale_info(months: list[str], rel: tuple[int, int], today: str) -> tuple[str
     return ks[-1], due
 
 
+LATE_D, LATE_W = 3, 8        # 日資料、週資料：最後一筆之後又過了這麼多個交易日＝停住了（只在頁面標出來，不改分數、訊號與歷史）
+
+
+def late_info(cal: list[str], ser: dict) -> tuple[str, int] | None:
+    """日、週資料有沒有停住 → (最後一筆的日子, 之後過了幾個交易日) 或 None。日或週看最近 12 個間隔的中位數（> 4 天＝週資料）。
+    月資料另外看 stale_info。2026-12-22：漲跌家數停了 3 個交易日、公債殖利率停過一個月，頁面都沒說。"""
+    from bisect import bisect_right
+    from datetime import date as _d
+    ks = sorted(k for k, v in (ser or {}).items() if v is not None)
+    if not ks or not cal:
+        return None
+    tail = ks[-13:]
+    gaps = sorted((_d.fromisoformat(b) - _d.fromisoformat(a)).days for a, b in zip(tail, tail[1:]))
+    lim = LATE_W if gaps and gaps[len(gaps) // 2] > 4 else LATE_D
+    n = len(cal) - bisect_right(cal, ks[-1])
+    return (ks[-1], n) if n >= lim else None
+
+
 def chg(xs: list, k: int, pct: bool = True) -> list:
     """和 k 期前比：變化率（%）或差。"""
     out: list = [None] * len(xs)

@@ -221,3 +221,23 @@ def test_filled_month_waits_for_closing_month_and_known_late_release():
     assert HT.asof_monthly(cal, filled, (1, 16), late) == [2.0, 2.0, 4.0]    # VER 11：等 11 月實際公布（12/18）
     assert HT.gap_dates({"2025-09": 1.0, "2025-12": 2.0}, (1, 16), {}, 2) == {"2025-10": "2026-01-16", "2025-11": "2026-01-16"}
     assert HT.gap_dates({"2025-06": 1.0, "2025-10": 2.0}, (1, 16), {}, 2) == {}  # 缺 3 個月不補
+
+
+def test_late_info_daily_and_weekly():
+    """日、週資料停住（2026-12-22）：日資料 3 個交易日、週資料 8 個交易日沒有新的才算；中間隔幾天假日不算。"""
+    from datetime import date, timedelta
+    from arm.lab import heat as H
+    cal = [d.isoformat() for d in (date(2026, 11, 2) + timedelta(days=i) for i in range(50)) if d.weekday() < 5]
+    day = {d: 1.0 for d in cal}
+    assert H.late_info(cal, day) is None
+    cut = {d: v for d, v in day.items() if d <= cal[-4]}
+    assert H.late_info(cal, cut) == (cal[-4], 3)
+    assert H.late_info(cal, {d: v for d, v in day.items() if d <= cal[-3]}) is None
+    wk = {d: 1.0 for d in cal[::5]}
+    last = max(wk)
+    n = len(cal) - 1 - cal.index(last)
+    assert n < H.LATE_W and H.late_info(cal, wk) is None
+    old = {d: v for d, v in wk.items() if d <= cal[-1 - H.LATE_W]}
+    assert H.late_info(cal, old) == (max(old), len(cal) - 1 - cal.index(max(old)))
+    assert H.late_info(cal, {}) is None and H.late_info([], day) is None
+    assert H.late_info(cal, {**cut, cal[-1]: None}) == (cal[-4], 3)        # 空值不算有資料

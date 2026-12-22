@@ -170,6 +170,14 @@ def _src_date(B: dict, k: str, t: int) -> str | None:
     return ks[j]
 
 
+def _late(B: dict, k: str, t: int) -> dict | None:
+    """日、週資料停住了（heat.late_info）→ {"last": 資料日, "n": 之後過了幾個交易日}；月資料看 B["stale"]。"""
+    if S.FREQ_OF[k] == "m" or t < 0:
+        return None
+    x = H.late_info(B["cal"][:t + 1], B["nat"].get(k) or {})
+    return {"last": _src_date(B, k, t) or x[0], "n": x[1]} if x else None
+
+
 def _m6a(V: dict) -> str | None:
     return ((V.get("m6") or {}).get("sample") or {}).get("a")
 
@@ -347,6 +355,7 @@ def view(B: dict | None = None, R: dict | None = None) -> dict:
                 "pos": HP.position(B, k, t) if T else None,
                 "dv": dvn.get(k),
                 "stale": (B.get("stale") or {}).get(k),      # VER 10：資料過期（應該已經有的月份還沒有）
+                "late": _late(B, k, t),                      # 日、週資料停住（只標示）
             })
         comp = B["comp"][dim]
         sc = comp[t] if T else None
@@ -506,6 +515,20 @@ def stale_txt(st: dict) -> str:
             f'分數照舊用最後一個值')
 
 
+def late_txt(x: dict, heat) -> str:
+    """日、週資料停住的一句話；還有 0～100＝先用最後一個值，沒有＝已經太舊、不算進分數。"""
+    d = x["last"]
+    return (f'資料停在 {int(d[5:7])}/{int(d[8:10])}，之後 {x["n"]} 個交易日沒有新的；'
+            + ("先用最後一個值" if heat is not None else "這一項先不算"))
+
+
+def held_txt(it: dict) -> str:
+    """這一項的資料停住了的說明（月資料過期、日週資料停住）；沒有＝空字串。景氣頁、指標表、點開的那一格共用。"""
+    if it.get("stale"):
+        return stale_txt(it["stale"])
+    return late_txt(it["late"], it["heat"]) if it.get("late") else ""
+
+
 def _items(L: dict) -> str:
     out = ['<div class="ith"><span>項目</span><span>0～100</span><span>拉動分數</span><span>佔比</span><span>本週</span></div>']
     have = sorted((it for it in L["items"] if it["pull"] is not None), key=lambda x: -abs(x["pull"]))
@@ -515,8 +538,8 @@ def _items(L: dict) -> str:
         sh = "—" if it["share"] is None else f'{it["share"]:.0f}%'
         dp = _sgn(it["dpull"])
         tag = ""
-        if it.get("stale"):
-            tag = f'<em class="px">{_e(stale_txt(it["stale"]))}</em>'
+        if held_txt(it):
+            tag = f'<em class="px">{_e(held_txt(it))}</em>'
         elif it["proxy"]:
             tag = '<em class="px">用美國 VIX 的排名代替，不算進分數</em>'
         elif it.get("outwhy") and it["heat"] is not None:

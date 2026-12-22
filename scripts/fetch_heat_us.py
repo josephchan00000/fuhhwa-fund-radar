@@ -10,10 +10,14 @@
       加權指數 1990～1998（證交所 FMTQIK 每月一請求，約 6 分鐘）。
 
 每個來源各自失敗、各自降級（抓不到保留既有的檔）；最後印每個檔的筆數與日期範圍。
+一個網站壞掉不拖垮其他（2026-12-17～22 那斯達克網站一直逾時，用完整支的 420 秒，漲跌家數、聯準會、申領失業救濟金停了五天）：
+  每個來源最多等 LIMIT_S 秒（時間到就放棄那一個）；最慢的兩個（內部人、成分股預估）排最後；抓好一個記一個（_state_us），
+  整支被砍也不會下一班全部重來；超過 TOTAL_S 就不再開新的。
 """
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import time
 from datetime import date, timedelta
@@ -43,19 +47,42 @@ ADJ = [("us_rsp", "RSP", "2003-01-01"), ("us_spy", "SPY", "1993-01-01"),
        ("us_qqq", "QQQ", "1999-03-01"), ("us_qqew", "QQEW", "2006-04-01")]   # 後兩檔：寬度與深度的大型股撐盤（breadthspec）
 
 
+LIMIT_S = 60                         # 每天那一班：一個來源最多等這麼久（正常 0～3 秒）
+TOTAL_S = 380                        # 每天那一班：過了這麼久就不再開新的來源（workflow 的 timeout 是 420 秒）
+
+
+class TooLong(BaseException):
+    """一個來源等太久。用 BaseException：抓取程式裡的 except Exception 不會把它吃掉、繼續等下一個請求。"""
+
+
+def _alarm(*_):
+    raise TooLong
+
+
 def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-def run(name: str, fn, *a, **kw) -> bool:
+def run(name: str, fn, *a, limit: float | None = None, **kw) -> bool:
+    """跑一個來源；limit＝最多等幾秒（None＝不限，回補用）。"""
     t0 = time.time()
+    old = signal.signal(signal.SIGALRM, _alarm) if limit else None
     try:
+        if limit:
+            signal.setitimer(signal.ITIMER_REAL, limit)
         n = fn(*a, **kw)
         log(f"[heat-us] {name}: {n} 筆新增或改動（{time.time() - t0:.0f}s）")
         return True
+    except TooLong:
+        log(f"[heat-us] {name} ✗ 超過 {limit:.0f} 秒，放棄這一個、其他照抓")
+        return False
     except Exception as e:                                    # noqa: BLE001 —— 每個來源各自失敗
         log(f"[heat-us] {name} ✗ {type(e).__name__}: {str(e)[:200]}（{time.time() - t0:.0f}s）")
         return False
+    finally:
+        if limit:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, old)
 
 
 def lppls_update() -> None:
@@ -72,15 +99,23 @@ def lppls_update() -> None:
 
 
 def daily() -> None:
+    t0 = time.time()
     today = today_tw().isoformat()
     st = HD.load("_state_us")
-    ok = dict(st)
+    late: list[str] = []
 
-    def once(key: str, fn, *a, force: bool = False) -> None:  # 一天成功一次（force＝在等新月份的晚上班次）
+    def one(key: str, fn, *a, limit: float = LIMIT_S) -> bool:
+        if time.time() - t0 > TOTAL_S:
+            late.append(key)
+            return False
+        return run(key, fn, *a, limit=limit)
+
+    def once(key: str, fn, *a, force: bool = False, limit: float = LIMIT_S) -> None:  # 一天成功一次（force＝在等新月份的晚上班次）
         if st.get(key) == today and not force:
             return
-        if run(key, fn, *a):
-            ok[key] = today
+        if one(key, fn, *a, limit=limit) and st.get(key) != today:
+            st[key] = today
+            HD.save("_state_us", "fetch_heat_us", st)          # 抓好一個記一個
 
     last = U.latest_us_close_day()
     for name, sym, start in YAHOO:
@@ -88,7 +123,7 @@ def daily() -> None:
         if have and max(have) >= last:
             continue
         a = start if not have else max(start, (date.fromisoformat(max(have)) - timedelta(days=10)).isoformat())
-        run(name, U.yahoo_us, name, sym, a)
+        one(name, U.yahoo_us, name, sym, a)
     for name, sym, start in ADJ:
         once(name, U.yahoo_us, name, sym, start, True)
     from arm.lab import crashfetch as CF                     # 大跌風險研究：指數成交量（docs/lab_crash_plan.md）
@@ -98,23 +133,21 @@ def daily() -> None:
         if have and max(have) >= last:
             continue
         a = start if not have else max(start, (date.fromisoformat(max(have)) - timedelta(days=10)).isoformat())
-        run(name, CF.yahoo_volume, name, sym, a)
+        one(name, CF.yahoo_volume, name, sym, a)
     for sym in BF.etf_names():                               # 產業泡沫：類股 ETF 與 SPY 收盤（docs/lab_risk_plan.md 第 12 節）
         name = f"us_etf_{sym}"
         have = HD.load(name)
         if have and max(have) >= last:
             continue
         a = BF.BI.US_START if not have else (date.fromisoformat(max(have)) - timedelta(days=10)).isoformat()
-        run(name, U.yahoo_us, name, sym, a)
+        one(name, U.yahoo_us, name, sym, a)
     for sym in U.lev_names():                                # 槓桿 ETF 成交金額（heatspec_us VER 3 的 S6）
         name = f"us_lev_{sym}"
         have = HD.load(name)
         if have and max(have) >= last:
             continue
         a = U.LEV_START if not have else (date.fromisoformat(max(have)) - timedelta(days=10)).isoformat()
-        run(name, U.yahoo_dv, name, sym, a)
-    from arm.lab import insider as INS                       # 成分股內部人買賣（S7）：一天一次、要 SEC_CONTACT_EMAIL
-    once("ins", INS.run, 150.0)
+        one(name, U.yahoo_dv, name, sym, a)
     once("us_ff49", BF.ff49)
     once("us_h15", U.h15)
     once("us_h41", U.h41)
@@ -130,26 +163,26 @@ def daily() -> None:
     now = now_tw()
     once("us_bls", U.bls, today_tw().year - 1,
          force=HD.waiting("us_bls", now, 1, 21, 0) or HD.waiting("us_bls", now, 10, 21, 1))
-    fwd_daily(once)
+    from arm.lab import fwdfetch as F                        # 泡沫頁 VER 4 的未來獲利（docs/lab_risk_plan.md 第 11 節）
+    once("us_spf", F.spf)                                    # 專業預測者調查、科技業獲利：一天一次
+    once("us_tech", F.tech)
+    one("fwd_tw", F.update_tw_agg)                           # 台股預估加總：每一班都算（不連網、內容沒變不改檔）
     from arm.lab import usbreadth as UB                      # 美股漲跌家數（S&P 500 成分股；大神策略第三段）
     if HD.load(UB.NAME):
-        run("us_breadth", UB.daily)
+        one("us_breadth", UB.daily)
+        if UB.missing_days(HD.load("us_px_spx"), HD.load(UB.NAME)):
+            once("us_breadth_gap", UB.fill_gaps, limit=150)   # 漏掉的日子一天補一次（日線，自己有 100 秒上限）
     g = HD.load("twgdp")
     if not g or H.avail_date(next_quarter(max(g)), (1, 28)) <= today:
         once("twgdp", U.twgdp)
     lppls_update()
-    if ok != st:
-        HD.save("_state_us", "fetch_heat_us", ok)
-
-
-def fwd_daily(once) -> None:
-    """泡沫頁 VER 4 的未來獲利（docs/lab_risk_plan.md 第 11 節）：專業預測者調查、科技業獲利一天一次；
-    美股成分股預估一天一次（沒抓完下一輪續抓）；台股預估加總每輪都算（不連網、內容沒變不改檔）。"""
-    from arm.lab import fwdfetch as F
-    once("us_spf", F.spf)
-    once("us_tech", F.tech)
-    once("fwd_us", F.update_us)
-    run("fwd_tw", F.update_tw_agg)
+    # 最慢的兩個排最後：都要跟很多個網址要資料，而且都會先問那斯達克網站要成分股
+    from arm.lab import insider as INS                       # 成分股內部人買賣（S7）：一天一次、要 SEC_CONTACT_EMAIL
+    once("ins", INS.run, 150.0, limit=200)
+    left = lambda: max(30.0, min(240.0, TOTAL_S - (time.time() - t0)))  # noqa: E731 —— 剩多少時間就抓多少，抓到的才來得及存
+    once("fwd_us", lambda: F.update_us(budget_s=left()), limit=300)   # 美股成分股預估：一天一次（沒抓完下一輪續抓）
+    if late:
+        log(f"[heat-us] ⚠ 已經 {time.time() - t0:.0f} 秒，這一班沒抓：{'、'.join(late)}（下一班再抓）")
 
 
 def next_quarter(ym: str) -> str:
