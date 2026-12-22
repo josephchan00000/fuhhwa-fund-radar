@@ -213,9 +213,70 @@ def h15() -> int:
     return n
 
 
+H41_PAGE = "https://www.federalreserve.gov/releases/h41/{p}/"      # current 或公布日 YYYYMMDD（週三資料、週四公布，遇假日延一天）
+H41_WEEKS = 5                                                      # 轉載站停住時，一次最多往回補幾週
+
+
+def parse_h41(html_txt: str) -> tuple[str, list]:
+    """聯準會 H.4.1 官方網頁 → (週三的日期, [總資產, 財政部帳戶, 逆回購（其他）]，百萬美元，三個都是週三當天的數)。
+    對不起來就報錯、不寫：財政部帳戶在表 1 和表 5 各一次要一樣；逆回購＝外國官方＋其他要等於合計。"""
+    import html as _h
+    t = re.sub(r"\s+", " ", _h.unescape(re.sub(r"<[^>]+>", " ", html_txt)).replace("\xa0", " "))
+    n = r"([\d,]+)"
+    row = rf" (?:\d{{1,2}} )?{n} [+-]? ?{n} [+-]? ?{n} {n}(?= )"          # 週平均、週變動、年變動、週三當天（前面可能有註號）
+    num = lambda s: float(s.replace(",", ""))  # noqa: E731
+    d = re.search(r"Wednesday ([A-Z][a-z]{2})[a-z]* (\d{1,2}), (\d{4})", t)
+    ta = re.search(rf"Total assets (?:\(0\) )?{n} [+-]", t)
+    i = t.find("Currency in circulation")                              # 表 1 的負債那一段（資產那一段也有 Others）
+    lia = t[i:] if i >= 0 else ""
+    tga1 = re.search("U.S. Treasury, General Account" + row, lia)
+    tga5 = re.search(rf"U.S. Treasury, General Account {n} [+-] ?{n} [+-] ?{n} (?!\d)", lia)
+    rr = re.search("Reverse repurchase agreements" + row + r" Foreign official and international accounts" + row + " Others" + row, lia)
+    if not (d and ta and tga1 and tga5 and rr):
+        raise RuntimeError("H.4.1 網頁格式變了：" + "、".join(k for k, m in (("日期", d), ("總資產", ta), ("財政部帳戶（表 1）", tga1),
+                                                                   ("財政部帳戶（表 5）", tga5), ("逆回購", rr)) if not m) + " 找不到")
+    tga, tot, fo, oth = num(tga1.group(4)), num(rr.group(4)), num(rr.group(8)), num(rr.group(12))
+    if tga != num(tga5.group(1)) or abs(fo + oth - tot) > 2:
+        raise RuntimeError(f"H.4.1 網頁兩處對不起來：財政部帳戶 {tga}／{num(tga5.group(1))}，逆回購 {fo}＋{oth}≠{tot}")
+    day = datetime.strptime(f"{d.group(1)} {d.group(2)} {d.group(3)}", "%b %d %Y").date().isoformat()
+    return day, [num(ta.group(1)), tga, oth]
+
+
+def h41_official(have: dict, get=None) -> dict:
+    """轉載站還沒有的週三 → 官方網頁的數字：先看最新一期，中間還缺的再用公布日（週四，假日延到週五）去找。"""
+    get = get or (lambda u: _get(u, timeout=45).decode("utf-8", "replace"))
+    last = max(have) if have else ""
+    d, v = parse_h41(get(H41_PAGE.format(p="current")))
+    out = {d: v} if d > last else {}
+    w = date.fromisoformat(d) - timedelta(days=7)
+    for _ in range(H41_WEEKS - 1):
+        if not last or w.isoformat() <= last:
+            break
+        for k in (1, 2):
+            try:
+                d2, v2 = parse_h41(get(H41_PAGE.format(p=(w + timedelta(days=k)).strftime("%Y%m%d"))))
+            except RuntimeError:
+                continue
+            if d2 == w.isoformat():
+                out[d2] = v2
+                break
+        w -= timedelta(days=7)
+    return out
+
+
 def h41() -> int:
+    """轉載站（DBnomics）會停（2026-11-04 之後停一個月、12-09 之後又停）→ 它沒有的週三用聯準會官方網頁補。"""
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    return _merge("us_h41", "fed_h41_dbnomics", combine([dbn_series(p) for p in H41], day))
+    d, err = {}, None
+    try:
+        d = combine([dbn_series(p) for p in H41], day)
+    except Exception as e:                                    # noqa: BLE001 —— 轉載站壞掉也要去看官方網頁
+        err = e
+    d = {**h41_official({**HD.load("us_h41"), **d}), **d}
+    n = _merge("us_h41", "fed_h41_dbnomics+fed", d)
+    if err:
+        raise err
+    return n
 
 
 def m2() -> int:

@@ -275,6 +275,35 @@ def h41() -> None:
     show("紐約聯準銀行 逆回購", "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-07&endDate=2026-12-22", n=600)
 
 
+def h41_check() -> None:
+    """官方網頁解析出來的三個數字，和已有的 us_h41（DBnomics）逐期比對；再跑一次真的補法。只印不存。"""
+    from datetime import date, timedelta
+    from arm.lab import heatdata as HD, heatfetch_us as U
+    head("H.4.1 官方網頁 vs 已有的資料")
+    have = HD.load("us_h41")
+    same = n = 0
+    for w in sorted(have)[-30:]:
+        got = None
+        for k in (1, 2, 0):
+            st, b = get(U.H41_PAGE.format(p=(date.fromisoformat(w) + timedelta(days=k)).strftime("%Y%m%d")), timeout=45)
+            if st != 200:
+                continue
+            try:
+                got = U.parse_h41(b.decode("utf-8", "replace"))
+            except RuntimeError as e:
+                print("   ", w, k, e, flush=True)
+                continue
+            if got[0] == w:
+                break
+        n += 1
+        ok = bool(got) and got[0] == w and got[1] == have[w]
+        same += ok
+        print(f"    {w} {'一樣' if ok else '✗ 不一樣'} 已有 {have[w]} 官方 {got}", flush=True)
+    print(f"    {n} 期裡 {same} 期三個數字都一樣", flush=True)
+    cut = {k: v for k, v in have.items() if k <= sorted(have)[-4]}
+    print("    假裝轉載站停了 3 週：", U.h41_official(cut), "\n    真的要補的：", U.h41_official(have), flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -285,6 +314,8 @@ def main(argv: list[str]) -> int:
         nfci_api()
     if "h41" in groups:
         h41()
+    if "h41c" in groups:
+        h41_check()
     if "tw" in groups:
         tw()
     if "us" in groups:
