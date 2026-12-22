@@ -326,6 +326,25 @@ def small_check() -> None:
     print("     那斯達克 100", len(nx), "多", sorted(nx - old)[:12] if old else "（沒有舊名單可比）", "少", sorted(old - nx)[:12], flush=True)
 
 
+def nasdaq() -> None:
+    """2026-12-17 起 api.nasdaq.com 從 CI 一律逾時：是網路不通、還是連上了不回？順便看能替代的公開檔。只印不存。"""
+    import subprocess
+    head("api.nasdaq.com 卡在哪一步（連線、加密、等第一個字，秒）")
+    fmt = "%{http_code} h%{http_version} 連線%{time_connect} 加密%{time_appconnect} 第一個字%{time_starttransfer} 全部%{time_total} %{size_download}B\\n"
+    urls = (("api 首頁", "https://api.nasdaq.com/"), ("財報行事曆", "https://api.nasdaq.com/api/calendar/earnings?date=2026-12-22"),
+            ("經濟行事曆", "https://api.nasdaq.com/api/calendar/economicevents?date=2026-12-22"),
+            ("那斯達克 100", "https://api.nasdaq.com/api/quote/list-type/nasdaq100"),
+            ("網站首頁", "https://www.nasdaq.com/"),
+            ("交易所代號檔（公開下載）", "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"),
+            ("其他交易所代號檔（公開下載）", "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"))
+    for name, u in urls:
+        r = subprocess.run(["curl", "-sS", "-m", "15", "-o", "/tmp/nq.out", "-w", fmt, "-H", "Accept: application/json, text/plain, */*", u],
+                           capture_output=True, text=True)
+        print("   ", name, r.stdout.strip(), r.stderr.strip()[:120], flush=True)
+        if "代號檔" in name:
+            print("      ", open("/tmp/nq.out", encoding="utf-8", errors="replace").read()[:260].replace("\n", " / "), flush=True)
+
+
 def blocked() -> None:
     """2026-12-22：勞工部、證期局、金管會的網站對 CI 固定回 403，FRED 下載頁逾時。官方正式介面（要金鑰）連得到嗎？只印不存。"""
     import time
@@ -361,6 +380,8 @@ def main(argv: list[str]) -> int:
         nfci_api()
     if "h41" in groups:
         h41()
+    if "nasdaq" in groups:
+        nasdaq()
     if "blocked" in groups:
         blocked()
     if "small" in groups:
