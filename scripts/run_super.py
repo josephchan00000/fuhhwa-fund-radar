@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from arm import clock  # noqa: E402
-from arm.lab import bt3d, company, store, v3data  # noqa: E402
+from arm.lab import bt3d, company, epsunit, store, v3data  # noqa: E402
 from arm.lab import packtest as PT  # noqa: E402
 from arm.lab import superx as SX  # noqa: E402
 
@@ -31,7 +31,8 @@ def samples(n_codes: int | None = None, log=print) -> list[dict]:
     eps = bt3d.mops_quarterly()
     rev = PT.load_rev()
     pxs = {c: SX.Px(P.s[c], cal) for c in codes}
-    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c)), rev.get(c) or {}) for c in codes}
+    un = epsunit.table()
+    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in codes}
     qs, rf = SX.avail_index(cal)
     qitems = sorted((t, q) for q, t in qs.items())
     log(f"[super] 面板 {len(codes)} 檔、{len(cal)} 個交易日（{cal[0]}～{cal[-1]}），財報 {len(fs)} 檔，"

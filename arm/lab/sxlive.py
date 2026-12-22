@@ -82,7 +82,7 @@ def complete(DL, d: str) -> bool:
 
 def context(DL) -> dict:
     """頁面每天算飆股候選的同一套物件（company.market_table；那裡也可以用 keep 交出同一份，免得算兩次）。"""
-    from . import bt3d, company, v3data
+    from . import bt3d, company, epsunit, v3data
     from . import packtest as PT
     from . import superx as SX
     lst = company.listed_now()
@@ -93,7 +93,8 @@ def context(DL) -> dict:
         P.cap[c] = [None] * len(cal)
     pxs = {c: SX.Px(P.s[c], cal) for c in P.codes}
     fs, eps, rev = v3data.load_fs(), bt3d.mops_quarterly(), PT.load_rev()
-    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c)), rev.get(c) or {}) for c in P.codes}
+    un = epsunit.table()
+    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in P.codes}
     qs, rf = SX.avail_index(cal)
     return {"DL": DL, "P": P, "pxs": pxs, "funds": funds, "qitems": sorted((t, q) for q, t in qs.items()), "rf": rf,
             "snaps": bt3d.month_end_caps(), "listed": set(lst)}

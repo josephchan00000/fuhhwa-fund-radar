@@ -119,8 +119,14 @@ def company(code: str, co: dict, cons: dict, tq: str, px1m: float | None = None)
         if cum_nip:
             eps, note = _r(cum_eps * q["nip"] / cum_nip, 2), "股數有變，用淨利比例換算"
     eps_ly = (lyq or {}).get("eps")
+    # 顯示用（全年預估照規格的 eps 算）：配股、改面額、減資過（company.unit_doc）→ 這一季和去年同季都換成現在的股數，才比得起來、也和公司卡一致
+    ue, show = (co.get("u") or {}).get("e") or {}, eps
+    if eps is not None and ue.get(tq) is not None and (abs(ue[tq] - q["eps"]) > 0.005 or
+                                                       (eps_ly is not None and abs(ue.get(lyq["q"], eps_ly) - eps_ly) > 0.005)):
+        show, note = ue[tq], "股數有變，每股盈餘換成現在的股數"
+        eps_ly = ue.get(lyq["q"], eps_ly) if lyq else eps_ly
     ni, ni_ly = q.get("nip"), (lyq or {}).get("nip")
-    r.update({"in": True, "rev": q.get("rev"), "rev_yoy": q.get("rev_yoy"), "eps": eps, "eps_ly": eps_ly,
+    r.update({"in": True, "rev": q.get("rev"), "rev_yoy": q.get("rev_yoy"), "eps": show, "eps_ly": eps_ly,
               "ni": ni, "ni_ly": ni_ly, "ni_yoy": _pc(ni, ni_ly), "eps_note": note, "gm": q.get("gm"), "om": q.get("om")})
     prev = by.get(f"{y}-{QEND[qn - 2]}") if qn > 1 else by.get(f"{y - 1}-12-31")
     r["gm_q"] = (prev or {}).get("gm")

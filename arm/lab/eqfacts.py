@@ -254,6 +254,7 @@ def _add_months(ym: str, n: int) -> str:
     return f"{y:04d}-{m:02d}"
 
 
+# shortcut: 個股報告的近四季 EPS、每股淨值只換配股，沒換減資與改面額。升級：恢復個股報告之前，改用公司檔的 u（epsunit）
 def stock_events(code: str, mo: list[dict] | None = None) -> list[list]:
     """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4）。"""
     tw, tp, cash = _ex_tables()
@@ -651,7 +652,7 @@ def tw_pack(code: str, D=None, pos=None, asof: str | None = None, peers: list[st
     prow = [peer_row(c, rows, cols, nm_all, fx, px1y, asof) for c in peers]
     me = peer_row(code, rows, cols, nm_all, fx, px1y, asof)
     me["n"] = co.get("n")
-    for p in prow + [me]:                                        # 季底之後配股：淨值比 × 倍數（VER 4）、本益比照 VER 5 的近四季 EPS
+    for p in prow + [me]:                                        # 季底、公布之後配股過的標出來；本益比、淨值比 x9t 已經是現在的股數（epsunit），不再換
         pco = co if p["c"] == code else (_read(DASH / "co" / f"{p['c']}.json") or {})
         pev = ev if p["c"] == code else stock_events(p["c"], months(pco))
         pqs = qs if p["c"] == code else quarters(pco)
@@ -661,9 +662,6 @@ def tw_pack(code: str, D=None, pos=None, asof: str | None = None, peers: list[st
         e_raw, e_new = (qd.get("eps4"), eps4_on(pqs, qd, pev, asof)) if qd else (None, None)
         if f != 1.0 or (e_raw and e_new and abs(e_raw - e_new) > 1e-9):
             p["adj"] = round(f, 4)
-            p["pb"] = _r(p["pb"] * f, 2) if p.get("pb") is not None else None
-            if p.get("pe") is not None and e_raw and e_new and e_raw > 0 and e_new > 0:
-                p["pe"] = _r(p["pe"] * e_raw / e_new, 1)
     if me.get("adj"):
         my = {**my, "pe": me["pe"], "pb": me["pb"]}
     keys = ("cap", "px", "pe", "fpe", "pb", "yld", "ry3", "gm", "om", "roe", "r1y")

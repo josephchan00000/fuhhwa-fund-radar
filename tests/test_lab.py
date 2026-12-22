@@ -663,12 +663,23 @@ def test_issued_shares_follow_corporate_actions_before_the_official_table_does(m
     se = {"6669": [("2026-09-05", 0.4, 0.4)]}
     monkeypatch.setattr(PT, "share_events", lambda: se)
     monkeypatch.setattr(PT, "units", lambda: {"1516": [("2026-09-15", 4 / 3, 1)], "2431": [("2026-09-15", 1.25, 1)]})
+    monkeypatch.setattr(PT.store, "read", lambda kind, k: None)
     assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
     D.mkt["2026-09-20"]["x_tw"] = {"6669": [1, 2500], "1516": [1, 750], "2431": [1, 800]}
     assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
     monkeypatch.setattr(PT.store, "read", lambda kind, k: {"s": {"6669": [10, 1000]}} if (kind, k) == ("v3me_tw", "2026-08") else None)
     assert PT.issued_now({"6669": [1, 1000]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
     assert PT.issued_now({"6669": [1, 2500]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
+
+
+def test_issued_shares_updated_long_before_trading_resumes_are_not_converted_twice(monkeypatch):
+    """訊映 4155：外資持股表 9/10 就是減資後的股數、10/19 才恢復買賣 → 不能再除一次；聯昌 2431 表上一直沒變 → 要換。"""
+    from arm.lab import packtest as PT
+    days = [d for d in PT.store.dates("mkt") if d <= "2026-12-22"]
+    read = lambda d: PT.store.read("mkt", d) or {}                                       # noqa: E731
+    xt = read(days[-1])["x_tw"]
+    r = PT.issued_now(xt, days[-1], days, read)
+    assert r["4155"] == xt["4155"][1] == 125186998 and abs(r["2431"] / xt["2431"][1] - 7.91 / 10.87) < 1e-6
 
 
 # ── 策略紙上交易 ─────────────────────────────────────────────────────
@@ -960,6 +971,19 @@ def test_hd_prices_are_in_the_same_share_unit_as_the_rest_of_the_site():
         s, t = H.ser(c), D.series(c)["c"]
         assert all((x is None) == (y is None) and (x is None or abs(x - y) < 1e-3) for x, y in zip(s["c"], t)), c
         assert all(r is None or abs(r / f - x) < 1e-6 * x for r, f, x in zip(s["raw"], s["F"], s["c"])), c
+
+
+def test_hd_uses_official_earnings_and_dividends_after_the_one_time_backfill():
+    """FinMind 那份 2026-10-14 之後沒再更新：第三季財報、之後的上櫃股利要接官方資料；上櫃股利照當時每股換（寶雅 23 元 → 2.3 元）。"""
+    from arm.lab import analyze
+    from arm.lab.hdmodel import HD
+    H = HD(analyze.Data(long=True))
+    assert "2026-09-30" in H.eps["2330"] and any(d == "2026-10-29" for d, *_ in H.raw["3563"])
+    d = {x: v for x, v, _ in H.divs("5904")}
+    assert 2.0 < d["2025-07-15"] < 2.4
+    s = H.ser("5904")
+    i = H._i("2025-07-01")
+    assert s["act"][i] > 5 * s["c"][i]                                                     # 當時一股四五百元，換成現在四五十元
 
 
 def test_hd_dividend_rescaled_by_pre_ex_close_on_yahoo_days():

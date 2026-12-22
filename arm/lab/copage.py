@@ -64,6 +64,9 @@ const ratio=(a,b)=>a!=null&&b!=null&&b>0?a/b:null;
 function epsYoy(e,b){if(e==null||b==null)return null;if(b>0.05)return Math.max(-1,Math.min(3,e/b-1));return e>0.05?'轉盈':null;}
 function coParse(doc){
   const Q=(doc.q||[]).map(r=>{const o={q:r[0]};(doc.qk||[]).forEach((k,i)=>o[k]=r[i+1]??null);return o;});
+  /* 配股、改面額、減資過的公司（doc.u）：每股盈餘、每股淨值、股價、現金股利都換成現在的股數 */
+  const U=doc.u||null,uk=d=>U?U.k.reduce((a,[x,k])=>x>=d?a*k:a,1):1;
+  if(U)Q.forEach(o=>{if(o.eps!=null&&U.e[o.q]!=null)o.eps=U.e[o.q];if(o.bvps!=null&&U.b[o.q]!=null)o.bvps=U.b[o.q];});
   const by={};Q.forEach(o=>by[o.q]=o);const g=(q,k)=>(by[q]||{})[k]??null;
   for(const o of Q){const q=o.q,p4=qShift(q,4);
     o.gm=ratio(o.gp,o.rev);o.om=o.op!=null?ratio(o.op,o.rev):null;o.nm=o.nip!=null?ratio(o.nip,o.rev):null;
@@ -79,7 +82,8 @@ function coParse(doc){
     o.dr=ratio(o.tl,o.ta);o.cr=ratio(o.ca,o.cl);
     const oc4=[0,1,2,3].map(k=>g(qShift(q,k),'ocf')),ic4=[0,1,2,3].map(k=>g(qShift(q,k),'icf'));
     o.ocf4=oc4.every(x=>x!=null)?oc4.reduce((a,b)=>a+b,0):null;o.fcf4=o.ocf4!=null&&ic4.every(x=>x!=null)?o.ocf4+ic4.reduce((a,b)=>a+b,0):null;o.ni4=sn;}
-  const M=(doc.mo||[]).map(r=>({ym:r[0],rev:r[1]??null,px:r[2]??null,sh:r[3]??null}));const mb={};M.forEach(o=>mb[o.ym]=o);
+  const M=(doc.mo||[]).map(r=>({ym:r[0],rev:r[1]??null,px:r[2]??null,sh:r[3]??null}));
+  if(U)M.forEach(o=>{const k=uk(o.ym+'-32');if(o.px!=null)o.px*=k;if(o.sh)o.sh/=k;});const mb={};M.forEach(o=>mb[o.ym]=o);
   for(const o of M){const p=mb[ymShift(o.ym,-12)];o.ry=o.rev!=null&&p&&p.rev>0?o.rev/p.rev-1:null;
     const s3=[0,1,2].map(k=>(mb[ymShift(o.ym,-k)]||{}).rev),p3=[0,1,2].map(k=>(mb[ymShift(o.ym,-12-k)]||{}).rev);
     o.ry3=s3.every(x=>x!=null)&&p3.every(x=>x!=null)&&p3.reduce((a,b)=>a+b,0)>0?s3.reduce((a,b)=>a+b,0)/p3.reduce((a,b)=>a+b,0)-1:null;
@@ -89,9 +93,9 @@ function coParse(doc){
   for(const o of M){if(o.px==null)continue;const me=o.ym+'-31';let et=null,bv=null;
     for(const x of qs){if(qAvail(x.q)<=me){if(x.ttm!=null)et=x.ttm;if(x.bvps!=null)bv=x.bvps;}}
     o.pe=et>0?o.px/et:null;o.pb=bv>0?o.px/bv:null;}
-  return {doc,Q,M,by,DV:doc.dv||[]};}
+  return {doc,Q,M,by,U,DV:(doc.dv||[]).map(([d,x,t])=>[d,x==null?x:x*uk(d),t])};}
 function lastQ(C,k){for(let i=C.Q.length-1;i>=0;i--)if(C.Q[i][k]!=null)return C.Q[i];return null;}
-function annualEps(C){const ye=C.doc.ye||{};const y={};for(const o of C.Q){const yr=o.q.slice(0,4);(y[yr]=y[yr]||[]).push(o.eps);}
+function annualEps(C){const ye=C.U?{...(C.doc.ye||{}),...C.U.y}:C.doc.ye||{};const y={};for(const o of C.Q){const yr=o.q.slice(0,4);(y[yr]=y[yr]||[]).push(o.eps);}
   const out={};for(const [yr,a] of Object.entries(y))if(a.length===4&&a.every(x=>x!=null))out[yr]=a.reduce((s,x)=>s+x,0);
   for(const [yr,v] of Object.entries(ye))out[yr]=v;return Object.entries(out).sort((p,q)=>p[0]<q[0]?-1:1);}
 function divYears(C){const y={};for(const [d,cash,t] of C.DV){const yr=d.slice(0,4);y[yr]=y[yr]||{c:0,n:0,unk:0,nn:0};if(cash!=null)y[yr].c+=cash;else y[yr].nn++;if(t!=='息')y[yr].unk++;y[yr].n++;}return y;}
@@ -256,7 +260,7 @@ function coBody(c,W,t){const C=CO[c],r=mtRow(c);if(!C)return null;const Q=C.Q,M=
   const qt=Q.filter(o=>o.rev!=null||o.eps!=null).slice(-12).reverse();
   h+=`<section class=csec id=co-qt><h3>季報明細<span class=sub>單季、金額單位億元</span></h3><details class=mr${isPane()?' open':''}><summary>近 ${qt.length} 季</summary><div class=tw><table class=qt><thead><tr><th>季別</th><th>營收</th><th>年增</th><th>毛利率</th><th>營益率</th><th>淨利率</th><th>EPS</th><th>EPS 年增</th><th>業外</th></tr></thead><tbody>`+
     qt.map(o=>`<tr><td>${qLab(o.q)}</td><td>${yi(o.rev)}</td><td>${psg(o.ry)}</td><td>${pc(o.gm)}</td><td>${pc(o.om)}</td><td>${pc(o.nm)}</td><td>${o.eps==null?'—':f(o.eps,2)}</td><td>${psg(o.ey)}</td><td>${yi(o.nonop)}</td></tr>`).join('')+`</tbody></table></div></details>`+
-    `<div class=st style="margin-top:6px">資料：公開資訊觀測站綜合損益表、資產負債表彙總（2013 年起）、月營收彙總；單季數字＝當年累計相減，可能和公司公告的單季數差一點。財報以法定公告期限後才算進本益比。本段整理數據現況，不構成投資建議。</div></section>`;
+    `<div class=st style="margin-top:6px">資料：公開資訊觀測站綜合損益表、資產負債表彙總（2013 年起）、月營收彙總；單季數字＝當年累計相減，可能和公司公告的單季數差一點。${C.U?'這家配過股或減過資，每股數字都換成現在的股數。':''}財報以法定公告期限後才算進本益比。本段整理數據現況，不構成投資建議。</div></section>`;
   P.qt=h;return P;}
 /* 法人預估（docs/lab_forward_plan.md；使用者 2026-10-16：只顯示當參考；2026-10-17：直接寫出券商估的股價、要能點到來源與是哪些法人）。
    來源怎麼挑在 fcst.view 決定（FactSet 120 天內用 FactSet，否則 Yahoo）：pe＝EPS／營收預估、pt＝券商估的股價 */

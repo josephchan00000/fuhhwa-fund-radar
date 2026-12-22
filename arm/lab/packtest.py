@@ -98,8 +98,19 @@ def share_events() -> dict[str, list[tuple]]:
     return out
 
 
-ISS_LAG = 80        # 往回看幾個交易日的公司行動（2026 年 7 月以後：上市的發行股數，配股多半 10～23 個交易日跟上、最慢 54；減資多半停牌期間就更新，訊映 45 天還沒）
+ISS_LAG = 80        # 往回看幾個交易日的公司行動（2026 年 7 月以後：上市的發行股數，配股多半 10～23 個交易日跟上、最慢 54；減資多半停牌期間就更新，聯昌 12/14 恢復買賣到 12/22 還沒）
 HALT = 9            # 減資、變更面額停牌 7～8 個交易日：再往前一天的股數才是停牌前的
+
+
+def _me_before(c: str, ym: str, xs: dict, n: int = 3) -> list:
+    """ym 之前 n 個月底快照上的發行股數（xs＝讀過的快照）。"""
+    out = []
+    for _ in range(n):
+        ym = f"{int(ym[:4]) - (ym[5:7] == '01')}-{(int(ym[5:7]) - 2) % 12 + 1:02d}"
+        if ym not in xs:
+            xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
+        out.append((xs[ym].get(c) or [None, None])[1])
+    return out
 
 
 def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) -> dict[str, int]:
@@ -127,8 +138,12 @@ def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) 
             if ym not in xs:
                 xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
             b = (xs[ym].get(c) or [None, None])[1]
-        if b and abs(math.log(n0 / b)) < 0.5 * abs(math.log(k)):
-            out[c] = round(out[c] / k)
+        if not b or abs(math.log(n0 / b)) >= 0.5 * abs(math.log(k)):
+            continue
+        if halt and any(-math.log(n0 / q) * math.copysign(1, math.log(k)) >= 0.5 * abs(math.log(k))
+                        for q in _me_before(c, days[min(j, len(days) - 1)][:7], xs) if q):
+            continue                                                                         # 停牌前一兩個月表就先換了（訊映 4155：9/10 就是減資後的股數、10/19 才恢復買賣）
+        out[c] = round(out[c] / k)
     return out
 
 

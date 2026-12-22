@@ -274,7 +274,9 @@ def mops_quarterly() -> dict[str, dict]:
 
 
 def load_eps() -> dict[str, dict]:
-    """單季 EPS {代號: {季底: EPS}}：公開資訊觀測站彙總表（官方，2013 起）為主，FinMind（v3eps，2012 起）補缺的季。"""
+    """單季 EPS {代號: {季底: EPS}}：公開資訊觀測站彙總表（官方，2013 起）為主，FinMind（v3eps，2012 起）補缺的季。
+    配股、改面額、減資的公司換成現在的股數（epsunit；和 Px 的收盤同一個單位）。"""
+    from . import epsunit
     out: dict[str, dict] = {}
     for c in store.dates("v3eps"):
         e = (store.read("v3eps", c) or {}).get("eps") or {}
@@ -282,4 +284,4 @@ def load_eps() -> dict[str, dict]:
             out[c] = dict(e)
     for c, e in mops_quarterly().items():
         out[c] = {**out.get(c, {}), **e}
-    return out
+    return {c: epsunit.fill(c, e) for c, e in out.items()}

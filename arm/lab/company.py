@@ -69,12 +69,15 @@ def _fm_cash() -> dict[str, dict[str, float]]:
     return out
 
 
-@store.memo("divtw", "v3div", "fin")
+@store.memo("divtw", "v3div", "fin", "stkdiv.json")
 def dividends() -> dict[str, list]:
     """{代號: [[除權息日, 現金股利(元/股) 或 None, 類型]]}：上市＝證交所除權息計算結果表（息／權／權息；權息的
-    金額含配股價值、現金部分表上沒有 → 用 FinMind 股利政策補，沒有就 None），上櫃＝櫃買除權息（現金欄）。"""
+    金額含配股價值、現金部分表上沒有 → 用 FinMind 股利政策、官方除權明細（stkdiv，2026-06 起）補，沒有就 None），上櫃＝櫃買除權息（現金欄）。"""
     out: dict[str, list] = {}
     fm = _fm_cash()
+    for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []:
+        if r[3]:
+            fm.setdefault(r[1], {}).setdefault(r[0], r[3])
     for y, doc in store.load("divtw"):
         for r in doc.get("rows") or []:
             if len(r) >= 4 and is_stock(r[1]):
@@ -94,11 +97,16 @@ def names() -> dict[str, str]:
             **(store.read_json("names.json", {}) or {})}
 
 
-def quarters(fs: dict, eps_fb: dict) -> dict[str, dict]:
-    """單季財報（fsq）；fsq 沒有的季用 v3isq 的 EPS 補（舊資料只有 EPS）。"""
+def quarters(fs: dict, eps_fb: dict, unit: dict | None = None) -> dict[str, dict]:
+    """單季財報（fsq）；fsq 沒有的季用 v3isq 的 EPS 補（舊資料只有 EPS）。
+    unit＝epsunit.table() 那一家（配股、改面額、減資過）→ 每股盈餘、每股淨值換成現在的股數；不給＝公布時的數字。"""
     out = {q: dict(v) for q, v in (fs or {}).items()}
     for q, e in (eps_fb or {}).items():
         out.setdefault(q, {}).setdefault("eps", e)
+    for q, d in out.items() if unit else ():
+        for k, t in (("eps", "eps"), ("bvps", "bv")):
+            if d.get(k) is not None and q in unit[t]:
+                d[k] = unit[t][q]
     return out
 
 
@@ -119,7 +127,20 @@ def fy_eps() -> dict[str, dict[str, float]]:
     return out
 
 
-def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv: list, ye: dict | None = None) -> dict:
+def unit_doc(c: str) -> dict | None:
+    """公司檔的 u：和公布時不一樣的每股數字，換成現在的股數 → {"e": {季底: 單季 EPS}, "b": {季底: 每股淨值}, "y": {年: 全年 EPS},
+    "k": [[日期, 倍數]…]（之前的股價、現金股利 × 倍數、股數 ÷ 倍數）}。公布時的數字照樣留在 q、ye、dv（個股報告自己換算）。"""
+    from . import epsunit
+    ev, t = epsunit.events().get(c), epsunit.table().get(c)
+    if not ev:
+        return None
+    r2 = lambda d: {k: round(v, 2) for k, v in sorted(d.items())}                      # noqa: E731
+    t = t or {"eps": {}, "bv": {}, "fy": {}}
+    return {"e": r2(t["eps"]), "b": r2(t["bv"]), "y": r2(t["fy"]), "k": [[d, round(k, 6)] for d, k, _ in ev]}
+
+
+def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv: list, ye: dict | None = None,
+           u: dict | None = None) -> dict:
     qrows = []
     for q in sorted(qs):
         d = qs[q]
@@ -133,7 +154,7 @@ def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv:
         mo.append(_trim([ym, _amt(rv.get(ym)), px, round(sh / 1000) if sh else None]))
     return {"v": CO_VER, "c": c, "n": nm, "mk": mk, "ind": ind, "qk": list(QK), "q": qrows, "mo": mo,
             "dv": dv[-40:], "ye": {y: round(v, 2) for y, v in sorted((ye or {}).items())},
-            "asof": {"q": qrows[-1][0] if qrows else None, "mo": yms[-1] if yms else None}}
+            "asof": {"q": qrows[-1][0] if qrows else None, "mo": yms[-1] if yms else None}, **({"u": u} if u else {})}
 
 
 def build_co(out_dir: Path = CO_DIR) -> dict:
@@ -157,7 +178,7 @@ def build_co(out_dir: Path = CO_DIR) -> dict:
     idx = []
     for c in sorted(lst):
         doc = co_doc(c, lst[c], nm.get(c, c), ind.get(c, ""), quarters(fs.get(c), eps.get(c)), rev.get(c) or {},
-                     mp.get(c) or {}, dv.get(c) or [], ye.get(c))
+                     mp.get(c) or {}, dv.get(c) or [], ye.get(c), unit_doc(c))
         st["n"] += 1
         idx.append([c, nm.get(c, c), lst[c]])
         if _write_if_changed(out_dir / f"{c}.json", _dump(doc)):
@@ -198,7 +219,7 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
     keep＝給一個 dict → 交出這次建好的物件（價量、特徵、基本面、月底市值快照），飆股前瞻記錄（sxlive）沿用、不再算一次。
     一年價格不夠算技術面的股票（多半是 40 億以下的小股票）只放基本面欄位。"""
     import bisect
-    from . import bt3d, v3data
+    from . import bt3d, epsunit, v3data
     from . import packtest as PT
     from . import superx as SX
     lst = listed_now()
@@ -218,7 +239,8 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
     fs = v3data.load_fs()
     eps = bt3d.mops_quarterly()
     rev = PT.load_rev()
-    funds = {c: SX.Fund(quarters(fs.get(c), eps.get(c)), rev.get(c) or {}) for c in P.codes}
+    un = epsunit.table()
+    funds = {c: SX.Fund(quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in P.codes}
     qs, rf = SX.avail_index(cal)
     qitems = sorted((t, q) for q, t in qs.items())
     if keep is not None:
@@ -248,7 +270,7 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
         ttm = sum(e4) if len(e4) == 4 and all(v is not None for v in e4) else None
         last = fq[qq[-1]] if qq else {}
         bv, ta, tl, ca, cl = (last.get(k) for k in ("bvps", "ta", "tl", "ca", "cl"))
-        cash = sum(x[1] for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
+        cash = sum(x[1] * epsunit.upto(c, x[0]) for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
         cap_now = px * iss[c] if px and iss.get(c) else None
         rows[c] = [round(px, 2) if px else None, _pct(px / p0 - 1, 2) if px and p0 else None,
                    round(cap_now / 1e8, 1) if cap_now else None, f.get("tt_n"), f.get("rs"),

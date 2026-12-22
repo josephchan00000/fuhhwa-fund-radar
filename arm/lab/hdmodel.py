@@ -46,14 +46,27 @@ class HD:
                     fm[c] = rows
         self.raw: dict[str, list] = {}                         # 代號 → [(除息日, 當時每股現金股利, 前收盤或 None, approx)]
         self.approx: set[str] = set()
-        for c in set(tw) | set(fm):
+        # fin（FinMind）只在 2026-10-14 補過一次、不會再更新 → 之後的股利與財報接每天、每季自動更新的官方資料（2026-12-23 以前沒接：
+        # 12 月的預估還在用第二季的 EPS，也少了 10 月中以後的上櫃股利）
+        from . import bt3d, company, epsunit
+        off = company.dividends()
+        qe = bt3d.load_eps()
+        self.eps = {c: {**epsunit.fill(c, self.eps.get(c) or {}), **(qe.get(c) or {})} for c in set(self.eps) | set(qe)}
+        for c in set(tw) | set(fm) | set(off):
             pre_by = {d: pre for d, _, _, pre in tw.get(c, []) if pre}
             if c in fm:                                         # FinMind 現金股利（上櫃、或上市有配股的）
                 ev = [(d, v, pre_by.get(d), False) for d, v in fm[c]]
+                ev += [(d, v, pre_by.get(d), False) for d, v, _ in off.get(c, [])
+                       if v and d >= min((x for x, _ in fm[c]), default="") and not any(abs((_d(x) - _d(d)).days) <= 7 for x, _ in fm[c])]
+            elif c not in tw:                                   # 上櫃、沒有 FinMind 的：官方除權息的現金欄
+                ev = [(d, v, None, False) for d, v, _ in off.get(c, []) if v]
             else:
                 ev = []
+                cash = {d: v for d, v, t in off.get(c, []) if t == "權息"}
                 for d, v, t, pre in tw.get(c, []):
-                    if "息" in t and v:
+                    if "權" in t and cash.get(d):
+                        ev.append((d, cash[d], pre, False))
+                    elif "息" in t and v:
                         ev.append((d, float(v), pre, "權" in t))
                         if "權" in t:
                             self.approx.add(c)
@@ -76,7 +89,8 @@ class HD:
 
     # —— 價量（目前股數口徑）
     def ser(self, c: str) -> dict:
-        """→ {o, c: 開／收盤(目前股數口徑), raw: 落檔的收盤, v, val, F: 口徑倍數（raw ÷ c）}。換算和全站同一套（packtest._conv）：
+        """→ {o, c: 開／收盤(目前股數口徑), raw: 落檔的收盤, v, val, F: 口徑倍數（raw ÷ c）, A: 換算後 ÷ 當時的成交價,
+        act: 當時的成交價（raw 在 Yahoo 那一段已經是換算過的，乘當時的股數要用這個）}。換算和全站同一套（packtest._conv）：
         官方減資、變更面額、配股，再接相鄰收盤差 1.8 倍以上的（表上沒有的、Yahoo 與官方口徑不同）。
         2026-12-23 以前只認 1.8 倍以上的，配股與小幅減資沒換：市值（× 最新股數）、漲幅、殖利率都偏（國揚到 9/10 的 40 日漲幅 −14% → +5%）。"""
         if c in self._ser:
@@ -85,9 +99,11 @@ class HD:
         if not hasattr(self, "_off"):
             self._off, self._ue, self._se = PT._off(self.D), PT.units(), PT.share_events()
         S = PT._series(self.D, c, self._off)
-        K = PT._conv(self.D, c, S, self._ue.get(c), self._se.get(c)).K or [1.0] * self.D.T
+        u = PT._conv(self.D, c, S, self._ue.get(c), self._se.get(c))
+        K = u.K or [1.0] * self.D.T
         now = lambda xs: [None if x is None else x * k for x, k in zip(xs, K)]
-        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "F": [1 / k for k in K]}
+        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "F": [1 / k for k in K],
+                        "A": u.A, "act": [None if x is None else x * k / a for x, k, a in zip(S["c"], K, u.A)]}
         return self._ser[c]
 
     def mom(self, c: str, i: int | None, n: int = 40) -> float | None:
@@ -152,7 +168,7 @@ class HD:
     # —— 股利（目前股數口徑）
     def divs(self, c: str) -> list[tuple]:
         """→ [(除息日, 目前股數口徑現金股利, approx)]。有除權息前收盤價（證交所表）→ 乘「序列前一天收盤 ÷ 當時前收盤」；
-        沒有（FinMind 上櫃股）→ 除以前一天的口徑倍數 F。"""
+        沒有（FinMind 上櫃股）→ 乘前一天的「換算後 ÷ 當時成交價」A（股利是當時每股發的錢）。"""
         if c in self._div:
             return self._div[c]
         s = self.ser(c)
@@ -163,7 +179,7 @@ class HD:
             if i is not None:
                 k = next((k for k in range(i, max(i - 5, -1), -1) if s["c"][k]), None)
                 if k is not None:
-                    f = s["c"][k] / pre if pre else 1.0 / s["F"][k]
+                    f = s["c"][k] / pre if pre else s["A"][k]
                     if not 0.005 < f < 50:
                         f = 1.0
             out.append((d, v * f, ap))
