@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import math
+import statistics as st
 from datetime import date
 
 from . import store
@@ -17,6 +18,7 @@ from . import store
 QEND = {1: "03-31", 2: "06-30", 3: "09-30", 4: "12-31"}
 NEAR = 45            # 除權日離期限幾天以內，才考慮「前一份就換了」「下一份才換」
 REG = 80             # 每股淨值用的是登記完的股數：配股除權後最慢 54 個交易日
+MIN_G = 0.03         # 倍數 3% 以上才直接比股數（再小的分不出來）
 NEAR_CUT = 100       # 減資：帳上在減資基準日就換了，恢復買賣最慢隔三個月（虹光 2380：3/31 就換、6/29 才恢復）
 
 
@@ -128,6 +130,33 @@ def by_date(days: list[str], ex: str) -> int:
     return i + 1 if i < len(days) and _days(ex, days[i]) < 15 else i
 
 
+def by_level(S: list, err: list, W: list, mv: list[float], g: float, cand: list[int], due: int) -> int | None:
+    """直接看每一份的股數是舊的還是新的 → 第幾份起是新股數；看不出來＝None。S＝那一份的「淨利 ÷ 每股盈餘」（別的事件已換成現在的），
+    W＝帳上股數換成現在的、當年平均；mv＝那一年到那一季股數變了多少（現金增資多的那一份，平均抓不準）；g＝這一件的倍數（對數）；cand＝可能的那幾份；due＝另一個算法說是第幾份。"""
+    x = [math.log(p / q) if p and q else None for p, q in zip(S, W)]
+
+    def side(js, add):                                        # 離得最近、四捨五入誤差小的四份
+        return [x[j] - add for j in js if x[j] is not None and err[j] < max(0.02, 0.1 * abs(g))][:4]
+    old, new = side(range(cand[0] - 1, max(cand[0] - 9, -1), -1), g), side(range(cand[-1] + 1, min(cand[-1] + 9, len(S))), 0.0)
+    ref = new if len(new) > 1 else old
+    if len(ref) < 2:
+        return None
+    c = st.median(ref)                                        # 這一家平常就差多少（特別股、庫藏股）
+    s = max(st.median(abs(v - c) for v in w) for w in (old, new) if len(w) > 1)
+    if abs(c) > 0.15 or s > 0.3 * abs(g):
+        return None
+    see = [(j, x[j] - c, err[j] + s + mv[j] / 2 + 0.005) for j in cand if x[j] is not None and err[j] + s + mv[j] / 2 + 0.005 < 0.4 * abs(g)]       # 誤差太大的看不出來
+    if not see:
+        return None
+    cost = {i: sum(min(abs(v - (g if j < i else 0.0)) / e, 9.0) for j, v, e in see) for i in [*cand, cand[-1] + 1]}
+    best = min(cost.values())
+    ok = [i for i in cost if cost[i] < best + 1.5]            # 差不多好的都算：中間有一份看不出來時會有兩個以上 → 選離 due 最近的
+    i = min(ok, key=lambda i: (abs(i - due), i))
+    if any(min(ok) <= j < max(ok) for j, _, _ in see) or any(abs(v - (g if j < i else 0.0)) > 0.25 * abs(g) for j, v, _ in see):
+        return None                                           # 有一份兩邊都不像（加權平均、同時有增資）
+    return i
+
+
 def convert(cum: dict, ev: list[tuple]) -> dict:
     """cum＝{(年, 季): {"eps": 當年累計, "n": 當年累計淨利, "bv": 每股淨值, "eq": 權益}} → 現在股數的
     {"eps": {季底: 單季}, "fy": {年: 全年}, "bv": {季底: 每股淨值}, "k": {季底: 那一份財報的倍數}}。
@@ -146,14 +175,16 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
 
     def jump(j, k):                                           # 第 j 份的股數跳了這個倍數的幾成
         return math.log(S[j] / S[j - 1]) / -math.log(k) if 0 < j < len(ks) and S[j] and S[j - 1] else None
-    K, KB, wy = [1.0] * len(ks), [1.0] * len(ks), {}
+    K, KB, wy, pos = [1.0] * len(ks), [1.0] * len(ks), {}, []
     for ex, k, kind in ev:
         cut = kind == "cut"
-        hit = locate(qe, B, ex, k, cut=cut, late=REG, early=130 if cut else REG)
+        hit = locate(qe, B, ex, k, cut=cut, late=REG if kind == "stk" else 0, early=130 if cut else REG)      # 減資、改面額：恢復買賣以前就登記完了
         b = hit[0] if hit else next((j for j, d in enumerate(qe) if d >= ex), len(qe))
         ref = None if hit else next((x for x in B[b:b + 3] if x), None)       # 看不出跳在哪一份：和事件後的股數一樣多的就是換過了
         while ref and b and B[b - 1] and _days(qe[b - 1], ex) <= 130 and abs(math.log(k)) > 0.05 and abs(math.log(abs(B[b - 1] / ref))) < 0.3 * abs(math.log(k)):
             b -= 1
+        if not hit and 1 < b < len(ks) and B[b - 1] and B[b - 2] and abs(math.log(B[b - 1] / B[b - 2])) < 0.3 * abs(math.log(k)):
+            b = next((j for j, d in enumerate(qe) if d >= ex), len(qe))    # 退回去的那一格前後一樣多：不是在那裡換的（是同一季有現金增資，看起來像）
         for j in range(min(b, len(ks))):
             KB[j] *= k
         if cut and hit:                                       # 減資：帳上哪一季換了股數看得到 → 前一份就追溯、那一份追溯，不然就是加權
@@ -162,6 +193,24 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
         else:
             got = locate(dl, S, ex, k, cut=cut, weigh=cut, err=er)
         i, back = got or (min(b, by_date(dl, ex)) if cut else by_date(dl, ex), not cut)
+        pos.append([i, back, b])
+    cur = [B[j] / KB[j] if B[j] else None for j in range(len(ks))]          # 帳上股數，現在的單位
+    W, mv = [], []
+    for j, z in enumerate(ks):                                              # 當年到那一季底的平均股數
+        v = [cur[x] for x in range(max(j - z[1], 0), j + 1) if ks[x][0] == z[0] or ks[x] == (z[0] - 1, 4)]
+        W.append(sum((a + c) / 2 for a, c in zip(v, v[1:])) / (len(v) - 1) if len(v) > 1 and all(v) else v[-1] if v else None)
+        mv.append(abs(math.log(v[-1] / v[0])) if len(v) > 1 and v[0] and v[-1] else 0.0)
+    for m, (ex, k, kind) in enumerate(ev):
+        i0 = next((j for j, d in enumerate(dl) if d >= ex), len(ks))
+        end = next((j for j in range(i0, len(ks)) if ks[j][1] == 4), len(ks) - 1)              # 最慢到那之後的第一份年報
+        cand = [j for j in range(max(i0 - 3, 0), end + 1) if j >= i0 or _days(dl[j], ex) <= 130]
+        if not cand or abs(math.log(k)) < MIN_G:
+            continue
+        X = [None if S[j] is None else S[j] / math.prod(ev[o][1] for o in range(len(ev)) if o != m and j < pos[o][0]) for j in range(len(ks))]
+        i = by_level(X, er, W, mv, math.log(k), cand, pos[m][0])
+        if i is not None and (kind != "cut" or i < pos[m][2]):              # 減資多半只加權：年底才減的，那一年的平均本來就接近舊股數，不能當「還沒換」；只收比帳上更早就換的（追溯）
+            pos[m][:2] = [i, True]
+    for (i, back, _), (ex, k, kind) in zip(pos, ev):
         for j in range(min(i, len(ks))):
             K[j] *= k
         if not back and i < len(ks):
