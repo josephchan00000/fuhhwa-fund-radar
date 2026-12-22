@@ -396,6 +396,27 @@ def capred() -> None:
                   r if r and a != collect.UNIT_FROM else "")
 
 
+def exright() -> None:
+    """上市「權」「權息」的官方明細：配股、現金增資、現金股利分開寫的是哪一張表、欄位長什麼樣。"""
+    import json
+    import time
+
+    from arm.lab import market
+    base = "https://www.twse.com.tw/rwd/zh/exRight/"
+    doc = market._quick_json(base + "TWT49U?startDate=20260901&endDate=20260904&response=json", "TWT49U") or {}
+    print("[exright] TWT49U 欄位", doc.get("fields"), [r for r in doc.get("data") or [] if "權" in str(r)][:3], flush=True)
+    for c, d in (("6669", "20260902"), ("6225", "20260818"), ("6834", "20261002"), ("2614", "20261006")):
+        for q in (f"TWT49UDetail?STK_NO={c}&T1={d}&response=json",):
+            time.sleep(3)
+            r = market._quick_json(base + q, q)
+            print(f"[exright] {q}：", json.dumps(r, ensure_ascii=False)[:1500] if r is not None else "✗", flush=True)
+    for u in (base + "TWT48U?response=json", "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL"):
+        time.sleep(3)
+        r = market._quick_json(u, u)
+        x = r.get("data") if isinstance(r, dict) else r
+        print(f"[exright] {u}：", r.get("fields") if isinstance(r, dict) else "", [y for y in x or [] if "權" in str(y)][:4], len(x or []), flush=True)
+
+
 def mopsrev() -> None:
     """月營收：公開資訊觀測站彙總表和官方介面（已入庫的 2026-11）是不是同一份、一頁要多久、出表日期（多久更新一次）。"""
     import time
@@ -442,6 +463,8 @@ def main(argv: list[str]) -> int:
         capred()
     if "twcal" in groups:
         twcal()
+    if "exright" in groups:
+        exright()
     if "mopsrev" in groups:
         mopsrev()
     if "tw" in groups:
