@@ -139,12 +139,29 @@ def unit_doc(c: str) -> dict | None:
     return {"e": r2(t["eps"]), "b": r2(t["bv"]), "y": r2(t["fy"]), "k": [[d, round(k, 6)] for d, k, _ in ev]}
 
 
+OWN = {"nip": "ni", "eqp": "eq"}      # 沒有子公司的（個體報表）：彙總表「歸屬母公司」那欄留白，本期淨利、權益總計就是（2026-12-23：寶雅等 145 家的 ROE 一直是空的）
+
+
+def _own(d: dict, k: str):
+    return d.get(k) if d.get(k) is not None else d.get(OWN.get(k))
+
+
+def _roe(fq: dict, q: str | None) -> float | None:
+    """近四季 ROE（同 superx.q_feats 的算法，個體報表的公司也算）：只給全市場表顯示；飆股規則讀的特徵不動（規格鎖定）。"""
+    from .superx import qprev
+    if q not in fq:
+        return None
+    ni = [_own(fq.get(qprev(q, k)) or {}, "nip") for k in range(4)]
+    e0, e4 = _own(fq[q], "eqp"), _own(fq.get(qprev(q, 4)) or {}, "eqp")
+    return sum(ni) / ((e0 + e4) / 2) if all(x is not None for x in ni) and e0 and e4 and e0 > 0 and e4 > 0 else None
+
+
 def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv: list, ye: dict | None = None,
            u: dict | None = None) -> dict:
     qrows = []
     for q in sorted(qs):
         d = qs[q]
-        row = [q] + [(round(d[k], 2) if k in PER_SHARE else _amt(d[k])) if d.get(k) is not None else None for k in QK]
+        row = [q] + [(round(d[k], 2) if k in PER_SHARE else _amt(_own(d, k))) if _own(d, k) is not None else None for k in QK]
         if any(x is not None for x in row[1:]):
             qrows.append(_trim(row))
     yms = sorted(set(rv) | set(mp))
@@ -276,7 +293,8 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
                    round(cap_now / 1e8, 1) if cap_now else None, f.get("tt_n"), f.get("rs"),
                    _pct(f.get("d52h")), _pct(f.get("r120")), _pct(f.get("ry")), _pct(f.get("ry3")),
                    _pct(f.get("racc")), f.get("rnh12"), _pct(f.get("ey")), _pct(f.get("eacc")), _pct(f.get("gm")),
-                   _pct(f.get("gmd")), _pct(f.get("om")), _pct(f.get("omd")), f.get("c33"), _pct(f.get("roe")),
+                   _pct(f.get("gmd")), _pct(f.get("om")), _pct(f.get("omd")), f.get("c33"),
+                   _pct(f["roe"] if f.get("roe") is not None else _roe(fq, q)),
                    round(px / ttm, 1) if px and ttm and ttm > 0 else None,
                    round(px / bv, 2) if px and bv and bv > 0 else None,
                    _pct(cash / px, 2) if px and cash else None,
