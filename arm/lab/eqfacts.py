@@ -255,16 +255,26 @@ def _add_months(ym: str, n: int) -> str:
 
 
 # shortcut: 個股報告的近四季 EPS、每股淨值只換配股，沒換減資與改面額。升級：恢復個股報告之前，改用公司檔的 u（epsunit）
-def stock_events(code: str, mo: list[dict] | None = None) -> list[list]:
-    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4）。"""
+@store.memo("stkdiv.json", "unit_old.json")
+def rights() -> set[tuple[str, str]]:
+    """證交所的「權」列其實是現金增資的（代號, 除權日）：到 2026-05 看 data/lab/unit_old.json 的 cash（scripts/run_unit_old.py），之後看官方明細 stkdiv。"""
+    return ({(r[1], r[0]) for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or [] if not r[2]}
+            | {(c, d) for d, c in (store.read_json("unit_old.json", {}) or {}).get("cash") or []})
+
+
+def stock_events(code: str, mo: list[dict] | None = None, raw: bool = False) -> list[list]:
+    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4）。現金增資不算（2026-12-23 實作更正：表上只寫「權」，
+    原本 480 件現金增資也被當成配股換算，啟碁 2023-11、嘉聯益 2023-12）；raw＝連現金增資一起列（run_unit_old 用）。"""
     tw, tp, cash = _ex_tables()
-    out = []
+    out, no = [], set() if raw else rights()
     for r in tp.get(code, []):
         x = S.ratio_tpex(r[5])
         if x:
             out.append([r[0], round(x, 6), "櫃買每千股配股數"])
     for r in tw.get(code, []):
         d, amt, prev, ref = r[0], r[2], r[4], r[5]
+        if (code, d) in no:
+            continue
         cs = 0.0 if r[3] == "權" else cash.get((code, d))
         x, how = S.ratio_twse(prev, ref, cs), "證交所參考價"
         if x is None and cs is None:

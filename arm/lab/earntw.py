@@ -119,8 +119,9 @@ def company(code: str, co: dict, cons: dict, tq: str, px1m: float | None = None)
         if cum_nip:
             eps, note = _r(cum_eps * q["nip"] / cum_nip, 2), "股數有變，用淨利比例換算"
     eps_ly = (lyq or {}).get("eps")
-    # 顯示用（全年預估照規格的 eps 算）：配股、改面額、減資過（company.unit_doc）→ 這一季和去年同季都換成現在的股數，才比得起來、也和公司卡一致
+    # 配股、改面額、減資過（company.unit_doc）→ 每一季都換成現在的股數，才比得起來、也和公司卡一致；全年預估的季節倍數（去年剩下幾季 ÷ 去年同季）也一樣
     ue, show = (co.get("u") or {}).get("e") or {}, eps
+    now = lambda x: x and {**x, "eps": ue.get(x["q"], x.get("eps"))}      # noqa: E731
     if eps is not None and ue.get(tq) is not None and (abs(ue[tq] - q["eps"]) > 0.005 or
                                                        (eps_ly is not None and abs(ue.get(lyq["q"], eps_ly) - eps_ly) > 0.005)):
         show, note = ue[tq], "股數有變，每股盈餘換成現在的股數"
@@ -142,8 +143,9 @@ def company(code: str, co: dict, cons: dict, tq: str, px1m: float | None = None)
     # 全年預估（規格第 6 點）
     yc = ((cons or {}).get("eps") or {}).get(str(y)) or {}
     r["cons"] = {"v": yc.get("med"), "src": (cons or {}).get("src"), "d": (cons or {}).get("d"), "n": (cons or {}).get("n")}
-    r["fy"] = full_year(yc.get("med"), eps, this, ly, qn, tq, (cons or {}).get("d"), ytd=sum(x["eps"] for x in this) if all(
-        x and x.get("eps") is not None for x in this) else None)
+    this = [now(x) for x in this]
+    r["fy"] = full_year(yc.get("med"), ue.get(tq, eps), this, [now(x) for x in ly], qn, tq, (cons or {}).get("d"), ytd=sum(x["eps"] for x in this)
+                        if all(x and x.get("eps") is not None for x in this) else None)
     return r
 
 

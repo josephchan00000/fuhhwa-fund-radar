@@ -127,6 +127,13 @@ def fy_eps() -> dict[str, dict[str, float]]:
     return out
 
 
+def fy_now() -> dict[str, dict[str, float]]:
+    """全年 EPS，配股、改面額、減資過的換成現在的股數（和法人預估、現在的股價放在一起比的時候用）。"""
+    from . import epsunit
+    un = epsunit.table()
+    return {c: {**v, **((un.get(c) or {}).get("fy") or {})} for c, v in fy_eps().items()}
+
+
 def unit_doc(ev: list | None, t: dict | None) -> dict | None:
     """公司檔的 u：和公布時不一樣的每股數字，換成現在的股數 → {"e": {季底: 單季 EPS}, "b": {季底: 每股淨值}, "y": {年: 全年 EPS},
     "k": [[日期, 倍數]…]（之前的股價、現金股利 × 倍數、股數 ÷ 倍數）}。ev、t＝epsunit.events()、table() 那一家。公布時的數字照樣留在 q、ye、dv（個股報告自己換算）。"""

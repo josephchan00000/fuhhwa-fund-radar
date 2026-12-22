@@ -641,7 +641,7 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
                 wl["lay"] = LYR.page_data(LYR.load_res(), lay_today)
                 try:                                  # 法人預估一行小字（docs/lab_forward_plan.md；只顯示當參考）
                     from . import fcst
-                    wl["fc"] = fcst.briefs(list(watch), {c: mrows[c][0] for c in watch if c in mrows}, company.fy_eps())
+                    wl["fc"] = fcst.briefs(list(watch), {c: mrows[c][0] for c in watch if c in mrows}, company.fy_now())
                 except Exception as e:                # noqa: BLE001
                     print(f"[fcst] 飆股段法人預估失敗：{type(e).__name__}: {e}")
         except Exception as e:                            # noqa: BLE001

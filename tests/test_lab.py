@@ -986,6 +986,25 @@ def test_hd_uses_official_earnings_and_dividends_after_the_one_time_backfill():
     assert s["act"][i] > 5 * s["c"][i]                                                     # 當時一股四五百元，換成現在四五十元
 
 
+def test_hd_then_price_is_the_official_close_even_on_yahoo_days():
+    """官方價開始以前的日子用 Yahoo 換算過的價：市值、當時買進價要換回那天真正的收盤（和官方月底收盤一樣）。
+    價格開始以前、或沒有前收的股利，乘上之後每一件配股的倍數；同一天配股又配息的，那天的倍數也要乘。"""
+    from arm.lab import analyze, company
+    from arm.lab.hdmodel import HD
+    H = HD(analyze.Data(long=True))
+    mp, bad, n = company.month_px(), [], 0
+    for c in ("3563", "6173", "2548", "5904", "3231", "8462", "2317", "1808", "6446", "2542"):
+        s = H.ser(c)
+        for d in ("2024-12-31", "2025-06-30", "2025-10-31", "2026-04-30"):
+            i, x = H._i(d), (mp[c].get(d[:7]) or [None])[0]
+            if x and s["act"][i]:
+                n += 1
+                bad += [(c, d, x, s["act"][i])] if abs(s["act"][i] / x - 1) > 0.012 else []
+    assert n > 30 and not bad, bad
+    d = {x: v for x, v, _ in H.divs("4911")}
+    assert abs(d["2026-07-28"] - 1.1661 / 1.08) < 1e-3                                      # 德英：同一天配股 8%、配息 1.1661 元
+
+
 def test_hd_dividend_rescaled_by_pre_ex_close_on_yahoo_days():
     """Yahoo 區段的價格已依日後面額變更還原，股利是「當時每股」→ 用證交所除權息前收盤價換算（可寧衛 8422 實例）。"""
     cal = ["2025-06-09", "2025-06-10", "2025-06-11"]

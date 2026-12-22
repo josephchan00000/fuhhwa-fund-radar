@@ -36,8 +36,10 @@ def test_cash_reduction_is_weighted_not_restated():
 
 
 def test_cut_ratio_uses_share_counts_to_tell_cash_from_loss():
-    assert abs(E.cut_ratio(81.3, 105.06, (400, 300)) - 4 / 3) < 0.002                            # 瑞儀：退還現金 25%
-    assert abs(E.cut_ratio(9.92, 19.09, (1000, 520)) - 19.09 / 9.92) < 1e-9 and E.cut_ratio(10, 20, None) == 2.0
+    assert abs(E.cut_ratio(81.3, 105.06, 4 / 3) - 4 / 3) < 0.002                                 # 瑞儀：退還現金 25%
+    assert abs(E.cut_ratio(9.92, 19.09, 1000 / 520) - 19.09 / 9.92) < 1e-9 and E.cut_ratio(10, 20, None) == 2.0
+    assert abs(E.cut_ratio(81.3, 105.06, None, 30.0) - 4 / 3) < 0.002                            # 股數還沒更新：每股淨值 30 元，沒有虧損可以彌補
+    assert E.cut_ratio(20.0, 19.5, 1.25) == 1.25                                                 # 同一天還發股利，參考價反而比較低 → 用股數比
 
 
 def test_real_companies_match_an_independent_source():
@@ -63,3 +65,49 @@ def test_company_file_keeps_reported_numbers_and_adds_converted_ones():
     assert raw["2026-06-30"]["eps"] == 8.15 and abs(now["2026-06-30"]["eps"] - 0.815) < 1e-6
     ev = E.events()["5904"]
     assert abs(E.upto(ev, "2026-07-01") - 0.1) < 1e-9 and E.upto(ev, "2026-08-11") == 1 == E.upto(None, "2020-01-01")
+
+
+def test_company_that_does_not_restate_a_reduction_keeps_net_income_over_shares():
+    """沒追溯、只加權的減資（那一季的累計股數只跳一部分）：之後同一年的累計都是加權 → 單季淨利 ÷ 事件前的股數換成現在的。"""
+    c = _cum([(2025, 4, 8.0, 800, 52.0, 5200), (2026, 1, 2.0, 200, 54.0, 5400), (2026, 2, 5.0, 440, 70.0, 5250), (2026, 3, 8.4, 700, 72.0, 5400)])
+    r = E.convert(c, [("2026-05-20", 4 / 3, "cut")])                                    # 帳上 5250 ÷ 70 ＝ 75 股：第二季就換了
+    assert [round(r["eps"][q], 2) for q in ("2026-03-31", "2026-06-30", "2026-09-30")] == [2.67, 3.2, 3.47]
+    assert r["bv"]["2026-03-31"] == 72.0 and r["bv"]["2026-06-30"] == 70.0
+
+
+def test_rights_issue_rows_are_not_stock_dividends():
+    """證交所的表上，配股和現金增資都寫「權」：啟碁 2023-11、台船 2023-12 是現金增資；牧德 2025-11 是配股（Yahoo 反而沒換算）。"""
+    from arm.lab import eqfacts
+    ev, no = E.events(), eqfacts.rights()
+    assert ("6285", "2023-11-08") in no and not [x for x in ev.get("6285", []) if x[0] == "2023-11-08"]
+    assert not [x for x in ev.get("2208", []) if x[0].startswith("2023-12")]
+    assert [round(k, 4) for d, k, _ in ev["3563"] if d == "2025-11-04"] == [0.9091]
+    assert not {(c, d) for c, v in ev.items() for d, _, _ in v} & no                     # 兩份不會同時有
+
+
+def test_reviewed_companies():
+    """2026-12-23 第十二輪逐家用「單季淨利 ÷ 股數」手算過的。"""
+    T = E.table()
+    for c, q, v in (("9941", "2026-09-30", 2.01), ("5871", "2026-09-30", 2.89), ("2348", "2026-09-30", 2.21), ("2883", "2025-09-30", 0.80),
+                    ("8422", "2025-09-30", 0.25), ("2327", "2025-09-30", 3.09), ("5283", "2025-09-30", 1.90), ("6108", "2026-09-30", 2.51)):
+        assert abs(T[c]["eps"][q] - v) < 0.011, (c, q, T[c]["eps"][q])
+
+
+def test_converted_eps_matches_net_income_over_shares():
+    """整個市場對一次：2024 年起單季每股盈餘 ≈ 單季淨利 ÷（權益 ÷ 每股淨值，換成現在的股數）；對不上的多半是中間有現金增資。"""
+    T, ev, ni, sh = E.table(), E.events(), {}, {}
+    for key, doc in store.load("fsq"):
+        y, q = int(key[:4]), int(key[5])
+        for m in ("sii", "otc") if y >= 2024 else ():
+            for c, d in (doc.get(f"is_{m}") or {}).items():
+                ni[c, y, q] = d.get("nip")
+            for c, b in (doc.get(f"bs_{m}") or {}).items():
+                now = (T.get(c) or {"bv": {}})["bv"].get(f"{y}-{E.QEND[q]}")
+                if now and b.get("eqp"):
+                    sh[c, y, q] = b["eqp"] / now
+    r = []
+    for (c, y, q), n in sh.items():
+        a, b, e = ni.get((c, y, q)), ni.get((c, y, q - 1)) if q > 1 else 0, T[c]["eps"].get(f"{y}-{E.QEND[q]}")
+        if a is not None and b is not None and e is not None and abs(e) >= 0.3 and any(d >= "2025" for d, _, _ in ev[c]):
+            r.append(abs(e * n / (a - b) - 1) < 0.08)
+    assert len(r) > 1500 and sum(r) / len(r) > 0.88, (sum(r), len(r))
