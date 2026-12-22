@@ -174,15 +174,14 @@ def table() -> dict[str, dict]:
     return {c: convert(cum[c], ev[c]) for c in cum}
 
 
-def fill(c: str, e: dict[str, float]) -> dict[str, float]:
-    """另一個來源的單季每股盈餘（{季底: 值}，公布當時的股數）→ 現在的股數：表上有的用表上的，沒有的（多半是 2012 年以前）乘下一份財報的倍數。"""
-    t = table().get(c)
+def fill(t: dict | None, e: dict[str, float]) -> dict[str, float]:
+    """t＝table() 那一家（沒有就不用換；整批算時 table() 只叫一次——每叫一次要檢查幾百個檔有沒有變）。另一個來源的單季每股盈餘（{季底: 值}，公布當時的股數）→ 現在的股數：表上有的用表上的，沒有的（多半是 2012 年以前）乘下一份財報的倍數。"""
     if not t:
         return e
     qs = sorted(t["k"])
     return {q: t["eps"][q] if q in t["eps"] else round(v * next((t["k"][x] for x in qs if x >= q), 1.0), 4) for q, v in e.items()}
 
 
-def upto(c: str, d: str) -> float:
-    """d 那天（含）以後的倍數相乘：d 除息的現金股利、d 以前的股價 → 現在的股數。"""
-    return math.prod(k for ex, k, _ in events().get(c, []) if ex >= d)
+def upto(ev: list | None, d: str) -> float:
+    """ev＝events() 那一家。d 那天（含）以後的倍數相乘：d 除息的現金股利、d 以前的股價 → 現在的股數。"""
+    return math.prod(k for ex, k, _ in ev or [] if ex >= d)

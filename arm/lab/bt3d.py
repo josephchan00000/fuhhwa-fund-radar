@@ -284,4 +284,5 @@ def load_eps() -> dict[str, dict]:
             out[c] = dict(e)
     for c, e in mops_quarterly().items():
         out[c] = {**out.get(c, {}), **e}
-    return {c: epsunit.fill(c, e) for c, e in out.items()}
+    un = epsunit.table()
+    return {c: epsunit.fill(un.get(c), e) for c, e in out.items()}

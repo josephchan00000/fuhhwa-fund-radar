@@ -56,9 +56,10 @@ def test_real_companies_match_an_independent_source():
 
 
 def test_company_file_keeps_reported_numbers_and_adds_converted_ones():
-    u = company.unit_doc("5904")
+    u = company.unit_doc(E.events()["5904"], E.table()["5904"])
     assert u["e"]["2026-06-30"] == 0.81 or u["e"]["2026-06-30"] == 0.82
-    assert any(k == 0.1 for _, k in u["k"]) and company.unit_doc("2330") is None
+    assert any(k == 0.1 for _, k in u["k"]) and company.unit_doc(E.events().get("2330"), None) is None
     raw, now = company.quarters({"2026-06-30": {"eps": 8.15}}, {}), company.quarters({"2026-06-30": {"eps": 8.15}}, {}, E.table()["5904"])
     assert raw["2026-06-30"]["eps"] == 8.15 and abs(now["2026-06-30"]["eps"] - 0.815) < 1e-6
-    assert abs(E.upto("5904", "2026-07-01") - 0.1) < 1e-9 and E.upto("5904", "2026-08-11") == 1
+    ev = E.events()["5904"]
+    assert abs(E.upto(ev, "2026-07-01") - 0.1) < 1e-9 and E.upto(ev, "2026-08-11") == 1 == E.upto(None, "2020-01-01")

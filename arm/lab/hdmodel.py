@@ -51,7 +51,8 @@ class HD:
         from . import bt3d, company, epsunit
         off = company.dividends()
         qe = bt3d.load_eps()
-        self.eps = {c: {**epsunit.fill(c, self.eps.get(c) or {}), **(qe.get(c) or {})} for c in set(self.eps) | set(qe)}
+        un = epsunit.table()
+        self.eps = {c: {**epsunit.fill(un.get(c), self.eps.get(c) or {}), **(qe.get(c) or {})} for c in set(self.eps) | set(qe)}
         for c in set(tw) | set(fm) | set(off):
             pre_by = {d: pre for d, _, _, pre in tw.get(c, []) if pre}
             if c in fm:                                         # FinMind 現金股利（上櫃、或上市有配股的）

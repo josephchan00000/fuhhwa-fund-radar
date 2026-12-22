@@ -127,11 +127,9 @@ def fy_eps() -> dict[str, dict[str, float]]:
     return out
 
 
-def unit_doc(c: str) -> dict | None:
+def unit_doc(ev: list | None, t: dict | None) -> dict | None:
     """公司檔的 u：和公布時不一樣的每股數字，換成現在的股數 → {"e": {季底: 單季 EPS}, "b": {季底: 每股淨值}, "y": {年: 全年 EPS},
-    "k": [[日期, 倍數]…]（之前的股價、現金股利 × 倍數、股數 ÷ 倍數）}。公布時的數字照樣留在 q、ye、dv（個股報告自己換算）。"""
-    from . import epsunit
-    ev, t = epsunit.events().get(c), epsunit.table().get(c)
+    "k": [[日期, 倍數]…]（之前的股價、現金股利 × 倍數、股數 ÷ 倍數）}。ev、t＝epsunit.events()、table() 那一家。公布時的數字照樣留在 q、ye、dv（個股報告自己換算）。"""
     if not ev:
         return None
     r2 = lambda d: {k: round(v, 2) for k, v in sorted(d.items())}                      # noqa: E731
@@ -177,7 +175,7 @@ def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv:
 def build_co(out_dir: Path = CO_DIR) -> dict:
     """寫 dashboard/co/{代號}.json（內容沒變不改寫）＋ co/index.json（代號、名稱、市場，給「查公司」搜尋用）。"""
     from .. import stockmeta
-    from . import bt3d, v3data
+    from . import bt3d, epsunit, v3data
     from . import packtest as PT
     lst = listed_now()
     if not lst:
@@ -190,12 +188,13 @@ def build_co(out_dir: Path = CO_DIR) -> dict:
     nm = names()
     ind = stockmeta.industry_map()
     ye = fy_eps()
+    un, uev = epsunit.table(), epsunit.events()
     out_dir.mkdir(parents=True, exist_ok=True)
     st = {"n": 0, "write": 0}
     idx = []
     for c in sorted(lst):
         doc = co_doc(c, lst[c], nm.get(c, c), ind.get(c, ""), quarters(fs.get(c), eps.get(c)), rev.get(c) or {},
-                     mp.get(c) or {}, dv.get(c) or [], ye.get(c), unit_doc(c))
+                     mp.get(c) or {}, dv.get(c) or [], ye.get(c), unit_doc(uev.get(c), un.get(c)))
         st["n"] += 1
         idx.append([c, nm.get(c, c), lst[c]])
         if _write_if_changed(out_dir / f"{c}.json", _dump(doc)):
@@ -256,7 +255,7 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
     fs = v3data.load_fs()
     eps = bt3d.mops_quarterly()
     rev = PT.load_rev()
-    un = epsunit.table()
+    un, uev = epsunit.table(), epsunit.events()
     funds = {c: SX.Fund(quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in P.codes}
     qs, rf = SX.avail_index(cal)
     qitems = sorted((t, q) for q, t in qs.items())
@@ -287,7 +286,7 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
         ttm = sum(e4) if len(e4) == 4 and all(v is not None for v in e4) else None
         last = fq[qq[-1]] if qq else {}
         bv, ta, tl, ca, cl = (last.get(k) for k in ("bvps", "ta", "tl", "ca", "cl"))
-        cash = sum(x[1] * epsunit.upto(c, x[0]) for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
+        cash = sum(x[1] * epsunit.upto(uev.get(c), x[0]) for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
         cap_now = px * iss[c] if px and iss.get(c) else None
         rows[c] = [round(px, 2) if px else None, _pct(px / p0 - 1, 2) if px and p0 else None,
                    round(cap_now / 1e8, 1) if cap_now else None, f.get("tt_n"), f.get("rs"),
