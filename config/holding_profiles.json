@@ -5640,6 +5640,90 @@
    "ticker": "NDAQ",
    "country": "美國",
    "verified": true
+  },
+  "Rithm資本公司": {
+   "intro": "美國 Rithm資本公司（Rithm Capital），不動產投資信託轉型的另類資產管理公司；本業為房貸發放與服務權，另有商用不動產、商業用途放款，2023 年併入 Sculptor 資產管理",
+   "ticker": "RITM",
+   "country": "美國",
+   "verified": "2026-12-22"
+  },
+  "SAILPOINT INC": {
+   "intro": "美國 SailPoint（SailPoint），企業身分安全軟體公司；提供雲端身分安全平台 Identity Security Cloud 與自建版 IdentityIQ，2025 年 2 月於那斯達克重新掛牌，總部德州奧斯汀",
+   "ticker": "SAIL",
+   "country": "美國",
+   "verified": "2026-12-22"
+  },
+  "TELEFONICA SA": {
+   "intro": "西班牙 西班牙電信（Telefónica），跨國電信業者；經營固網、行動、寬頻與付費電視，主要市場為西班牙、德國、巴西與拉丁美洲，總部馬德里",
+   "ticker": "TEF",
+   "country": "西班牙",
+   "verified": "2026-12-22"
+  },
+  "10X GENOMICS INC-CLASS A COM NPV": {
+   "intro": "美國 10x Genomics（10x Genomics），生命科學研究工具公司；產品為 Chromium 單細胞分析、Visium 與 Xenium 空間轉錄體平台及分析軟體，客戶為學研機構與藥廠",
+   "ticker": "TXG",
+   "country": "美國",
+   "verified": "2026-12-22"
+  },
+  "PANASONIC HOLDINGS CORP": {
+   "intro": "日本 松下控股（Panasonic Holdings），綜合電機集團；事業涵蓋家電、電池（車用鋰電池）、工業零組件與供應鏈軟體",
+   "ticker": "6752",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "TERUMO CORP": {
+   "intro": "日本 泰爾茂（Terumo），醫療器材廠；產品含心血管介入導管、輸液與血液管理設備",
+   "ticker": "4543",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "INPEX CORP": {
+   "intro": "日本 國際石油開發帝石（INPEX），日本最大的石油天然氣探勘生產公司；主要資產含澳洲 Ichthys 液化天然氣專案",
+   "ticker": "1605",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "DAIICHI SANKYO CO LTD": {
+   "intro": "日本 第一三共（Daiichi Sankyo），製藥公司；以抗體藥物複合體（ADC）抗癌藥 Enhertu 為主力",
+   "ticker": "4568",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "ASTELLAS PHARMA INC": {
+   "intro": "日本 安斯泰來製藥（Astellas Pharma），製藥公司；主力產品含攝護腺癌藥 Xtandi 與泌尿、腫瘤領域新藥",
+   "ticker": "4503",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "EISAI CO LTD": {
+   "intro": "日本 衛采（Eisai），製藥公司；以神經科學與腫瘤為主，與 Biogen 合作阿茲海默症藥 Leqembi",
+   "ticker": "4523",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "FUJI ELECTRIC CO LTD": {
+   "intro": "日本 富士電機（Fuji Electric），電機設備廠；產品含功率半導體、電力與工業自動化設備、自動販賣機",
+   "ticker": "6504",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "KYOCERA CORP": {
+   "intro": "日本 京瓷（Kyocera），電子零組件與陶瓷材料廠；產品含半導體封裝陶瓷、電子元件、事務機與工業工具",
+   "ticker": "6971",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "JX ADVANCED METALS CORP": {
+   "intro": "日本 JX金屬（JX Advanced Metals），非鐵金屬與電子材料廠；產品含半導體濺鍍靶材、銅箔與銅冶煉，2025 年掛牌",
+   "ticker": "5016",
+   "country": "日本",
+   "verified": "2026-12-22"
+  },
+  "RAKUTEN GROUP INC": {
+   "intro": "日本 樂天集團（Rakuten Group），網路服務集團；經營電商平台、樂天銀行與信用卡等金融服務、樂天行動電信",
+   "ticker": "4755",
+   "country": "日本",
+   "verified": "2026-12-22"
   }
  }
 }
