@@ -1,6 +1,7 @@
 """2026-06 以前的股數變動（scripts/run_unit_old.py → data/lab/unit_old.json）與 Yahoo 弄錯的股數單位（arm/lab/yunit.py）。"""
 import bisect
 import math
+import statistics
 
 from datetime import date, timedelta
 
@@ -118,3 +119,37 @@ def test_yahoo_files_agree_with_exchange_reference_prices():
     i = bisect.bisect_left(doc["t"], "2025-11-04")
     r = [doc["c"][j] / doc["c"][j - 1] for j in range(i - 12, i + 3)]
     assert min(r) > 0.89 and max(r) < 1.11
+
+
+def test_days_with_official_prices_follow_the_official_prices():
+    """2026-06 起每天都有官方開高低收：Yahoo 在除權息、現金增資前 5～8 天整段多扣一次的（3149 2026-07 多扣 6.5%），照官方改；一直差到現在的（減資退股款）不動。"""
+    t = [f"2026-07-{d:02d}" for d in range(1, 29)]
+    real = [(100.0 + i, 102.0 + i, 99.0 + i, 101.0 + i) for i in range(28)]
+    day = {d: list(p) for d, p in zip(t, real)}
+    bad = [tuple(round(x / 1.065, 4) for x in p) if 8 <= i < 15 else p for i, p in enumerate(real)]
+    m = F.by_day(t, bad, [], day)
+    assert [i for i, x in enumerate(m) if x != 1.0] == list(range(8, 15)) and all(abs(m[i] - 1.065) < 1e-4 for i in range(8, 15))
+    assert set(F.by_day(t, [tuple(x / 1.03 for x in p) if i < 15 else p for i, p in enumerate(real)], [], day)) == {1.0}          # 開頭一路差到事件那天：不是這種錯
+    only = [(p[0], p[1], p[2], p[3] / 1.004) if i == 10 else p for i, p in enumerate(real)]
+    assert set(F.by_day(t, only, [], day)) == {1.0}                                                                       # 只有收盤錯：留給 solve
+    assert set(F.by_day(t, bad, [], {})) == {1.0}
+
+
+def test_files_match_the_daily_official_prices_after_2026_06():
+    """檔案和每天的官方收盤對得上；對不上的只剩減資退股款與配股同日現金增資那幾家。"""
+    from arm.lab import epsunit, store
+    ev, off = epsunit.events(), {}
+    for d, doc in store.load("mkt"):
+        for k in ("q_tw", "q_tp"):
+            for c, q in (doc.get(k) or {}).items():
+                if len(c) == 4 and q and q[3]:
+                    off.setdefault(c, {})[d] = q[3]
+    bad = set()
+    for c, o in off.items():
+        x = store.read("v3px", c)
+        if not x or x.get("src") != "yahoo":
+            continue
+        r = {d: math.log(o[d] * math.prod(k for e, k, _ in ev.get(c) or [] if d < e <= x["t"][-1]) / p) for d, p in zip(x["t"], x["c"]) if d in o and p}
+        if len(r) >= 20 and max(abs(v - statistics.median(list(r.values())[-15:])) for v in r.values()) > 0.004:
+            bad.add(c)
+    assert len(bad) <= 14, sorted(bad)

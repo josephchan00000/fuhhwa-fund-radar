@@ -214,6 +214,30 @@ def solve(t: list[str], px: list, ev: list[tuple], cash: list[tuple], official: 
     return out, only
 
 
+def by_day(t: list[str], px: list, ev: list[tuple], day: dict[str, list]) -> list[float]:
+    """每天都有官方收盤的那一段（2026-06 起的 data/lab/mkt）：連續幾天整段差同一個倍數、前後又都對得上 → 照官方改（Yahoo 會在除權息、現金增資前 5～8 天多扣一次）。"""
+    out, n = [1.0] * len(t), len(t)
+    unit = lambda d: math.exp(sum(math.log(k) for e, k, _ in ev if e > d))       # noqa: E731
+    g = [(i, math.log(day[t[i]][3] * unit(t[i]) / px[i][3])) for i in range(n) if t[i] in day and px[i][3]]
+    a = 0
+    while a < len(g):
+        pre = [x for _, x in g[max(a - 5, 0):a]]
+        if len(pre) < 3 or abs(g[a][1] - statistics.median(pre)) <= 0.003:
+            a += 1
+            continue
+        lv = statistics.median(pre)
+        b = next((j for j in range(a, len(g)) if abs(g[j][1] - lv) <= 0.003), None)
+        nx = [x for _, x in g[b:b + 5]] if b is not None else []
+        if b is None or b - a > PRE or len(nx) < 3 or abs(statistics.median(nx) - lv) > 0.003:      # 沒有回到原來的水準（減資退股款、現金增資被整段換算）：不動
+            a += 1
+            continue
+        for i, x in g[a:b]:
+            if all(not p or not q or abs(math.log(q * unit(t[i]) / p) - x) <= min(0.004, abs(x - lv) / 2) for p, q in zip(px[i][:3], day[t[i]])):      # 開高低也差一樣多才是整根錯；只有收盤錯的留給 solve
+                out[i] = math.exp(x - lv)
+        a = b
+    return out
+
+
 def run(only_codes: set[str] | None = None, *, dry: bool = False) -> list[tuple[str, str, list[str]]]:
     """→ [(哪一份, 代號, 改了哪幾段)]。only_codes＝只看這幾檔（剛下載的）；None＝全部。"""
     ev, no = epsunit.events(), eqfacts.rights()
@@ -221,6 +245,11 @@ def run(only_codes: set[str] | None = None, *, dry: bool = False) -> list[tuple[
     allev = trades.load_ev()
     cal = sorted(set(store.read("v3px", "2330")["t"]) | set(store.read("yh", "2330")["q"]))
     prev = lambda d: cal[bisect.bisect_left(cal, d) - 1]                   # noqa: E731
+    day: dict[str, dict] = {}
+    for d, doc in store.load("mkt"):
+        for c, q in [*(doc.get("q_tw") or {}).items(), *(doc.get("q_tp") or {}).items()]:
+            if q and q[3] and len(c) == 4:
+                day.setdefault(c, {})[d] = q[:4]
     ref: dict[str, dict] = {}
     for d, c, p, r, _ in (store.read_json("unitchg.json") or {}).get("rows") or []:
         if p and r and r > p * 0.5:
@@ -248,7 +277,9 @@ def run(only_codes: set[str] | None = None, *, dry: bool = False) -> list[tuple[
                     eves.append(t[i])
             cash = [(d, 1 / x) for d, x, _ in eqfacts.stock_events(c, raw=True) if x and (c, d) in no]
             e1, c1 = [e for e in ev.get(c) or [] if t[0] < e[0] <= t[-1]], [x for x in cash if t[0] < x[0] <= t[-1]]
-            C, only = [1.0] * len(t), {}
+            C, only = by_day(t, px, e1, day.get(c) or {}), {}
+            px = [tuple(None if p is None else round(p * m, 4) for p in q) if m != 1.0 else q for m, q in zip(C, px)]
+            off.update({d: q[3] for d, q in (day.get(c) or {}).items()})
             for _ in range(4):                                             # 改過之後再看一次，到沒有東西要改為止
                 x, y = solve(t, px, e1, c1, off, eves, ref.get(c))
                 if not y and all(abs(math.log(z)) <= 0.0005 for z in x):
