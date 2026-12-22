@@ -118,6 +118,13 @@ class Data:
         return (None, p[0]) if p else None
 
     def series(self, code: str) -> dict:
+        """一檔對齊交易日曆的開高低收、量、成交值。台股換成現在的股數單位（減資、變更面額、配股；packtest.converted，和 Px 同一套）：
+        不換算的話，減資恢復買賣那天會被當成大漲、除權那天當成大跌，均線、位階、之後的報酬都跟著錯。"""
+        if LG.is_tw(code):
+            from . import packtest as PT
+            if not hasattr(self, "_off"):
+                self._off, self._unit, self._shev = PT._off(self), PT.units(), PT.share_events()
+            return PT.converted(self, code, self._unit.get(code), self._off, self._shev.get(code))
         T = self.T
         o, h, l, c, v, val = ([None] * T for _ in range(6))
         for i, d in enumerate(self.cal):
@@ -824,7 +831,7 @@ def _ta_metrics(S: dict, taiex: list, T: int) -> dict:
 
 def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
     """持有中的每一檔（advice 的 picks）：買進日不晚於那條策略開始記錄的那一天（grades3／grades／book 的 since）＝回測買的（bt），
-    另寫 rl＝since 那天收盤到最新收盤的漲跌（含息：官方除權息參考價的還原倍數；不含成本）。之後才買的 rl＝None（頁面用 now_r）。
+    另寫 rl＝since 那天收盤到最新收盤的漲跌（含息，減資、變更面額也換算：bt3d.tr_closes；不含成本）。之後才買的 rl＝None（頁面用 now_r）。
     since 那天休市就用之前最後一個交易日；那一檔那天沒有收盤就往前找。"""
     from . import bt3d
     if not isinstance(adv, dict) or not D.cal:
@@ -838,14 +845,11 @@ def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
     if not picks:
         return
     cal = D.cal
-    ev = bt3d.events() if ev is None else ev
+    TR = bt3d.tr_closes(D, sorted({p["c"] for p in picks}), ev)
 
-    def close(c: str, i: int, F: list) -> float | None:
-        for j in range(i, -1, -1):
-            q = D.quote(c, cal[j])
-            if q and q[3]:
-                return q[3] * F[j]
-        return None
+    def close(c: str, i: int) -> float | None:
+        cl = (TR.get(c) or ([],))[0]
+        return next((cl[j] for j in range(min(i, len(cl) - 1), -1, -1) if cl[j]), None)
     for p in picks:
         s = since[p["k"]]
         p["since"] = s
@@ -855,8 +859,7 @@ def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
         k0 = max((i for i, d in enumerate(cal) if d <= s), default=None)
         if k0 is None:
             continue
-        F = bt3d.factor_events(cal, sorted((d, f) for d, f, _ in ev.get(p["c"]) or []))
-        a, b = close(p["c"], k0, F), close(p["c"], len(cal) - 1, F)
+        a, b = close(p["c"], k0), close(p["c"], len(cal) - 1)
         if a and b:
             p["rl"] = round(b / a - 1, 6)
 

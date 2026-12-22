@@ -504,6 +504,22 @@ def test_perf_n8b_continues_the_n8_book_and_feeds_ytd(monkeypatch):
     assert sorted(r[0] for r in yp["open"]) == sorted(full.pos) and all(len(r) == 8 for r in yp["open"])
     r60 = L.ytd_part(out, ctx, cal[-1], book="R60")
     assert r60["book"] == "R60" and r60["eq"][cal[-1]] == pytest.approx(out["nav"][cal[-1]][0] / 100 * out["_base"], abs=0.01)
+    # 過了年：逐筆停在年底，持股與賣掉的都是那一天的樣子（把「今年」設成資料裡跨年的那一年）
+    from arm.lab import ytdspec as YS
+    y = next(cal[i][:4] for i in range(t + 1, n - 1) if cal[i][:4] != cal[i + 1][:4]) if any(
+        cal[i][:4] != cal[i + 1][:4] for i in range(t + 1, n - 1)) else None
+    assert out["_btye"] is None
+    if y is None:                                              # 合成資料沒有跨年：把後 8 天改成明年
+        y = cal[-9][:4]
+        cal[-8:] = [f"{int(y) + 1}-01-{k:02d}" for k in range(4, 12)]
+        weeks = {cal[i]: {"R60": [[k, s] for k, s in sig[i]]} for i in later}
+    monkeypatch.setattr(YS, "YEAR", int(y))
+    e = max(i for i in range(n) if cal[i][:4] <= y)
+    ye = L.perf(ctx, weeks, cal[-1], ev={}, seed=seed_doc, hist={}, seed_bt=bt)
+    short = L.perf(ctx, {d: w for d, w in weeks.items() if d <= cal[e]}, cal[e], ev={}, seed=seed_doc, hist={}, seed_bt=bt)
+    a, b = L.ytd_part(ye, ctx, cal[-1]), L.ytd_part(short, ctx, cal[e])
+    assert a["open"] == b["open"] and a["closed"] == b["closed"] and {d: a["eq"][d] for d in b["eq"]} == b["eq"]
+    assert len(ye["_bt"].trades) >= len(b["closed"]) and max(a["eq"]) == cal[-1]
     no = L.perf(ctx, weeks, cal[-1], ev={}, seed=seed_doc, hist={})
     assert no["nav"][cal[-1]][6] is None and no["_bt"] is None and L.ytd_part(no, ctx, cal[-1]) is None
 

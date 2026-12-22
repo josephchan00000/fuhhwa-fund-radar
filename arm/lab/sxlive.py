@@ -19,6 +19,7 @@ VER 4：多一本 N8（PLAN_BOOK）——買 R60 的每週名單（LIST_BOOK）�
 from __future__ import annotations
 
 import bisect
+import copy
 import hashlib
 import json
 import math
@@ -403,6 +404,12 @@ class Book:
         self.eq_prev = self.cash + self.value(i)
         return self.eq_prev
 
+    def snap(self) -> "Book":
+        """現在的狀態另存一份（之後再往下走也不會動到它）。"""
+        b = copy.copy(self)
+        b.pos, b.orders, b.trades = {c: dict(q) for c, q in self.pos.items()}, list(self.orders), list(self.trades)
+        return b
+
     def step(self, i: int, today: list | None = None) -> float:
         """第 i 天：下市 → 開盤賣到期的 → 開盤買昨天的訊號 → 收盤標到期 → 收盤後下明天的單。→ 收盤總資產。"""
         T = self.T
@@ -574,6 +581,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
     seed_bt（VER 5）＝N8B 接手的狀態（N8 做法的回測延續，今年逐月表用）：TAKE 收盤照它記的 N8 順序下單，之後每週照 R60 名單、N8 的順序；
     沒有就不算 N8B。"""
     from . import bt3d
+    from . import ytdspec as YS
     P = ctx["P"]
     cal = P.cal
     ix = {d: i for i, d in enumerate(cal)}
@@ -589,7 +597,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
     dates = cal[i0:i1 + 1]
     cap = float(S.TRADE["capital"])
     nav, trades, opens, stats = {}, {}, {}, {}
-    books, base = {}, {}
+    books, base, ye = {}, {}, None
     hist = load_hist() if hist is None else hist
     for b in S.BOOKS + ((S.BT_BOOK,) if seed_bt else ()):
         if b == S.PLAN_BOOK:                               # VER 4：N8 買 R60 的名單（START4 起），新上名單的先買
@@ -609,7 +617,11 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
         elif b == S.BT_BOOK:
             e0 = bk.take(seed_bt, cal, i0)
             bk.place(i0, (seed_bt.get("orders") or {}).get(S.TAKE))
-            eq = [e0] + [bk.step(i, sig.get(i)) for i in range(i0 + 1, i1 + 1)]
+            eq = [e0]
+            for i in range(i0 + 1, i1 + 1):
+                eq.append(bk.step(i, sig.get(i)))
+                if i < i1 and cal[i][:4] == str(YS.YEAR) < cal[i + 1][:4]:
+                    ye = (bk.snap(), cal[i])               # 今年逐筆表停在年底：明年才賣的、還拿著的都算到這一天
         else:
             e0 = cap
             eq = [bk.step(i, sig.get(i)) for i in range(i0, i1 + 1)]
@@ -643,7 +655,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
             for k, d in enumerate(dates)}                  # 欄位：R60、A、R1、加權報酬指數、合格股等權、N8（VER 4）、N8B（VER 5）
     return {"nav": rows, "trades": trades, "open": opens, "stats": stats, "_book": books[S.TAKE_BOOK], "_px": px,
             "_base": base[S.TAKE_BOOK], "_i0": i0, "_pbook": books[S.PLAN_BOOK], "_pbase": base[S.PLAN_BOOK],
-            "_bt": books.get(S.BT_BOOK), "_btbase": base.get(S.BT_BOOK)}
+            "_bt": books.get(S.BT_BOOK), "_btbase": base.get(S.BT_BOOK), "_btye": ye}
 
 
 # ── 頁面：R60（交易計畫）與 N8（選股頁）那本帳現在的狀態 ─────────────────────────────
@@ -888,6 +900,8 @@ def ytd_part(rec: dict, ctx: dict, last: str | None, book: str | None = None) ->
     px = rec.get("_px")
     if bk is None or not e0 or not px or not last:
         return None
+    if book == S.BT_BOOK and rec.get("_btye"):             # 過了年：逐月表停在年底，逐筆也停在同一天，加起來才會等於表上的數字
+        bk, last = rec["_btye"]
     cal = ctx["P"].cal
     i1 = cal.index(last)
     col = YTD_COL[book]
@@ -1057,7 +1071,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
             ytdp = {"ytd": yp}
     except Exception as e:                                 # noqa: BLE001
         print(f"[sxlive] ⚠ 新飆股的狀態算不出來：{type(e).__name__}: {e}")
-    for k in ("_book", "_px", "_base", "_i0", "_pbook", "_pbase", "_bt", "_btbase"):
+    for k in ("_book", "_px", "_base", "_i0", "_pbook", "_pbase", "_bt", "_btbase", "_btye"):
         rec.pop(k, None)
     LAST.clear()
     LAST.update({"d": last, "start": S.START, "weeks": len(rec["weeks"]), "due": due(last), "miss": missing_year(last, R),

@@ -105,13 +105,13 @@ def _yh_cash(c: str, ev: list[tuple]) -> list[tuple]:
     return out
 
 
-def _yh_days(P, c: str) -> tuple[list[bool], str]:
-    """（每一天用的是不是 Yahoo 價、Yahoo 那份的下載日）：官方分片沒有那天才用 Yahoo（analyze.Data.quote 同一個順序）。"""
+def _yh_days(P, c: str) -> list[bool]:
+    """每一天用的是不是 Yahoo 價：官方分片沒有那天才用 Yahoo（analyze.Data.quote 同一個順序）。"""
     D = getattr(P, "D", None)
     q = (getattr(D, "yh", None) or {}).get(c) or {}
     mk = getattr(D, "mkt", None) or {}
     off = lambda d: any((((mk.get(d) or {}).get(k) or {}).get(c) or [None] * 4)[3] for k in ("q_tw", "q_tp"))   # noqa: E731
-    return [d in q and not off(d) for d in P.cal], max(q, default="")
+    return [d in q and not off(d) for d in P.cal]
 
 
 JUMP = 0.11                          # 台股一天最多漲跌 10%：超過就不是真的漲跌
@@ -144,27 +144,38 @@ def _official(P) -> list[bool]:
 
 def tr_series(P, c: str, ev: list[tuple], offd: list[bool] | None = None) -> tuple[dict, list[float] | None]:
     """一檔的含息開高低收（試用紀錄、前瞻帳戶、新飆股那本帳共用）→ (價量, 乘上去的倍數；沒有換算＝None)。
-    價格起點是 Px（減資、變更面額已照官方參考價換算）。配股被口徑連續化（_basis，1.8 倍以上的跳動）換算過的，
-    那天漲跌會變成 0：乘回「官方倍數 × 那一跳的倍數」，那天的漲跌才是真的。"""
+    價格起點是 Px（減資、變更面額、配股已換算）：換算過的配股（P.shr）只再乘剩下的現金部分。被口徑連續化（_basis，1.8 倍以上的
+    跳動）換算過的，那天漲跌會變成 0：乘回「官方倍數 × 那一跳的倍數」，那天的漲跌才是真的。"""
     from .sxlive import jump_at
     s, bas, d0 = P.s[c], (getattr(P, "basis", {}) or {}).get(c), P.cal[0] if P.cal else ""
-    e = []
+    e, shr = [], (getattr(P, "shr", {}) or {}).get(c) or {}
     for d, f, fc in ev:
         if d > d0:
+            if d in shr:
+                f = fc = f / shr[d]
             r = jump_at(P.cal, bas, s["c"], d)
             e.append((d, f, fc) if r is None else (d, f * r, f * r))
-    F = factor_events(P.cal, [(d, f) for d, f, _ in e]) if e else None
-    yd, got = _yh_days(P, c)
-    if F and any(yd):
-        k = sum(1 for x in e if x[0] <= got)               # 下載之後才除權的，Yahoo 那份還沒還原
-        Y = factor_events(P.cal, _yh_cash(c, e[:k]) + [(d, f) for d, f, _ in e[k:]])
-        F = [Y[i] if y else F[i] for i, y in enumerate(yd)]
+    yd = _yh_days(P, c)
+    d1 = next((P.cal[i] for i, x in enumerate(s["c"]) if x and not yd[i]), "9999") if any(yd) else ""   # 官方價的第一天
+    k = sum(1 for x in e if x[0] <= d1)                    # 之前的除權：前後都是 Yahoo 價，配股它自己換算過，只剩現金那一半
+    F = factor_events(P.cal, _yh_cash(c, e[:k]) + [(d, f) for d, f, _ in e[k:]]) if e else None
     mul = lambda s, F: {**s, **{k: [None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")}}   # noqa: E731
     s = mul(s, F) if F else s
     G = _unit_jumps(s["h"], s["l"], s["c"], yd, offd)
     if G:
         s, F = mul(s, G), [g * (F[i] if F else 1.0) for i, g in enumerate(G)]
     return s, F
+
+
+def tr_closes(D, codes, ev: dict | None = None) -> dict[str, tuple[list, list[float]]]:
+    """幾檔的含息收盤（和 tr_panel 同一套換算，給只看幾檔的地方：今年逐月表的上線後、「上線以來」）
+    → {代號: (對齊 D.cal 的含息收盤；沒交易＝None, 乘上去的倍數)}；完全沒有價格的代號不列。"""
+    P = PT.Px(D, list(codes), {c: 1 for c in codes}, nmin=1)
+    ev, offd, out = events() if ev is None else ev, _official(P), {}
+    for c in P.s:
+        s, F = tr_series(P, c, ev.get(c) or [], offd)
+        out[c] = (s["c"], F or [1.0] * P.T)
+    return out
 
 
 def tr_panel(P, ev: dict | None = None):

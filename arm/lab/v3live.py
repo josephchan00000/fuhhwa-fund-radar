@@ -96,7 +96,7 @@ def run(DL, names: dict | None = None) -> dict:
     K = getattr(P, "mul", None) or {}
     m_at = lambda c, i: K[c][i] if c in K else 1.0        # noqa: E731
     paid = lambda c, i, opn=True: (lambda x: x and x / m_at(c, i))(P.s[c]["o" if opn else "c"][i])   # noqa: E731 —— 顯示用：當時的成交價
-    moved = lambda c, a, z: abs(m_at(c, a) / m_at(c, z) - 1) > 1e-6      # noqa: E731 —— 這段期間減資、變更面額或大比例配股過
+    moved = lambda c, a, z: abs(m_at(c, a) / m_at(c, z) - 1) > 1e-6      # noqa: E731 —— 這段期間減資、變更面額或配股過
     dev = trades.load_ev()                                # 除權息（逐筆交易列出來、和還原倍數核對）
     E = bt3.Elig(P)
     rev = PT.load_rev()

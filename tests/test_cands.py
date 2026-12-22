@@ -531,19 +531,68 @@ def test_official_reference_price_converts_capital_reductions(tmp_path, monkeypa
     raw = [5.8, 5.9, 5.91, None, None, 6.45, 6.5]
     m = 7.06 / 5.91
     no = [False] * 7
-    M = PT._unit_mul(cal, raw, no, U["2601"])
+    mul = lambda *a: PT._unit_mul(*a)[0]                                                     # noqa: E731
+    M = mul(cal, raw, no, U["2601"])
     assert M == pytest.approx([m] * 5 + [1.0] * 2) and raw[5] / (raw[2] * M[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
-    assert PT._unit_mul(cal, [x and x * 1.05 for x in raw], no, U["2601"]) is None          # 停牌前收盤對不上
-    assert PT._unit_mul(cal[:5], raw[:5], no[:5], U["2601"]) is None                       # 還沒恢復買賣
+    assert mul(cal, [x and x * 1.05 for x in raw], no, U["2601"]) is None          # 停牌前收盤對不上
+    assert mul(cal[:5], raw[:5], no[:5], U["2601"]) is None                       # 還沒恢復買賣
     yh = [True, True] + [False] * 5
     for k in (m, 1.0, 1.3):                                                                 # Yahoo 換算過全部／完全沒換算／只換算股數（退還股款沒算）
         y = [5.8 * k, 5.9 * k, 5.91 * k, None, None, 6.45, 6.5]
-        X = PT._unit_mul(cal, y[:2] + raw[2:], yh, U["2601"], y)
+        X = mul(cal, y[:2] + raw[2:], yh, U["2601"], y)
         assert X[:3] == pytest.approx([m / k, m / k, m]) and y[1] * X[1] == pytest.approx(5.9 * m)      # 換算後和官方那段接得起來
-    early = PT._unit_mul(cal, [5.8 * m, 5.9 * m] + raw[2:], yh, U["2601"], [5.8 * m, 5.9 * m, 5.91 * m, None, None, None, None])   # 恢復買賣以前下載、但已經換算
+    early = mul(cal, [5.8 * m, 5.9 * m] + raw[2:], yh, U["2601"], [5.8 * m, 5.9 * m, 5.91 * m, None, None, None, None])   # 恢復買賣以前下載、但已經換算
     assert early[:3] == pytest.approx([1.0, 1.0, m])
-    late = PT._unit_mul(cal, raw, yh, U["2601"], [5.8, 5.9, 5.91, None, None, None, None])   # 下載之後才減資：Yahoo 還沒換算
+    late = mul(cal, raw, yh, U["2601"], [5.8, 5.9, 5.91, None, None, None, None])   # 下載之後才減資：Yahoo 還沒換算
     assert late[:3] == pytest.approx([m, m, m])
+
+
+def _yh_case(n, off, ex, k, win=None):
+    """假的一檔：每天真正的收盤都是 100（股數單位在 ex 那天變成 k 倍）；off＝官方價的日子、其他是 Yahoo。win＝Yahoo 只換算除權前幾天（現金增資）。"""
+    real = [100.0 if i < ex else 100.0 * k for i in range(n)]
+    yc = [100.0 * (k if (i >= ex or win is None or i >= ex - win) else 1.0) for i in range(n)]
+    yh = [i not in off for i in range(n)]
+    return [y if h else x for x, y, h in zip(real, yc, yh)], yh, yc
+
+
+def test_share_dividends_convert_and_rights_issues_do_not():
+    """配股：除權日以前的官方價換成現在的股數單位，倍數用「Yahoo ÷ 官方」量；官方檔缺的那幾天（Yahoo 價）先換回官方的單位，前後接得起來。
+    2026-12-22：緯穎 8/3（7/31 是 Yahoo 價）被看成開高 206%、93 檔在交界日有假跳空。現金增資（天瀚 8/18，股價沒跌）不換算。"""
+    from datetime import date, timedelta
+    from arm.lab import packtest as PT
+    n, ex = 40, 30
+    cal = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(n)]
+    off = set(range(5, n)) - {15, 16}
+    raw, yh, yc = _yh_case(n, off, ex, 0.8)
+    M, ks, paid = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])
+    assert ks == [(ex, pytest.approx(0.8))]
+    assert M[0] == M[15] == 1.0 and paid[0] == paid[15] == M[14] == pytest.approx(0.8)          # 當時成交價那一份：Yahoo 日也是 0.8
+    assert [x * m for x, m in zip(raw, M)] == pytest.approx([80.0] * n)                      # 整段同一個單位：沒有假跳空
+    raw, yh, yc = _yh_case(n, off, ex, 0.72, win=6)                                          # 現金增資：Yahoo 只換算前 6 天
+    raw = [100.0 if i in off else x for i, x in enumerate(raw)]
+    yc = yc[:ex] + [100.0] * (n - ex)                                                        # 除權後股價沒跌
+    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.6766, None)])
+    assert ks == [] and M is None
+    raw, yh, yc = _yh_case(n, off - {27}, ex, 0.95, win=6)                                   # 官方缺的那天剛好在那 6 天裡：旁邊量得出來
+    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.94, None)])
+    assert ks == [] and raw[27] == pytest.approx(95.0) and raw[27] * M[27] == pytest.approx(100.0)
+    raw, yh, _ = _yh_case(n, set(range(n)), ex, 0.8)                                         # 沒有 Yahoo：官方表有寫配股才換
+    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, 0.95)])[0][:2] == pytest.approx([0.8, 0.8])
+    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, None)])[:2] == (None, [])
+    raw, yh, yc = _yh_case(n, set(range(5, n)), ex, 0.8)                                     # Yahoo 那段一天壞價（南光 4215 元）不影響別天
+    yc[7] = 9999.0
+    assert [x * m for x, m in zip(raw, PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])[0])] == pytest.approx([80.0] * n)
+
+
+def test_total_return_uses_only_the_cash_part_of_a_converted_share_dividend():
+    """價格已經換算過的配股（P.shr），含息那一層只再乘現金那一半：前後兩種價格的日子都一樣，不會還原兩次。"""
+    from arm.lab import bt3d
+    P = _tw_panel(120)
+    c, cal = P.codes[0], P.cal
+    raw = P.s[c]["c"]
+    P.shr = {c: {cal[60]: 0.9}}
+    r = (lambda X: X.s[c]["c"][60] / X.s[c]["c"][59] / (raw[60] / raw[59]))(bt3d.tr_panel(P, {c: [(cal[60], 0.9 * 0.97, None)]}))
+    assert r == pytest.approx(1 / 0.97)
 
 
 def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):

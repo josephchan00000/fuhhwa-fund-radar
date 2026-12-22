@@ -99,25 +99,24 @@ def _bench0050() -> dict[str, float]:
 
 
 def _adj_closes(D, codes: list[str], days: list[str]) -> dict[str, list[float | None]]:
-    """官方收盤 × 除權息還原倍數（含息）；那天沒有收盤＝往前找。0050 官方沒有的日子用 _bench0050()。"""
+    """含息收盤（bt3d.tr_closes：除權息、減資、變更面額）；那天沒有收盤＝往前找。0050 官方沒有的日子用 _bench0050()。"""
     from . import bt3d
-    ev = bt3d.events()
+    TR = bt3d.tr_closes(D, codes)
     b50 = _bench0050() if "0050" in codes else {}
     cal = list(D.cal)
     ix = {d: i for i, d in enumerate(cal)}
     out = {}
     for c in codes:
-        F = bt3d.factor_events(cal, sorted((d, f) for d, f, _ in ev.get(c) or []))
+        cl, F = TR.get(c) or ([None] * len(cal), [1.0] * len(cal))
         vals = []
         for d in days:
             i = ix.get(d)
             v = None
             j = i
             while j is not None and j >= 0 and v is None:
-                q = D.quote(c, cal[j])
-                px = q[3] if q and q[3] else (b50.get(cal[j]) if c == "0050" else None)
-                if px:
-                    v = px * F[j]
+                v = cl[j]
+                if not v and c == "0050" and b50.get(cal[j]):
+                    v = b50[cal[j]] * F[j]
                 j -= 1
                 if i is not None and j is not None and i - j > 10:
                     break
