@@ -63,10 +63,12 @@ class HD:
         self._div: dict = {}
 
     def _issued(self) -> tuple[dict, dict]:
+        from . import packtest as PT
         tw = tp = None
-        for d in reversed(store.dates("mkt")):
+        ds = store.dates("mkt")
+        for d in reversed(ds):
             doc = store.read("mkt", d) or {}
-            tw = tw or {c: r[1] for c, r in (doc.get("x_tw") or {}).items() if r and len(r) > 1 and r[1]}
+            tw = tw or (PT.issued_now(x, ds[-1], ds, lambda y: store.read("mkt", y)) if (x := doc.get("x_tw")) else None)
             tp = tp or {c: r[6] for c, r in (doc.get("q_tp") or {}).items() if r and len(r) > 6 and r[6]}
             if tw and tp:
                 break

@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-import math
 import statistics
 from collections import defaultdict
 from dataclasses import replace
@@ -53,9 +52,6 @@ def etf_meta() -> dict[str, dict]:
                      "is": _issuer(str(m.get("is") or "") + str(m.get("n") or "")) if not m.get("is")
                      else _issuer(str(m["is"])), "x": 1}
     return out
-
-
-ISS_LAG = 40        # 往回看幾個交易日的除權（上市的發行股數實測 17～22 個交易日跟上）
 
 
 class Data:
@@ -140,6 +136,12 @@ class Data:
             self._uc[code] = (S, PT._conv(self, code, S, self._ue.get(code), self._se.get(code)))
         return self._uc[code]
 
+    def close_now(self, code: str, i: int) -> float | None:
+        """台股第 i 天的收盤，換成現在的股數單位（＝series 的 c[i]，不必重建整串）。"""
+        S, u = self._conv(code)
+        x = S["c"][i]
+        return x * u.K[i] if x and u.K else x
+
     def series(self, code: str) -> dict:
         """一檔對齊交易日曆的開高低收、量、成交值。台股換成現在的股數單位（減資、變更面額、配股；packtest.converted，和 Px 同一套）：
         不換算的話，減資恢復買賣那天會被當成大漲、除權那天當成大跌，均線、位階、之後的報酬都跟著錯。"""
@@ -205,20 +207,9 @@ class Data:
         for c, q in tp.items():
             if len(q) > 6 and q[6]:
                 out[c] = q[6]
-        _, xt = self.latest("x_tw")
-        for c, q in xt.items():
-            if q and len(q) > 1 and q[1]:
-                out[c] = q[1]
-        # 配股：上市的發行股數（外資持股表）要晚 17～22 個交易日才更新，股價除權日就換了單位 → 還沒更新的先照官方倍數換。
-        # 減資不用：停牌期間就更新好了（2026-12-23 逐筆查 13 件）
         from . import packtest as PT
-        near = self.cal[-ISS_LAG:]
-        for c, v in PT.share_events().items():
-            days = {x[0] for x in v if x[0] >= near[0] and x[0] in self.ix} if c in xt and c in out else ()
-            for d, k, _ in (u.ev if days and (u := self.unit(c)) else ()):
-                b = next((q[1] for x in reversed(self.cal[:self.ix[d]]) if (q := ((self.mkt.get(x) or {}).get("x_tw") or {}).get(c)) and len(q) > 1 and q[1]), None) if d in days else None
-                if b and abs(math.log(xt[c][1] / b)) < 0.5 * abs(math.log(k)):
-                    out[c] = round(out[c] / k)
+        _, xt = self.latest("x_tw")
+        out.update(PT.issued_now(xt, self.cal[-1], sorted(self.mkt), self.mkt.get))
         return out
 
 

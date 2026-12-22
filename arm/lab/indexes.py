@@ -39,12 +39,14 @@ def _common_tw(code: str) -> bool:
 
 
 def _issued_twse(D) -> dict[str, int]:
+    from . import packtest as PT
     _, xt = D.latest("x_tw")
-    return {c: q[1] for c, q in xt.items() if q and len(q) > 1 and q[1]}
+    return PT.issued_now(xt, D.cal[-1], sorted(D.mkt), D.mkt.get)
 
 
 def caps_at(D, d: str, issued: dict[str, int]) -> list[tuple[str, float, float]]:
-    """某日上市普通股總市值排名 [(code, 市值, 收盤)]（發行股數用最新值——審核日前後股本變動極少）。
+    """某日上市普通股總市值排名 [(code, 市值, 收盤)]。發行股數用那天的（配股還沒反映的先換）；那天沒有這張表（2026-09-10 以前）就用最新值，
+    之後有配股、減資的，股價也換成現在的股數單位再乘（緯穎 8/31：除權前的 7,585 元 × 配股後的股數會多算兩倍）。
     排除創新板（名稱以「-創」結尾；2026-10-14 回測 9 月審核時 6949 被誤列納入）。"""
     doc = D.mkt.get(d) or {}
     q = dict(doc.get("q_tw") or {})
@@ -53,16 +55,19 @@ def caps_at(D, d: str, issued: dict[str, int]) -> list[tuple[str, float, float]]
             y = ser.get(d)
             if y and D.yh_m.get(c) == "tw":
                 q[c] = [y[0], y[1], y[2], y[3], y[4], None]
-    xt = doc.get("x_tw") or {}
+    from . import packtest as PT
+    xt = PT.issued_now(doc.get("x_tw") or {}, d, sorted(D.mkt), D.mkt.get)
+    unit = {} if xt else {c for T in (PT.units(), PT.share_events()) for c, v in T.items() if any(x[0] > d for x in v)}
     out = []
     for c, row in q.items():
         if not _common_tw(c) or not row or not row[3]:
             continue
         if str(D.names.get(c, "")).endswith("-創"):
             continue
-        iss = (xt.get(c) or [None, None])[1] or issued.get(c)
+        iss = xt.get(c) or issued.get(c)
+        px = (D.close_now(c, D.ix[d]) if c in unit and d in D.ix else None) or row[3]
         if iss:
-            out.append((c, row[3] * iss, row[3]))
+            out.append((c, px * iss, row[3]))
     out.sort(key=lambda x: -x[1])
     return out
 

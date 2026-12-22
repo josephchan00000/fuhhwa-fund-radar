@@ -72,9 +72,9 @@ def _basis(cl: list) -> list[float]:
     return F
 
 
+@store.memo("unitchg.json")
 def units() -> dict[str, list[tuple]]:
     """官方減資、變更面額（data/lab/unitchg.json，collect.update_units）→ {代號: [(恢復買賣日, 參考價 ÷ 停牌前收盤, 停牌前收盤)]}。"""
-    from . import store
     out: dict[str, list] = {}
     for d, c, b, ref, *_ in (store.read_json("unitchg.json", {}) or {}).get("rows") or []:
         if b and ref:
@@ -82,10 +82,11 @@ def units() -> dict[str, list[tuple]]:
     return {c: sorted(v) for c, v in out.items()}
 
 
+@store.memo("divtw", "v3div", "stkdiv.json")
 def share_events() -> dict[str, list[tuple]]:
     """有配股或現金增資的除權 → {代號: [(除權日, 參考價 ÷ 前收, 配股倍數)]}；配股倍數＝1 ÷ (1 ＋ 每股配幾股)，只有現金增資＝1，官方明細還沒抓到＝None。
     上櫃的計算結果表自己就寫每千股配幾股（v3div 第 6 欄）；上市的只有合計，配股在明細那一張（stkdiv.json，collect.update_stkdiv）。"""
-    from . import bt3d, store
+    from . import bt3d
     stk = {(r[1], r[0]): r[5] for _, doc in store.load("v3div") for r in doc.get("rows") or [] if len(r) > 5 and r[5] is not None}
     stk.update({(r[1], r[0]): r[2] for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []})
     out: dict[str, list] = {}
@@ -94,6 +95,37 @@ def share_events() -> dict[str, list[tuple]]:
             n = stk.get((c, d))
             if n or fc is None or f / fc < 0.997:                                         # 只有現金股利的不列
                 out.setdefault(c, []).append((d, f, None if n is None else 1 / (1 + n / 1000)))
+    return out
+
+
+ISS_LAG = 60        # 往回看幾個交易日的除權（2026 年 7 月以後 36 件：上市的發行股數多半 10～23 個交易日跟上，最慢 54）
+
+
+def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) -> dict[str, int]:
+    """上市發行股數 → d 那天的股數單位。xt＝d 或之前最新的外資持股表 {代號: [持股比, 發行股數]}；配股要晚 10～54 個交易日才反映在表上，
+    股價除權日就換了單位 → 還沒反映的照官方倍數換。減資不用：停牌期間就更新好了（2026-12-23 逐筆查 13 件）。
+    days＝有分片的交易日；read(日)＝那天的分片；se＝share_events()。"""
+    out = {c: q[1] for c, q in xt.items() if q and len(q) > 1 and q[1]}
+    i = bisect.bisect_right(days, d)
+    near, xs = days[max(0, i - ISS_LAG)] if i else d, {}
+    for c, v in (share_events() if se is None else se).items():
+        n0 = out.get(c)
+        for ex, _, k in v if n0 else ():
+            if not k or k > 0.9995 or not near <= ex <= d:
+                continue
+            b = None
+            for x in reversed(days[:bisect.bisect_left(days, ex)][-10:]):                    # 除權前最近一天表上的股數
+                if x not in xs:
+                    xs[x] = (read(x) or {}).get("x_tw") or {}
+                if (b := (xs[x].get(c) or [None, None])[1]):
+                    break
+            if not b:                                                                        # 這張表 2026-09-10 才開始 → 除權前最近一次的月底快照
+                ym = f"{int(ex[:4]) - (ex[5:7] == '01')}-{(int(ex[5:7]) - 2) % 12 + 1:02d}"
+                if ym not in xs:
+                    xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
+                b = (xs[ym].get(c) or [None, None])[1]
+            if b and abs(math.log(n0 / b)) < 0.5 * abs(math.log(k)):
+                out[c] = round(out[c] / k)
     return out
 
 

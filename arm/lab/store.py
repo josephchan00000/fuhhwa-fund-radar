@@ -96,7 +96,7 @@ def memo(*kinds: str):
             for k in kinds:
                 d = LAB / k
                 if d.exists():
-                    for p in sorted(d.glob("*.json.gz")):
+                    for p in sorted(d.glob("*.json.gz")) if d.is_dir() else [d]:              # 也可以是單一檔（例 stkdiv.json）
                         st = p.stat()
                         out.append((k, p.name, st.st_size, st.st_mtime_ns))
             return tuple(out)

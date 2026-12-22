@@ -68,6 +68,7 @@ def month_ends(cal: list[str], k: int = 3) -> list[tuple[str, list[str]]]:
 
 def current_list() -> list[tuple[str, str, float]]:
     """目前上市櫃普通股 [(代號, tw|tp, 市值)]，市值由大到小（最新官方分片：收盤 × 發行股數）。"""
+    from . import packtest as PT
     ds = store.dates("mkt")
     q_tw, q_tp, x_tw = {}, {}, {}
     for d in reversed(ds[-15:]):
@@ -78,8 +79,9 @@ def current_list() -> list[tuple[str, str, float]]:
         if q_tw and q_tp and x_tw:
             break
     out = []
+    iss = PT.issued_now(x_tw, ds[-1], ds, lambda x: store.read("mkt", x)) if x_tw else {}
     for c, q in q_tw.items():
-        sh = (x_tw.get(c) or [None, None])[1]
+        sh = iss.get(c)
         if stock(c) and q and q[3]:
             out.append((c, "tw", q[3] * sh if sh else 0.0))
     for c, q in q_tp.items():
@@ -342,6 +344,7 @@ def me_from_mkt() -> int:
     """月底市值快照從每日官方分片補（上市 q_tw × x_tw 發行股數、上櫃 q_tp 內含發行股數），不發請求。
     只補「已過完、還沒有快照」的月份；回測 v3 的市值口徑（最近一個月底）每天名單照用。"""
     from .. import clock
+    from . import packtest as PT
     cur = clock.today_tw().isoformat()[:7]
     last: dict[str, str] = {}
     for d in store.dates("mkt"):
@@ -354,7 +357,8 @@ def me_from_mkt() -> int:
         doc = store.read("mkt", d) or {}
         q_tw, x_tw, q_tp = doc.get("q_tw") or {}, doc.get("x_tw") or {}, doc.get("q_tp") or {}
         if ym not in have_tw and q_tw and x_tw:
-            s = {c: [q[3], x_tw[c][1]] for c, q in q_tw.items() if stock(c) and q and q[3] and (x_tw.get(c) or [None, None])[1]}
+            iss = PT.issued_now(x_tw, d, store.dates("mkt"), lambda x: store.read("mkt", x))
+            s = {c: [q[3], iss[c]] for c, q in q_tw.items() if stock(c) and q and q[3] and iss.get(c)}
             if len(s) >= 500:
                 store.write("v3me_tw", ym, {"d": d, "s": s, "src": "mkt"})
                 n += 1

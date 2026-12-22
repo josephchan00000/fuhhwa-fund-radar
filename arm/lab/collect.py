@@ -168,12 +168,13 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
 POS_LATE = {"00980A": "2026-07-29", "00985A": "2026-07-29", "00987A": "2026-07-29", "00984A": "2026-07-29", "00993A": "2026-07-29",
             "00999A": "2026-08-05", "00982A": "2026-09-16", "00992A": "2026-09-16"}
 POS_LATE_TO, POS_MON_OK = "2026-10-08", {"00984A", "00993A"}
+POS_LATE_DAYS = {"00988A": {f"2026-{x}" for x in ("07-28 07-29 07-30 08-03 08-05 08-06 08-11 08-14 08-17 08-18 08-21 08-24 08-25 08-31 09-01 09-02 09-09").split()}}   # 對錯交錯，逐日列
 
 
 def pos_day(etf: str, d: str) -> str:
     """揭露標的日期 → 真正是哪一天的部位。"""
     x = date.fromisoformat(d)
-    if not POS_LATE.get(etf, "9") <= d <= POS_LATE_TO or (etf in POS_MON_OK and x.weekday() == 0):
+    if d not in POS_LATE_DAYS.get(etf, ()) and (not POS_LATE.get(etf, "9") <= d <= POS_LATE_TO or (etf in POS_MON_OK and x.weekday() == 0)):
         return d
     x -= timedelta(days=1)
     while x.weekday() >= 5 or twholidays.is_closed(x):
@@ -213,6 +214,8 @@ def backfill_pos_from_git() -> int:
                 slot = acc.setdefault((t := pos_day(etf, d)), {})
                 if t != d:
                     ent["lab"] = d
+                    if etf in slot and not slot[etf].get("lab"):         # 那天已經有日期標對的一份：留它（00984A 8/3 比 8/4 那份多一檔）
+                        continue
                 if ent["cur"] or etf not in slot:
                     if not ent.get("px") and etf in slot and slot[etf].get("px"):
                         ent["px"] = slot[etf]["px"]
