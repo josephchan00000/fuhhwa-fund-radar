@@ -438,6 +438,16 @@ def yh_codes() -> list[str]:
     return sorted(p.name.split(".json")[0] for p in d.glob("*.json.gz")) if d.exists() else []
 
 
+def _yunit(codes: list[str]) -> None:
+    """剛下載的 Yahoo 日線：配股、減資、改面額的換算常弄錯，用官方收盤改對（yunit.py）；出錯不擋其他資料。"""
+    if codes:
+        try:
+            from . import yunit
+            market.log(f"[Yahoo 單位] 剛下載的 {len(codes)} 檔改了 {len(yunit.run(set(codes)))} 份")
+        except Exception as e:                            # noqa: BLE001
+            market.log(f"⚠ [Yahoo 單位] 沒有改成：{type(e).__name__}: {e}")
+
+
 def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | None = None) -> int:
     """宇宙＝最新上市市值前 top＋所有 ETF 曾持有台股＋臺灣50 歷次異動股＋加權指數。已有者跳過。
     min_cap（元）有給時，另把上市櫃所有市值 ≥ min_cap 的普通股納入（長線成長股回測用）。"""
@@ -460,12 +470,12 @@ def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | No
         pass
     have = set(yh_codes())
     todo = ["TWII"] + sorted(uni)
-    n = 0
+    new: list[str] = []
     for c in todo:
         if c in have:
             continue
         if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 時間預算用完（已補 {n} 檔，下輪續補）")
+            market.log(f"Yahoo 時間預算用完（已補 {len(new)} 檔，下輪續補）")
             break
         if c == "TWII":
             sufs = [("^TWII", "idx")]
@@ -478,10 +488,11 @@ def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | No
             time.sleep(0.6)
             if len(h) >= 20:
                 store.write("yh", c, {"m": mkt, "q": h})
-                n += 1
+                new.append(c)
                 break
-    market.log(f"Yahoo 歷史日線：宇宙 {len(todo)} 檔、本輪新增 {n} 檔")
-    return n
+    market.log(f"Yahoo 歷史日線：宇宙 {len(todo)} 檔、本輪新增 {len(new)} 檔")
+    _yunit(new)
+    return len(new)
 
 
 # ── 月營收（官方，每月一次）與營收歷史（FinMind，只抓長線候選股） ───────────
@@ -672,12 +683,12 @@ def backfill_yahoo_long(*, n: int = 600, rng: str = "5y", budget_s: float = 2400
     tp = set((doc or {}).get("q_tp") or {})
     todo = ["TWII"] + [c for c in hd_universe(n) + sorted(_hd_cfg_codes()) if c != "TWII"]
     todo = list(dict.fromkeys(todo))
-    k = 0
+    new: list[str] = []
     for c in todo:
         if c in have:
             continue
         if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 長歷史時間預算用完（已補 {k} 檔，下輪續補）")
+            market.log(f"Yahoo 長歷史時間預算用完（已補 {len(new)} 檔，下輪續補）")
             break
         sufs = ([("^TWII", "idx")] if c == "TWII" else [(c + ".TWO", "tp")] if c in tp
                 else [(c + ".TW", "tw"), (c + ".TWO", "tp")])
@@ -686,10 +697,11 @@ def backfill_yahoo_long(*, n: int = 600, rng: str = "5y", budget_s: float = 2400
             time.sleep(0.6)
             if len(h) >= 20:
                 store.write("yhl", c, {"m": mkt, "q": h})
-                k += 1
+                new.append(c)
                 break
-    market.log(f"Yahoo 長歷史（{rng}）：宇宙 {len(todo)} 檔、本輪新增 {k} 檔、累計 {len(yhl_codes())} 檔")
-    return k
+    market.log(f"Yahoo 長歷史（{rng}）：宇宙 {len(todo)} 檔、本輪新增 {len(new)} 檔、累計 {len(yhl_codes())} 檔")
+    _yunit(new)
+    return len(new)
 
 
 UNIT_FROM = "2026-06-01"             # 官方收盤分片從 2026-06-03 起；更早是 Yahoo 價，已經換算過

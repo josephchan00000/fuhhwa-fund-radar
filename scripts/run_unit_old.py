@@ -4,8 +4,9 @@
 兩個獨立來源對得上才算：
   ① 官方月底收盤 ÷ Yahoo 收盤（trades.Raw 的量測點）跳了一個倍數——Yahoo 會把配股、減資、改面額往前換算，現金增資不會；
   ② 月底發行股數（證交所、櫃買）在前一個月到後四個月之間變了同一個倍數。
-沒有 Yahoo 長歷史的小公司：股數變一成五以上、月底股價跟著反向變（差不到三成五）、前後財報的「權益 ÷ 每股淨值」也變了同一個倍數才算
-（股數變多的只認一拆二以上——配股加現金增資也會長這樣）。
+Yahoo 沒換算的、沒有 Yahoo 長歷史的小公司（big）：月底發行股數與前後財報的「權益 ÷ 每股淨值」變了同一個倍數。減資一成以上就算
+（庫藏股註銷一次最多一成）；股數變多的只認一拆二以上、而且月底股價跟著反向變——配股加現金增資也會長這樣。
+「權息」列查不到現金股利、同一季又有現金增資的配股（mixed）：發行股數、股本科目（含待分配股票股利）÷ 帳上股數、Yahoo 的倍數，三種裡兩種一致才算。
 順便列出「證交所的權列其實是現金增資」的（is_cash：用股數反推認購價）：那些不是配股，每股盈餘不換算。Yahoo 有一部分現增也往前換算，不能拿來判斷。
 
   TZ=Asia/Taipei python3 scripts/run_unit_old.py
@@ -73,10 +74,10 @@ def plain(r: float) -> bool:
     return abs(n - round(n)) < 0.004
 
 
-def halt_end(t: list[str], cal: list[str], a: str, b: str) -> str:
-    """(a, b] 之間停牌最久的那一段之後，第一個有成交的日子；沒有停牌＝中間那天。"""
+def halt_end(doc: dict, cal: list[str], a: str, b: str) -> str:
+    """(a, b] 之間停牌最久的那一段之後，第一個有成交的日子；沒有停牌＝中間那天。停牌的日子 Yahoo 有的不列、有的列成沒有成交量。"""
     ds = [d for d in cal if a < d <= b]
-    have, run, best = set(t), 0, (0, None)
+    have, run, best = {d for d, v in zip(doc["t"], doc["v"]) if v}, 0, (0, None)
     for d in ds:
         if d in have:
             if run > best[0]:
@@ -87,22 +88,80 @@ def halt_end(t: list[str], cal: list[str], a: str, b: str) -> str:
     return best[1] if best[0] >= 3 else ds[len(ds) // 2]
 
 
-def book_shares() -> dict[str, dict[str, float]]:
-    """{代號: {季底: 權益 ÷ 每股淨值}}。"""
+def halt_ratio(doc: dict, d: str) -> float | None:
+    """停牌期間 Yahoo 列的價（減資後的參考價）÷ 停牌前最後一個成交的收盤；沒有停牌或兩個一樣＝None。"""
+    i = next((j for j, x in enumerate(doc["t"]) if x >= d), None)
+    j = i - 1 if i else -1
+    flat = doc["c"][j] if j >= 0 and not doc["v"][j] else None
+    while j >= 0 and not doc["v"][j]:
+        j -= 1
+    r = flat / doc["c"][j] if flat and j >= 0 and doc["c"][j] else None
+    return r if r and abs(math.log(r)) > 0.004 else None
+
+
+def book_shares() -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]]]:
+    """{代號: {季底: 權益 ÷ 每股淨值}}、{代號: {季底: 帳上股數 ÷ 股本科目的股數}}。股東會通過、還沒發的配股先列在股本科目裡（待分配股票股利），
+    所以除權前那一季的第二個數字就是配股的倍數。"""
     out: dict[str, dict] = {}
+    cap: dict[str, dict] = {}
     for key, doc in store.load("fsq"):
         for m in ("sii", "otc"):
             for c, x in (doc.get(f"bs_{m}") or {}).items():
                 e = x.get("eqp") if x.get("eqp") is not None else x.get("eq")
                 if e and x.get("bvps") and abs(x["bvps"]) >= 1:
-                    out.setdefault(c, {})[f"{key[:4]}-{('03-31', '06-30', '09-30', '12-31')[int(key[5]) - 1]}"] = e / x["bvps"]
-    return out
+                    q = f"{key[:4]}-{('03-31', '06-30', '09-30', '12-31')[int(key[5]) - 1]}"
+                    out.setdefault(c, {})[q] = e / x["bvps"]
+                    if x.get("cap"):
+                        cap.setdefault(c, {})[q] = e / x["bvps"] / (x["cap"] / 10)
+    return out, cap
 
 
 def book_match(b: dict, d: str, r: float, tol: float = 0.0) -> bool:
     qs = sorted(b)
     x, y = [q for q in qs if q < d][-2:], [q for q in qs if q >= d][:3]
     return any(b[i] * b[k] > 0 and (abs(math.log(b[i] / b[k]) - r) <= tol if tol else near(math.log(b[i] / b[k]), r)) for i in x for k in y)
+
+
+def dropped(b: dict, x: str, y: str, r: float) -> str | None:
+    """x 月、y 月前後各三季裡，帳上股數少最多的那一季；少不到四成＝None。同一季又現金增資的（建舜電 2025-12）少得比較少；財報常比掛牌早一兩季換。"""
+    qs = sorted(b)
+    w = [q for q in qs if q < x][-3:] + [q for q in qs if x <= q < y] + [q for q in qs if q >= y][:3]
+    d = max(((math.log(b[p] / b[q]), q) for p, q in zip(w, w[1:]) if b[p] * b[q] > 0), default=(0, None))
+    return d[1] if d[0] > 0.4 * r else None
+
+
+def mixed(ms: dict, cp: dict, ds: list, ks: list, ex: str) -> float | None:
+    """「權息」列、現金股利查不到的：發行股數、股本科目、Yahoo 三個倍數裡有兩個一致（差 0.4% 以內）→ 那個倍數（Yahoo 的有股價進位的誤差，最後才用）；不然 None。"""
+    m = ex[:7]
+    A = next((ms[x][1] for x in (add(m, -1), add(m, -2)) if ms.get(x) and ms[x][1]), None)
+    B = [ms[x][1] for x in (add(m, n) for n in range(4)) if ms.get(x) and ms[x][1]]
+    q = max((x for x in cp if x < ex), default=None)
+    i = bisect.bisect_left(ds, ex)
+    yh = [k / ks[i - 1] for k in ks[i:i + 2]] if 0 < i < len(ds) else []   # Yahoo 換算的月份有時晚一個月
+    ok = lambda x: 0.5 < x < 0.992                                         # noqa: E731
+    got = [[A / x for x in B if ok(A / x)] if A else [], [cp[q]] if q and days(q, ex) < 200 and ok(cp[q]) else [], [x for x in yh if ok(x)]]
+    pair = [(abs(math.log(x / y)), a, x) for a in range(3) for b in range(a + 1, 3) for x in got[a] for y in got[b]]
+    best = min((p for p in pair if p[0] <= 0.004), default=None, key=lambda p: (not plain(math.log(p[2])), p[0]))
+    return best[2] if best else None
+
+
+def big(ms: dict, b: dict) -> list[tuple[str, str, float, str | None]]:
+    """[(前一個月, 後一個月, 股數比取對數, 帳上換掉的那一季)]：發行股數與帳上股數變了同一個倍數的減資（一成以上）、一拆二以上。"""
+    ys, out = [m for m in sorted(ms) if m < LAST[:7]], []
+    for x, y in zip(ys, ys[1:]):
+        (p0, s0), (p1, s1) = ms[x], ms[y]
+        r = math.log(s0 / s1) if s0 and s1 else 0.0
+        if -0.6 < r < 0.095:
+            continue
+        up, q = math.log(p1 / p0) if p0 and p1 else 0.0, None
+        if r > 0.12:
+            if not (q := dropped(b, x, y, r)):
+                continue
+        elif not book_match(b, y + "-01", r, max(0.012, 0.06 * abs(r))) or not (
+                abs(up - r) < 0.35 * abs(r) if r < 0 else up > 0.5 * r or abs((n := math.exp(-r) * 200) - round(n)) < 0.004):
+            continue
+        out.append((x, y, r, q))
+    return out
 
 
 def month_k(R, c: str, doc: dict) -> tuple[list[str], list[float]]:
@@ -113,64 +172,73 @@ def month_k(R, c: str, doc: dict) -> tuple[list[str], list[float]]:
 
 
 def main() -> int:
-    R, mp, bk = trades.Raw(), company.month_px(), book_shares()
+    R, mp, (bk, cp) = trades.Raw(), company.month_px(), book_shares()
     cal = (store.read("v3px", "TWII") or {}).get("t") or []
-    rows, cash, miss = [], [], []
+    rows, cash = [], []
     twse = {c: {r[0] for r in v} for c, v in eqfacts._ex_tables()[0].items()}
     for c in sorted(mp):
-        ms = mp[c]
+        ms, b = mp[c], bk.get(c) or {}
         known = {d: 1 / x if x else None for d, x, _ in eqfacts.stock_events(c, raw=True) if d < LAST}
         doc = R.doc(c)
-        ds, ks = month_k(R, c, doc) if doc and doc.get("t") else ([], [])
+        doc = doc if doc and doc.get("t") else None
+        ds, ks = month_k(R, c, doc) if doc else ([], [])
 
         def flat(ex: str, k: float) -> bool:
             i = bisect.bisect_left(ds, ex)
-            return doc["src"] == "yahoo" and 0 < i < len(ds) and all(abs(math.log(ks[i] / x)) < 0.2 * abs(math.log(k)) for x in ks[max(i - 2, 0):i])
-        bad = {d for d in known if d in twse.get(c, ()) and known[d] and is_cash(ms, bk.get(c) or {}, d, known[d], bool(ds) and flat(d, known[d]))}
-        cash += [[d, c] for d in bad]
-        miss += [[d, c, round(k, 6)] for d, k in known.items() if k and ds and d not in bad and abs(math.log(k)) > MIN and flat(d, k)]
-        miss += [[d, c, k] for d, k in (doc or {}).get("fx") or []]        # 已經改過的（fix_yahoo_stk.py）留著紀錄
-        if doc and doc.get("t"):
-            new = []
-            for (d0, k0), (d1, k1) in zip(zip(ds, ks), zip(ds[1:], ks[1:])):
-                j = math.log(k1 / k0)
-                if abs(j) < MIN or d1 >= LAST:
-                    continue
-                inn = [(d, k) for d, k in known.items() if d0 < d <= d1]
-                got = sum(math.log(k) for d, k in inn if k and d not in bad)
-                if near(got, j):
-                    continue
-                r = shares_match(ms, d0[:7], d1[:7], j)
-                if r is None:
-                    continue
-                kind = "cut" if r > 0 else "stk" if inn or r > -0.6 else "par"
-                inn = inn if r < 0 else []                                 # 減資那個月剛好也有現金增資（泰福-KY 2023-03）
-                d = inn[0][0] if inn else halt_end(doc["t"], cal, d0, d1)
-                if not inn and any(k and x not in bad and near(math.log(k), j) and abs(days(x, d)) <= 75 for x, k in known.items()):
-                    continue                                               # 同一件配股，Yahoo 換算的月份差一個月
-                new.append([d, c, round(math.exp(r if kind == "cut" or abs(r - j) < 0.004 or plain(r) else j), 6), kind, "yahoo"])
-            for a, b in zip(new, new[1:]):                                 # 股數只變一次、倍數跳兩次（分在兩個月）→ 留有除權日的那一件
-                if days(a[0], b[0]) <= 120 and near(math.log(a[2]), math.log(b[2])) and shares_match(ms, a[0][:7], b[0][:7], math.log(a[2] * b[2])) is None:
-                    (a if b[0] in known else b)[2] = None
-            both = {x[0] for x in new if x[2] and x[0] in bad and plain(math.log(x[2]))}      # 同一天配股又現增（虹冠電 2013-08）：配股那一半算
-            cash = [x for x in cash if x[1] != c or x[0] not in both]
-            rows += [x for x in new if x[2] and (x[0] not in bad or x[0] in both)]
-        else:
-            ys = [m for m in sorted(ms) if m < LAST[:7]]
-            for a, b in zip(ys, ys[1:]):
-                (p0, s0), (p1, s1) = ms[a], ms[b]
-                if not s0 or not s1 or -0.6 < (r := math.log(s0 / s1)) < 0.15:
-                    continue
-                if any(k and a <= d[:7] <= b and near(math.log(k), r) for d, k in known.items()):
-                    continue
-                if abs(math.log(p1 / p0) - r) < 0.35 * abs(r):
-                    mid = [d for d in cal if a < d[:7] <= b]
-                    if not book_match(bk.get(c) or {}, mid[len(mid) // 2], r):
-                        continue
-                    rows.append([mid[len(mid) // 2], c, round(math.exp(r), 6), "par" if r < 0 else "cut", "month"])
-    doc = {"src": "證交所、櫃買月底收盤與發行股數 × Yahoo 日線（到 2026-10-14）", "until": LAST, "rows": sorted(rows), "cash": sorted(cash), "miss": sorted(miss)}
-    store.write_json("unit_old.json", doc)
-    print("真的配股、Yahoo 沒往前換算：", sorted(miss))
+            return bool(doc) and doc["src"] == "yahoo" and 0 < i < len(ds) and all(abs(math.log(ks[i] / x)) < 0.2 * abs(math.log(k)) for x in ks[max(i - 2, 0):i])
+        bad = {d for d in known if d in twse.get(c, ()) and known[d] and is_cash(ms, b, d, known[d], bool(ds) and flat(d, known[d]))}
+        new = []
+        for (d0, k0), (d1, k1) in zip(zip(ds, ks), zip(ds[1:], ks[1:])):
+            j = math.log(k1 / k0)
+            if abs(j) < MIN or d1 >= LAST:
+                continue
+            inn = [(d, k) for d, k in known.items() if d0 < d <= d1]
+            got = sum(math.log(k) for d, k in inn if k and d not in bad)
+            if near(got, j):
+                continue
+            r = shares_match(ms, d0[:7], d1[:7], j)
+            if r is None:
+                continue
+            kind = "cut" if r > 0 else "stk" if inn or r > -0.6 else "par"
+            inn = inn if r < 0 else []                                 # 減資那個月剛好也有現金增資（泰福-KY 2023-03）
+            d = inn[0][0] if inn else halt_end(doc, cal, d0, d1)
+            if not inn and any(k and x not in bad and near(math.log(k), j) and abs(days(x, d)) <= 75 for x, k in known.items()):
+                continue                                               # 同一件配股，Yahoo 換算的月份差一個月
+            new.append([d, c, round(math.exp(r if kind == "cut" or abs(r - j) < 0.004 or plain(r) else j), 6), kind, "yahoo"])
+        for x, y in zip(new, new[1:]):                                 # 股數只變一次、倍數跳兩次（分在兩個月）→ 留有除權日的那一件
+            if days(x[0], y[0]) <= 120 and near(math.log(x[2]), math.log(y[2])) and shares_match(ms, x[0][:7], y[0][:7], math.log(x[2] * y[2])) is None:
+                (x if y[0] in known else y)[2] = None
+        both = {x[0] for x in new if x[2] and x[0] in bad and plain(math.log(x[2]))}      # 同一天配股又現增（虹冠電 2013-08）：配股那一半算
+        new = [x for x in new if x[2] and (x[0] not in bad or x[0] in both)]
+        for d, k in known.items():                                     # 「權息」列查不到倍數的
+            if k is None and (m := mixed(ms, cp.get(c) or {}, ds if doc and doc["src"] == "yahoo" else [], ks, d)):
+                old = next((x for x in new if x[0] == d), None)
+                for x in new:                                          # 同一件，Yahoo 晚一個月才換算、掛在別的日子上的
+                    if x is not old and x[4] == "yahoo" and x[2] and x[2] < 1 and near(math.log(x[2]), math.log(m)) and abs(days(x[0], d)) <= 75:
+                        x[2] = None
+                if old is None:
+                    new.append([d, c, round(m, 6), "stk", "mixed"])
+                elif abs(math.log(old[2] / m)) > 0.01 and plain(math.log(m)):
+                    old[2], old[4] = round(m, 6), "mixed"              # 股數比裡混了現金增資（皇昌 2024-05）
+        new = [x for x in new if x[2]]
+        cash += [[d, c] for d in bad if not any(x[0] == d for x in new)]
+        seen = [(x[0], x[2]) for x in new] + [(d, k) for d, k in known.items() if k]
+        for a, z, r, q in big(ms, b):
+            if any(days(a + "-01", x) > -75 and days(x, z + "-28") > -75 and abs(math.log(k) - r) < 0.35 * abs(r) for x, k in seen):
+                continue
+            mid = [d for d in cal if a < d[:7] <= z]                   # 沒有日線：停牌的月份中間；停很久的看財報哪一季換
+            d = halt_end(doc, cal, a + "-31", z + "-31") if doc else mid[len(mid) // 2] if len(mid) < 70 or not q else next((d for d in mid if d > q), mid[-1])
+            k = math.exp(r)
+            w = halt_ratio(doc, d) if doc and r > 0 else None
+            if w and w > k * 1.05:                                         # 減資同時私募增資，發行股數減得比較少（華冠 2024-11 減 80%，股數只剩 2.73 分之 1）→ 用停牌時的參考價
+                k = w
+            new.append([d, c, round(k, 6), "par" if r < 0 else "cut", "month"])
+        rows += new
+    out = {"src": "證交所、櫃買月底收盤與發行股數 × 財報股數 × Yahoo 日線（到 2026-10-14）", "until": LAST, "rows": sorted(rows), "cash": sorted(cash)}
+    if "--dry" in sys.argv:
+        Path(sys.argv[-1]).write_text(__import__("json").dumps(out, ensure_ascii=False), encoding="utf-8")
+    else:
+        store.write_json("unit_old.json", out)
     print(f"股數變動 {len(rows)} 件（{len({r[1] for r in rows})} 家）、其實是現金增資的權列 {len(cash)} 件")
     return 0
 

@@ -1,9 +1,11 @@
-"""2026-06 以前的股數變動（scripts/run_unit_old.py → data/lab/unit_old.json）與 Yahoo 漏換算的配股（scripts/fix_yahoo_stk.py）。"""
+"""2026-06 以前的股數變動（scripts/run_unit_old.py → data/lab/unit_old.json）與 Yahoo 弄錯的股數單位（arm/lab/yunit.py）。"""
 import bisect
 import math
 
-from arm.lab import store, trades
-from scripts import fix_yahoo_stk as F
+from datetime import date, timedelta
+
+from arm.lab import store
+from arm.lab import yunit as F
 from scripts import run_unit_old as U
 
 
@@ -30,31 +32,89 @@ def test_list_is_sane():
     assert all(r[0] < d["until"] and 0 < r[2] < 60 and (r[2] > 1) == (r[3] == "cut") for r in d["rows"])
 
 
-def test_yahoo_files_with_missed_stock_dividends_are_fixed_once():
-    """牧德 2025-11-04 配股一成：Yahoo 只換算前一天 → 之前的價格也乘上倍數；換回當時成交價和官方的除權前收一樣，前後的漲跌不再假跌一成。"""
-    R, miss = trades.Raw(), store.read_json("unit_old.json")["miss"]
-    assert ["2025-11-04", "3563"] in [x[:2] for x in miss]
-    for ex, c, k in miss:
+def _days(n, start="2024-01-02"):
+    d, out = date.fromisoformat(start), []
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += timedelta(1)
+    return out
+
+
+def _make(ex=120, k=1 / 1.1, n=240, p0=100.0, refund=0.0):
+    """當時成交價（都在升降單位上）與換算對的價格；第 ex 天除權，倍數 k。"""
+    t, then, p = _days(n), [], p0
+    for i in range(n):
+        p = (p - refund) * k if i == ex else p
+        p *= 1 + 0.012 * math.sin(i * 1.7) + 0.0006
+        q = [round(p * m * 2) / 2 for m in (1.0, 1.01, 0.99, 1.002)]                    # 100～500 元：升降單位 0.5
+        then.append((q[0], max(q), min(q), q[3]))
+    good = [tuple((x - refund) * k for x in q) if i < ex else q for i, q in enumerate(then)]
+    off = {t[i]: then[i][3] for i in range(n) if i + 1 == n or t[i][:7] != t[i + 1][:7]}   # 月底官方收盤
+    off[t[ex - 1]] = then[ex - 1][3]
+    return t, then, good, off
+
+
+def _check(px, res, good, tol=0.0006):
+    f, only = res
+    for i, (q, g) in enumerate(zip(px, good)):
+        for m in range(4):
+            assert abs(q[m] * f[i] * (only.get(i, 1.0) if m == 3 else 1.0) / g[m] - 1) < tol, (i, m, f[i], only.get(i))
+
+
+def test_each_way_yahoo_gets_the_share_unit_wrong():
+    k, ex = 1 / 1.1, 120
+    t, then, good, off = _make(ex, k, p0=200.0)
+    ev, eve = [(t[ex], k, "stk")], [t[ex - 1]]
+    _check(good, F.solve(t, good, ev, [], off, eve), good)                               # 本來就對：一天都不動
+    assert set(F.solve(t, good, ev, [], off, eve)[0]) == {1.0}
+    _check(then, F.solve(t, then, ev, [], off, eve), good)                               # 整件沒換
+    twice = [tuple(x * k for x in q) if i < ex else q for i, q in enumerate(good)]
+    _check(twice, F.solve(t, twice, ev, [], off, eve), good)                             # 換了兩次
+    few = [q if i < ex - 1 else good[i] for i, q in enumerate(then)]
+    _check(few, F.solve(t, few, ev, [], off, eve), good)                                 # 只換除權前一天
+    late = [tuple(x * k for x in q) if ex <= i < ex + 15 else q for i, q in enumerate(good)]
+    _check(late, F.solve(t, late, ev, [], off, eve), good)                               # 晚 15 天才換（升降單位對不上）
+    close = [q[:3] + (q[3] * 0.96,) if i == ex - 1 else q for i, q in enumerate(good)]
+    r = F.solve(t, close, ev, [], off, eve)
+    assert set(r[0]) == {1.0} and list(r[1]) == [ex - 1]                                 # 除權前一天只有收盤先扣：只改收盤
+    _check(close, r, good)
+
+
+def test_split_not_converted_and_noise_is_left_alone():
+    t, then, good, off = _make(120, 0.5, p0=400.0)
+    ev = [(t[120], 0.5, "par")]
+    _check(then, F.solve(t, then, ev, [], off, [t[119]]), good)
+    bad = dict(off)
+    d = sorted(off)[2]
+    bad[d] *= 1.03                                                                       # 一個月底收盤怪怪的、大小也不像任何事件 → 不改
+    assert set(F.solve(t, good, ev, [], bad, [t[119]])[0]) == {1.0}
+
+
+def test_capital_reduction_with_cash_back_counts_the_cash():
+    """長榮 2022：100 元的股票減資六成、每股退 6 元，復牌參考價＝(前收 − 6) × 2.5。Yahoo 只乘 2.5 的話，看起來那天假跌 6%。"""
+    k, ex = 2.5, 120
+    t, then, good, off = _make(ex, k, p0=110.0, refund=6.0)
+    px = [tuple(x * k for x in q) if i < ex else q for i, q in enumerate(then)]
+    ev = [(t[ex], k, "cut")]
+    f, _ = F.solve(t, px, ev, [], off, [])
+    back = (then[ex - 1][3] - 6.0) / then[ex - 1][3]
+    assert abs(f[0] / back - 1) < 0.001 and f[ex] == 1.0 and abs(px[ex - 1][3] * f[ex - 1] / good[ex - 1][3] - 1) < 0.001
+    f, _ = F.solve(t, px, ev, [], off, [], {t[ex]: (then[ex - 1][3], then[ex - 1][3] * k)})      # 交易所參考價說沒有退錢（彌補虧損）→ 不動
+    assert set(f) == {1.0}
+
+
+def test_yahoo_files_agree_with_exchange_reference_prices():
+    """減資、改面額的參考價（交易所，2026-06 起）：Yahoo 那份的前一天收盤就要等於它。"""
+    n = 0
+    for d, c, p, ref, _ in store.read_json("unitchg.json")["rows"]:
         doc = store.read("v3px", c)
-        assert [x[0] for x in doc["fx"]].count(ex) == 1
-        i = bisect.bisect_left(doc["t"], ex)
-        before = next(x[1] for x in R.ev[c] if x[0] == ex)
-        assert abs(doc["c"][i - 1] * R.factor(c, doc["t"][i - 1])[0] / before - 1) < 0.002
-        r = [doc["c"][j] / doc["c"][j - 1] for j in range(i - 12, i)]
-        assert min(r) > 0.89 and max(r) < 1.11, (c, r)                                  # 漲跌停 10%
-    assert store.read("yh", "3563")["fx"] and store.read("yhl", "3563")["fx"]
-
-
-def test_start_finds_the_day_yahoo_began_adjusting(monkeypatch):
-    class R:
-        ev = {"9999": [("2025-01-10", 100.0)]}
-
-        def doc(self, c):
-            t = [f"2025-01-{d:02d}" for d in (2, 3, 6, 7, 8, 9, 10)]
-            px = [104.0, 103.5, 101.0, 102.5, 100.5, 100.0, 91.0]                        # 當時成交價；1/8 起 Yahoo 先乘了 1/1.1
-            c_ = [p if d < "2025-01-08" or d >= "2025-01-10" else round(p / 1.1, 4) for d, p in zip(t, px)]
-            return {"t": t, "o": c_, "h": c_, "l": c_, "c": c_}
-
-        def _meas(self, c):
-            return ["2025-01-31"], [1.0], []
-    assert F.start(R(), "9999", "2025-01-10", 1 / 1.1) == "2025-01-08"
+        if doc and p and doc.get("src") == "yahoo" and doc["t"][0] < d <= doc["t"][-1]:
+            i = bisect.bisect_left(doc["t"], d)
+            n += 1
+            assert abs(doc["c"][i - 1] / ref - 1) < 0.006, (d, c)
+    assert n >= 8
+    doc = store.read("v3px", "3563")                                                     # 牧德 2025-11-04 配股一成：前後不再假跌一成
+    i = bisect.bisect_left(doc["t"], "2025-11-04")
+    r = [doc["c"][j] / doc["c"][j - 1] for j in range(i - 12, i + 3)]
+    assert min(r) > 0.89 and max(r) < 1.11

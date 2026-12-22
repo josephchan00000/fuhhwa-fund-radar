@@ -330,11 +330,13 @@ def run(budget_s: float = 2700) -> dict:
         t.start()
     for t in lines:
         t.join()
+    from . import yunit
+    fixed = yunit.run()                                   # Yahoo 的股數換算常弄錯，抓完就用官方收盤改對（平常重跑不會再改）
     summ = {"本輪": R.n, "v3px": len(store.dates("v3px")), "月底上市": len(store.dates("v3me_tw")),
             "月底上櫃": len(store.dates("v3me_tp")), "上櫃除權息年": len(store.dates("v3div")),
             "EPS": len(store.dates("v3eps")), "綜合損益彙總季": len(store.dates("v3isq")), "月營收月": len(store.dates("rev")),
             "報酬指數月": len((store.read_json("v3_tr.json", {}) or {}).get("m") or []),
-            "秒": round(time.time() - R.t0)}
+            "Yahoo 單位改對": len(fixed), "秒": round(time.time() - R.t0)}
     market.log(f"[v3] {summ}")
     return summ
 

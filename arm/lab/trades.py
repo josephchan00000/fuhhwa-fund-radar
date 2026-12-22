@@ -126,7 +126,7 @@ class Raw:
         for ev in self.ev.get(c) or []:
             ex, before = ev[0], ev[1]
             i = bisect.bisect_left(t, ex) - 1          # 除權息日前一個（Yahoo 有資料的）交易日
-            if i >= 0 and cl[i] and t[i] < ex:
+            if i >= 0 and cl[i] and t[i] < ex <= t[-1]:   # 長歷史抓到那天以後的除權息不算（前收不是最後一天的收盤）
                 v = m.setdefault(t[i], [[], False])
                 v[0].append(before / cl[i])
                 v[1] = True                            # 除權息前收：官方數字，不當雜訊剔除
