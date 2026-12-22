@@ -163,6 +163,24 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     return n
 
 
+# 2026-10-08 以前 etfinfo 給這幾檔的揭露日標晚一天（內容是前一個交易日的部位；00984A、00993A 的星期一是對的）。
+# 驗法：權重 ÷（股數 × 收盤）同一檔 ETF 裡要一樣——用前一個交易日的收盤差 0.1%，用標的那天差 1～5%。2026-12-23 分片已經改回真正的日期（每一份的 lab＝原本標的日期）。
+POS_LATE = {"00980A": "2026-07-29", "00985A": "2026-07-29", "00987A": "2026-07-29", "00984A": "2026-07-29", "00993A": "2026-07-29",
+            "00999A": "2026-08-05", "00982A": "2026-09-16", "00992A": "2026-09-16"}
+POS_LATE_TO, POS_MON_OK = "2026-10-08", {"00984A", "00993A"}
+
+
+def pos_day(etf: str, d: str) -> str:
+    """揭露標的日期 → 真正是哪一天的部位。"""
+    x = date.fromisoformat(d)
+    if not POS_LATE.get(etf, "9") <= d <= POS_LATE_TO or (etf in POS_MON_OK and x.weekday() == 0):
+        return d
+    x -= timedelta(days=1)
+    while x.weekday() >= 5 or twholidays.is_closed(x):
+        x -= timedelta(days=1)
+    return x.isoformat()
+
+
 def backfill_pos_from_git() -> int:
     """走 git 歷史裡每一版 etf_holdings.json 回補 pos 分片（CI 需 fetch-depth: 0）。"""
     try:
@@ -191,8 +209,10 @@ def backfill_pos_from_git() -> int:
             continue
         names.update(names_from_holdings(doc, skip=cur_ovs | overseas_etfs(doc)))
         for d, etfs in snaps_from_holdings(doc, skip=skip | overseas_etfs(doc)).items():
-            slot = acc.setdefault(d, {})
             for etf, ent in etfs.items():
+                slot = acc.setdefault((t := pos_day(etf, d)), {})
+                if t != d:
+                    ent["lab"] = d
                 if ent["cur"] or etf not in slot:
                     if not ent.get("px") and etf in slot and slot[etf].get("px"):
                         ent["px"] = slot[etf]["px"]

@@ -573,7 +573,54 @@ def test_official_share_changes_are_not_trades_even_with_one_etf():
     assert run((0, 0, 0, 5000, 8000))[1][1:] == [("2026-08-12", "add", 3000)]
     L, tr = run((0, 1000, 1000), 3)                                                            # 剛除權、還沒入帳
     P = L.pos[("A", "5904")]
+    L2, tr2 = run((0, 1000, 1500, 15000, 15000))                                               # 還沒入帳那天又買 500 股（舊單位＝新的 5,000 股）：成本用同一個單位的價格
+    assert tr2 == [("2026-08-07", "new", 1000), ("2026-08-10", "add", 5000)] and abs(L2.pos[("A", "5904")].avg - 50.0) < 1e-6
+    L2, tr2 = run((10000, 120000, 120000, 120000, 120000))                                     # 早一天入帳、當天又買新單位 20,000 股＝當天的 2,000 股
+    assert tr2 == [("2026-08-07", "add", 2000)] and abs(L2.pos[("A", "5904")].avg - 50.0) < 1e-6
     assert len(tr) == 1 and abs(P.avg * L.left("5904", P.u) - 50.0) < 1e-6 and abs(P.shares / L.left("5904", P.u) - 10000) < 1e-6
+
+
+def test_late_labels_are_moved_back_to_the_real_day():
+    """etfinfo 2026-10-08 以前給八檔的揭露日晚一天：換成真正那天；星期一、假日、別檔、之後的都照原樣。"""
+    from arm.lab import collect as C
+    assert C.pos_day("00999A", "2026-08-10") == "2026-08-07" and C.pos_day("00984A", "2026-08-10") == "2026-08-10"
+    assert C.pos_day("00980A", "2026-09-29") == "2026-09-24"                    # 中秋與教師節連假
+    assert C.pos_day("00980A", "2026-10-12") == "2026-10-12" and C.pos_day("00982A", "2026-09-14") == "2026-09-14" and C.pos_day("0050", "2026-08-10") == "2026-08-10"
+
+
+def test_recent_disclosures_are_labelled_with_the_right_day():
+    """真的落檔：權重 ÷（股數 × 收盤）在同一檔 ETF 裡每檔股票要一樣。用前一個交易日的收盤反而對得上＝來源把日期標晚一天，
+    買賣日與成本會整串錯一天（2026-07-29～10-08 有八檔這樣，十二月才發現）。每天早上全套測試會跑到這條。"""
+    import statistics as st
+    from arm.lab import analyze
+    D = analyze.Data()
+    bad: dict = {}
+    for d, doc in D.pos[-15:]:
+        i = D.ix[d]
+        for e, ent in doc["etf"].items():
+            off = []
+            for x in (d, D.cal[i - 1]):
+                q = [v[0] * p[1] / v[1] for c, v in ent["h"].items() if ledger.is_tw(c) and v[0] and v[1] and v[1] >= 0.8 and (p := D.price(c, x)) and p[1]]
+                off.append(st.median(abs(z / st.median(q) - 1) for z in q) if len(q) >= 8 else None)
+            if None not in off and off[0] > 0.005 and off[1] < off[0] / 4:
+                bad.setdefault(e, []).append(d)
+    assert not {e: v for e, v in bad.items() if len(v) >= 3}, "這幾檔的揭露日標晚一天：照 collect.POS_LATE 的做法改回來"
+
+
+def test_issued_shares_follow_a_share_dividend_before_the_official_table_does(monkeypatch):
+    """上市配股：發行股數那張表晚約一個月才更新，先照官方倍數換；更新了就不再換。減資停牌期間就更新好了，不換。"""
+    from arm.lab import analyze, packtest as PT
+    D = analyze.Data.__new__(analyze.Data)
+    D.cal = [f"2026-09-{i:02d}" for i in range(1, 11)]
+    D.ix = {d: i for i, d in enumerate(D.cal)}
+    D.mkt = {d: {"x_tw": {"6669": [1, 1000], "1516": [1, 750]}, "q_tp": {}} for d in D.cal}
+    ev = {"6669": [("2026-09-05", 0.4, True)], "1516": [("2026-09-05", 1.333, False)]}
+    monkeypatch.setattr(PT, "share_events", lambda: {"6669": [("2026-09-05", 0.4, 0.4)]})
+    monkeypatch.setattr(PT, "units", lambda: {"1516": [("2026-09-05", 1.333, 1)]})
+    monkeypatch.setattr(D, "unit", lambda c: type("U", (), {"ev": ev[c]}), raising=False)
+    assert D.issued() == {"6669": 2500, "1516": 750}
+    D.mkt["2026-09-10"]["x_tw"]["6669"] = [1, 2500]
+    assert D.issued()["6669"] == 2500
 
 
 # ── 策略紙上交易 ─────────────────────────────────────────────────────

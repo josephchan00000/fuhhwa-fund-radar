@@ -155,6 +155,8 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
         iv = [(a, b, hb[c] / (ha[c] * _flow_factor(ha, hb))) for (a, ha), (b, hb) in zip(seq, seq[1:]) if c in ha and c in hb]
         out: dict[str, tuple[float, int]] = {}
         gap = lambda b, d: (date.fromisoformat(b) - date.fromisoformat(d)).days   # noqa: E731
+        # shortcut: 只認已經到的除權日。00410A 固定早一天入帳，除權前一晚會先多記一筆加碼、隔天自己消失。升級：2027 年 6 月除權旺季前，用除權預告表（TWT48U_ALL 的無償配股率）先認
+        # shortcut: 退還股款的減資，每股成本沒扣退回的現金；股價十元上下、退款多的會認不出來。升級：有主動 ETF 持有這種股票時（2026-12 只有 0053），改抓減資明細的退款金額
         for n, (d, k, exact) in enumerate(L.ev[c], 1):
             if not any(a < d <= b for a, b, _ in iv):
                 continue                                                             # 除權前沒有持有：買進時已經是新的單位
@@ -226,6 +228,8 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 P = L.pos.get((etf, c))
                 if P is None:
                     P = L.pos[(etf, c)] = Pos()
+                if s0 <= 0:
+                    P.u = _seen(c, b)
                 if s0 > 0 and s1 > 0:
                     r = s1 / (s0 * f)
                     q, n = got.get(c, {}).get(b, (None, 0))
@@ -240,9 +244,13 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 expected = s0 * f
                 conv = s1 - expected
                 raw = s1 - s0
-                kind = _kind(s0, s1, conv, c)
                 p = price(c, b)
                 px = (p[0] or p[1]) if p else None
+                # 已經除權、配股還沒入帳（或早一天入帳）：股數和當天的股價不同單位：
+                # 成交價先換成股數的單位，事件的股數換成當天的單位
+                w = L.left(c, _seen(c, b)) / L.left(c, P.u) if c in L.ev else 1.0
+                kind = _kind(s0 * w, s1 * w, conv * w, c)
+                pday, px = px, px * w if px else px
                 # —— 缺價格待補的股數：今天有價格就按今天均價補入成本
                 #    （2026-10-14 海外持股常缺首日揭露價，舊版把它們當 0 元入帳 → 平均成本被稀釋）
                 if px and P.pend > 0 and P.shares > 0:
@@ -267,7 +275,7 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                     P.pend -= P.pend * frac
                     P.shares -= sold
                 if kind == NEW:
-                    P.first, P.exact, P.quality, P.u = b, True, "A", _seen(c, b)
+                    P.first, P.exact, P.quality = b, True, "A"
                     P.shares, P.cost = s1, (s1 * px if px else 0.0)
                     P.pend = 0.0 if px else s1
                     P.streak_add, P.streak_cut = 1, 0
@@ -285,7 +293,7 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 if kind != HOLD:
                     P.last_kind, P.last_date = kind, b
                 if kind != HOLD or abs(conv) > 0:
-                    L.events.append(Event(b, etf, c, kind, s0, s1, conv, raw, px, f,
+                    L.events.append(Event(b, etf, c, kind, s0 * w, s1 * w, conv * w, raw * w, pday, f,
                                           P.streak_add if P.streak_add else -P.streak_cut))
             L.daily_cost.setdefault(b, {}).update(
                 {(etf, c): (L.pos[(etf, c)].priced, L.pos[(etf, c)].cost, L.pos[(etf, c)].quality, L.pos[(etf, c)].u)

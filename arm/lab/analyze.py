@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import math
 import statistics
 from collections import defaultdict
 from dataclasses import replace
@@ -52,6 +53,9 @@ def etf_meta() -> dict[str, dict]:
                      "is": _issuer(str(m.get("is") or "") + str(m.get("n") or "")) if not m.get("is")
                      else _issuer(str(m["is"])), "x": 1}
     return out
+
+
+ISS_LAG = 40        # 往回看幾個交易日的除權（上市的發行股數實測 17～22 個交易日跟上）
 
 
 class Data:
@@ -117,6 +121,9 @@ class Data:
             if not val and q[3] and d in self.ix and (u := self.unit(code)) and u.K:      # 官方檔缺的日子是 Yahoo 價：換回當時的成交價
                 return (None, q[3] * u.K[self.ix[d]] / u.A[self.ix[d]])
             return (vwap, q[3])
+        doc = self.mkt.get(d) or {}
+        if LG.is_tw(code) and doc.get("q_tw") and doc.get("q_tp"):      # 台股停牌那天沒有成交價（寶雅 8/7 揭露檔附的是一拆十以後的 79.2）
+            return None
         p = self.pos_px.get((code, d))
         return (None, p[0]) if p else None
 
@@ -202,6 +209,16 @@ class Data:
         for c, q in xt.items():
             if q and len(q) > 1 and q[1]:
                 out[c] = q[1]
+        # 配股：上市的發行股數（外資持股表）要晚 17～22 個交易日才更新，股價除權日就換了單位 → 還沒更新的先照官方倍數換。
+        # 減資不用：停牌期間就更新好了（2026-12-23 逐筆查 13 件）
+        from . import packtest as PT
+        near = self.cal[-ISS_LAG:]
+        for c, v in PT.share_events().items():
+            days = {x[0] for x in v if x[0] >= near[0] and x[0] in self.ix} if c in xt and c in out else ()
+            for d, k, _ in (u.ev if days and (u := self.unit(c)) else ()):
+                b = next((q[1] for x in reversed(self.cal[:self.ix[d]]) if (q := ((self.mkt.get(x) or {}).get("x_tw") or {}).get(c)) and len(q) > 1 and q[1]), None) if d in days else None
+                if b and abs(math.log(xt[c][1] / b)) < 0.5 * abs(math.log(k)):
+                    out[c] = round(out[c] / k)
         return out
 
 
