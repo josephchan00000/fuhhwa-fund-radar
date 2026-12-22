@@ -40,6 +40,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import time
 import urllib.parse
@@ -502,6 +503,41 @@ def oecd_cli() -> int:
 
 def claims() -> int:
     return _merge("us_claims", "dol_ar539", parse_ar539(_get(AR539, timeout=180).decode("utf-8", "replace")))
+
+
+FRED = "https://api.stlouisfed.org/fred/series/observations?series_id={s}&observation_start={a}&file_type=json&api_key={k}"
+
+
+def fred(sid: str, start: str) -> dict[str, float]:
+    """聖路易聯準銀行 FRED 正式介面 → {日期: 值}。要免費金鑰（GitHub secret FRED_API_KEY）；錯誤訊息裡的金鑰一律遮掉。
+    （FRED 的下載網頁 fredgraph.csv 從 CI 一直逾時，正式介面不會：2026-12-22 探針。）"""
+    key = (os.environ.get("FRED_API_KEY") or "").strip()
+    if not key:
+        raise RuntimeError("還沒設定 FRED_API_KEY")
+    try:
+        doc = json.loads(_get(FRED.format(s=sid, a=start, k=key), timeout=30).decode("utf-8"))
+    except Exception as e:                                    # noqa: BLE001
+        raise RuntimeError(str(e).replace(key, "***")[:200]) from None
+    return {o["date"]: v for o in doc.get("observations") or [] if (v := _num(str(o.get("value")))) is not None}
+
+
+def claims_due(have: dict, today: str) -> bool:
+    """勞工部各州檔平常隔一週就有；十天前的那個週六還沒有＝停住了（2026-12 起對 CI 固定回 403）。"""
+    d = date.fromisoformat(today) - timedelta(days=10)
+    return (d - timedelta(days=(d.weekday() - 5) % 7)).isoformat() not in have
+
+
+def claims_fred() -> int:
+    """各州檔停住時，用 FRED 的全美未季調初領（ICNSA，同一個勞工部來源）補缺的週；十天內的初步數字不收，等修正值。
+    先和已有的最近 12 週比，中位數差超過 1% 就不用（最後一週可能是各州陸續回報的半成品，所以不看最大差）。各州檔恢復後會蓋掉。"""
+    have = HD.load("us_claims")
+    last = max(have)
+    new = fred("ICNSA", (date.fromisoformat(last) - timedelta(days=120)).isoformat())
+    both = sorted(abs(new[d] / have[d] - 1) for d in sorted(have)[-12:] if have[d] and d in new)
+    if len(both) < 6 or both[len(both) // 2] > 0.01:
+        raise RuntimeError(f"FRED 和已有的對不起來：比了 {len(both)} 週、中位數差 {both[len(both) // 2] if both else 0:.1%}")
+    cut = (today_tw() - timedelta(days=10)).isoformat()
+    return _merge("us_claims", "dol_ar539+fred", {d: v for d, v in new.items() if last < d <= cut})
 
 
 def umich() -> int:

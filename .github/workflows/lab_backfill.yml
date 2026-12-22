@@ -62,6 +62,7 @@ jobs:
       - name: 回補
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 ussxfill 的 SEC 那一段、secprobe、secdocsprobe、uschipprobe、uschipfill 讀（arm/lab/secfin.py、insider.py），不印、不存
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}   # 只有 dimsprobe:blocked 驗 FRED 正式介面時讀，不印
         run: |
           MODE="full"
           if [ "${{ github.event_name }}" = "push" ]; then

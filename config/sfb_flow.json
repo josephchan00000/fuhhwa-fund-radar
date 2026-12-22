@@ -1,0 +1,12 @@
+{
+ "note": "外資及陸資單月淨匯入（億美元，匯出為負）。證期局網站對 CI 回 403 時人工記：中央社與聯合轉載的金管會數字，兩個來源一致才寫；每月 5 日前後公布。程式：arm/lab/heatfetch.py sfb_manual。",
+ "items": {
+  "2026-11": {
+   "v": -82.78,
+   "src": [
+    "https://www.cna.com.tw/news/afe/202612040274.aspx",
+    "https://udn.com/news/story/7239/9920995"
+   ]
+  }
+ }
+}

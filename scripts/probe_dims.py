@@ -339,6 +339,16 @@ def blocked() -> None:
         except Exception as e:                                # noqa: BLE001
             st, b = -1, str(e).encode()
         print("   ", name, st, f"{time.time() - t0:.0f}s", b[:260].decode("utf-8", "replace").replace("\n", " "), flush=True)
+    from arm.lab import heatdata as HD, heatfetch_us as U
+    try:                                                      # 有金鑰時：和已有的逐週比，再看真的會補哪幾週（不存）
+        d, have = U.fred("ICNSA", "2024-01-01"), HD.load("us_claims")
+        k = [x for x in sorted(have) if x in d]
+        df = sorted(abs(d[x] / have[x] - 1) for x in k)
+        print("     FRED ICNSA", len(d), "週，和已有的比", len(k), "週：中位數差", f"{df[len(df) // 2]:.3%}", "最多", f"{df[-1]:.2%}", flush=True)
+        U._merge = lambda n, src, new: print("     會補", new, flush=True) or len(new)
+        U.claims_fred()
+    except Exception as e:                                    # noqa: BLE001
+        print("     FRED ICNSA", type(e).__name__, str(e)[:200], flush=True)
 
 
 def main(argv: list[str]) -> int:

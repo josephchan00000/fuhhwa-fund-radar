@@ -198,3 +198,4 @@
 - 第 2 個 bug：試用紀錄只算已經結束的持有期 → `candrun.tw_live_daily`。改了 [新策略候選](lab/candidates.md)。
 - 小問題：Shiller 抓錯檔、S&P 500 與那斯達克 100 名單沒跟上換股。
 - 使用者：「你要懂得自評然後再回報」「自己不斷自我修正到準確」→ [使用者偏好](user.md)。新來源先用 `.ping/lab` 在分支上對真的網站試跑、逐期核對再接。
+- 被擋的來源：失業救濟金加 FRED 正式介面、外資淨匯入加人工檔 `config/sfb_flow.json`。改了 [台股景氣溫度頁](lab/heat-tw.md)。
