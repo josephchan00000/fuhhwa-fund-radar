@@ -179,6 +179,7 @@ def combine(series: list[dict], key=lambda k: k) -> dict:
 
 H15 = ("FED/H15/RIFSGFSM03_N.B", "FED/H15/RIFLGFCM03_N.B", "FED/H15/RIFLGFCY02_N.B", "FED/H15/RIFLGFCY10_N.B")
 H41 = ("FED/H41/RESPPMA_N.WW", "FED/H41/RESPPLLDT_N.WW", "FED/H41/RESPPLLRD_N.WW")
+H15_SRC, H41_SRC = "fed_h15_dbnomics+treasury", "fed_h41_dbnomics+fed"
 Z1 = ("FED/Z1/LM103164105.Q", "FED/Z1/FL102090005.Q", "FED/Z1/FL153067005.Q")
 M2 = "FED/H6_H6_M2/M2.M"
 GDP = "BEA/NIPA-T10105/A191RC-Q"
@@ -200,17 +201,14 @@ def fill_ust(d: dict, old: dict, ust: dict) -> dict:
 
 
 def h15() -> int:
-    """轉載站（DBnomics）會停：2026-11-09～12-10、12-10 之後都沒有新的，2 年、10 年、利差三項跟著停。"""
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    d, err = {}, None
-    try:
-        d = combine([dbn_series(p) for p in H15], day)
-    except Exception as e:                                    # noqa: BLE001 —— 轉載站壞掉也要把財政部的補上
-        err = e
-    n = _merge("us_h15", "fed_h15_dbnomics+treasury", fill_ust(d, HD.load("us_h15"), HD.load("ust")))
-    if err:
-        raise err
-    return n
+    return _merge("us_h15", H15_SRC, combine([dbn_series(p) for p in H15], day))
+
+
+def h15_ust() -> int:
+    """轉載站（DBnomics）會停：2026-11-09～12-10、12-10 之後都沒有新的，2 年、10 年、利差三項跟著停 → 用財政部的補（不連網，每一班都做）。
+    和 h15() 分開：轉載站卡住被時限砍掉時，這一段照樣做。"""
+    return _merge("us_h15", H15_SRC, fill_ust({}, HD.load("us_h15"), HD.load("ust")))
 
 
 H41_PAGE = "https://www.federalreserve.gov/releases/h41/{p}/"      # current 或公布日 YYYYMMDD（週三資料、週四公布，遇假日延一天）
@@ -242,10 +240,22 @@ def parse_h41(html_txt: str) -> tuple[str, list]:
     return day, [num(ta.group(1)), tga, oth]
 
 
+def h41_due(have: dict, today: str) -> str | None:
+    """應該已經公布、我們還沒有完整一列的最近一個週三（週四美東 16:30 公布＝台北週五清晨）；沒有缺＝None。"""
+    d = date.fromisoformat(today) - timedelta(days=2)
+    w = (d - timedelta(days=(d.weekday() - 2) % 7)).isoformat()
+    return None if _full(have.get(w)) else w
+
+
+def _full(v) -> bool:
+    return bool(v) and len(v) >= 3 and None not in v[:3]
+
+
 def h41_official(have: dict, get=None) -> dict:
-    """轉載站還沒有的週三 → 官方網頁的數字：先看最新一期，中間還缺的再用公布日（週四，假日延到週五）去找。"""
-    get = get or (lambda u: _get(u, timeout=45).decode("utf-8", "replace"))
-    last = max(have) if have else ""
+    """還沒有的週三 → 官方網頁的數字：先看最新一期，中間還缺的再用公布日（週四，假日延到週五）去找。"""
+    get = get or (lambda u: _get(u, timeout=20).decode("utf-8", "replace"))
+    ok = [k for k, v in have.items() if _full(v)]
+    last = max(ok) if ok else ""
     d, v = parse_h41(get(H41_PAGE.format(p="current")))
     out = {d: v} if d > last else {}
     w = date.fromisoformat(d) - timedelta(days=7)
@@ -265,18 +275,13 @@ def h41_official(have: dict, get=None) -> dict:
 
 
 def h41() -> int:
-    """轉載站（DBnomics）會停（2026-11-04 之後停一個月、12-09 之後又停）→ 它沒有的週三用聯準會官方網頁補。"""
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    d, err = {}, None
-    try:
-        d = combine([dbn_series(p) for p in H41], day)
-    except Exception as e:                                    # noqa: BLE001 —— 轉載站壞掉也要去看官方網頁
-        err = e
-    d = {**h41_official({**HD.load("us_h41"), **d}), **d}
-    n = _merge("us_h41", "fed_h41_dbnomics+fed", d)
-    if err:
-        raise err
-    return n
+    return _merge("us_h41", H41_SRC, combine([dbn_series(p) for p in H41], day))
+
+
+def h41_fed() -> int:
+    """轉載站會停（2026-11-04 之後停一個月、12-09 之後又停）→ 它沒有的週三用聯準會官方網頁（2026-12-22 核對：30 期三個數字都一樣）。"""
+    return _merge("us_h41", H41_SRC, h41_official(HD.load("us_h41")))
 
 
 def m2() -> int:

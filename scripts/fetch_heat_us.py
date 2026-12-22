@@ -152,7 +152,10 @@ def daily() -> None:
         one(name, U.yahoo_dv, name, sym, a)
     once("us_ff49", BF.ff49)
     once("us_h15", U.h15)
+    one("us_h15_ust", U.h15_ust)                             # 轉載站沒有的日子用財政部的補：每一班都做（不連網）
     once("us_h41", U.h41)
+    if U.h41_due(HD.load("us_h41"), today):                  # 該公布了還沒有：每一班去看官方網頁，補到為止
+        one("us_h41_fed", U.h41_fed)
     for name in U.CFTC_JOBS:
         have = HD.load(name)
         once(name, U.cftc, name, (max(have) if have else "1986-01-01")[:4] + "-01-01")
@@ -239,6 +242,7 @@ def backfill(only: set | None = None) -> None:
     for name, sym, start in ADJ:
         run(name, U.yahoo_us, name, sym, start, True)
     run("us_h15", U.h15)
+    run("us_h15_ust", U.h15_ust)
     run("us_h41", U.h41)
     run("us_m2", U.m2)
     run("us_z1", U.z1)
