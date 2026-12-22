@@ -2,7 +2,9 @@
 
 列入本期操作（前 5 檔版本達 B）：中型／大型月營收驚喜、大型財報驚喜；中型財報驚喜前 5 檔是 C，只列觀察。
 評級與樣本內外成績讀 data/lab/bt3_research.json（長歷史研究；資料或規則改了才重跑 scripts/run_bt3.py）。
-名單、進出場日、前瞻成績用每日資料（官方分片＋Yahoo）算——價格不含息，名單只用分數、市值、成交值，不受影響。
+名單、進出場日用每日資料（官方分片＋Yahoo）算——價格不含息，名單只用分數、市值、成交值，不受影響。
+前瞻成績、持有路徑、策略熔斷用的淨值用含息的一份（bt3d.tr_panel，2026-12-22 起；和研究、對照的報酬指數同一個口徑），
+頁面顯示的買賣價照舊是當時價。
 前瞻起算 SINCE：之後形成的每一期都記（同一套資金帳戶算法，對同一批股票等權）。
 """
 from __future__ import annotations
@@ -90,6 +92,8 @@ def run(DL, names: dict | None = None) -> dict:
         return {}
     names = names or DL.names
     P = live_panel(DL)
+    A = bt3d.tr_panel(P)                                  # 含息：算報酬用（顯示價格用 P）
+    dev = trades.load_ev()                                # 除權息（逐筆交易列出來、和還原倍數核對）
     E = bt3.Elig(P)
     rev = PT.load_rev()
     eps = bt3d.load_eps()
@@ -113,12 +117,13 @@ def run(DL, names: dict | None = None) -> dict:
         pk = bt3s.pick(fwd_rows, 0.0, N, False, UMIN[src])
         flog: list = []
         inf = trades.info_p7(cal) if src == "p7" else trades.info_p3(cal, eps)
-        fu = bt3.vs_ew(bt3.account(P, pk, b, log=flog), bt3s._ew(P, b, fwd_rows, pk)) if pk else []
+        fu = bt3.vs_ew(bt3.account(A, pk, b, log=flog), bt3s._ew(A, b, fwd_rows, pk)) if pk else []
         ftr = trades.build(cal, pk, fu, flog, b, [trq.get(d) for d in cal],
                            px=lambda c, i, opn: P.s[c]["o" if opn else "c"][i], scores={t: sc for t, _, sc in fwd_rows},
-                           info=inf, fw_from=SINCE, roll=src == "p7") if pk else None
+                           info=inf, fw_from=SINCE, roll=src == "p7",
+                           divs=lambda c, a, z: trades.divs_in(dev, c, a, z)) if pk else None
         # 策略健檢（docs/lab_selfopt_plan.md）：前瞻逐筆（含進場特徵）與每期一批的持有路徑；analyze.run 取走、不進頁面
-        hl = health.from_account(P, pk, flog, b, scores={t: sc for t, _, sc in fwd_rows}, fw_from=SINCE) if pk \
+        hl = health.from_account(A, pk, flog, b, scores={t: sc for t, _, sc in fwd_rows}, fw_from=SINCE) if pk \
             else {"tr": [], "bk": []}
         fs = bt3.sel_stats(fu) if fu else {"n": 0}
         fwd = {"n": fs.get("n", 0), "xe": fs.get("xe"),
@@ -142,8 +147,9 @@ def run(DL, names: dict | None = None) -> dict:
                     s = P.s[c]
                     o = s["o"][t + 1] if t + 1 < T else None
                     last = P.close_on_or_before(c, T - 1, t)
+                    ao, al = A.s[c]["o"][t + 1] if t + 1 < T else None, A.close_on_or_before(c, T - 1, t)
                     picks.append({"c": c, "n": names.get(c, c), "sc": round(sc[c], 2), "entry": o, "now": last,
-                                  "now_r": round((last / o - 1) * 100, 2) if o and last else None,
+                                  "now_r": round((al / ao - 1) * 100, 2) if ao and al else None,
                                   "cap": round((P.cap[c][t] or 0) / 1e8), "why": _why(src, c, sc[c], ym_of.get(t), rev, eps,
                                                                                      q_of.get(t))})
                 now = {"d": cal[t], "ent": ent, "out": out_d, "n_uni": len(sc), "picks": picks,
@@ -157,7 +163,7 @@ def run(DL, names: dict | None = None) -> dict:
             nxt = {"d": nf, "ent": _td_after(nf, 1), "q": q}
         if now and now["entered"]:                      # 這一期的一批：當期第一天開盤起算的路徑（同後台「持有中」）
             hl["now"] = {"d": now["d"], "j": cur[0] + 1,
-                         "p": health.basket(lambda c: P.s[c], [x["c"] for x in now["picks"]], cur[0] + 1, T - 1)}
+                         "p": health.basket(lambda c: A.s[c], [x["c"] for x in now["picks"]], cur[0] + 1, T - 1)}
         if now and now["entered"]:                      # 這一期還沒到出場日：逐筆表列「持有中」
             ftr = ftr or {"per": [], "tr": [], "chk": {}, "n_ap": 0}
             ftr["cur"] = {"d": now["d"], "nu": now["n_uni"]}
@@ -173,7 +179,7 @@ def run(DL, names: dict | None = None) -> dict:
                 lp = list(pk)
                 if now and now["entered"] and cal[cur[0]] >= SINCE:
                     lp.append((cur[0], T - 1, [x["c"] for x in now["picks"]]))
-                KS.LIVE["tw_v3l"] = KS.nav_from_account(P, lp, b, SINCE)
+                KS.LIVE["tw_v3l"] = KS.nav_from_account(A, lp, b, SINCE)
             except Exception as e:                      # noqa: BLE001 —— 算不出來：熔斷用上一次存下來的
                 print(f"[ks] 財報驚喜前瞻淨值算不出來：{type(e).__name__}: {e}")
         out[k] = {"k": k, "src": src, "b": b, "name": name, "unit": unit, "since": SINCE, "res": r, "fwd": fwd,

@@ -217,3 +217,29 @@ def test_籌碼雷達不收海外持股_ETF_並清掉舊分片(profs, tmp_path, 
     assert set(store.read("pos", "2026-12-10")["etf"]) == {"0050"}
     nm = store.read_json("names.json")
     assert "8306" not in nm and nm["6861"] == "睿生光電" and nm["1605"] == "華新" and nm["2330"] == "台積電"
+
+
+def test_被海外_ETF_蓋掉的中文名也要還原(profs, tmp_path, monkeypatch):
+    """2026-12-22 審查：00421A 給過「武田藥品有限公司」「名稱待補」這種有中文字的名稱，只看有沒有中文字會漏掉。"""
+    from arm.etfholdings import NAME_TBD
+    from arm.lab import collect, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    jp = _jp_entry()
+    jp["holdings"] = jp["holdings"] + [_h("4502", "武田藥品有限公司", 10, 1.0), _h("4911", NAME_TBD, 10, 1.0), _h("2330", "JP CO", 1, 1.0)]
+    doc = {"etfs": {"00421A": jp, "0050": {"date": "2026-12-17", "src": "x",
+                                           "holdings": [_h("2330", "台積電", 1000, 50.0), _h("9999", NAME_TBD, 1, 1.0)]}}}
+    assert "9999" not in collect.names_from_holdings(doc)
+    store.write_json("names.json", {"4502": "武田藥品有限公司", "4911": NAME_TBD, "7203": NAME_TBD, "2330": "台積電股"})
+    store.write_json("names_mkt.json", {"4502": "健信", "4911": "德英", "2330": "台積電"})
+    collect.purge_overseas(doc, {"00421A"})
+    assert store.read_json("names.json") == {"4502": "健信", "4911": "德英", "2330": "台積電股"}    # 台股 ETF 也持有的不動
+
+
+def test_部位紀錄很長的_ETF_不會被自動整段刪掉(profs, tmp_path, monkeypatch):
+    from arm.lab import collect, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    monkeypatch.setattr(collect, "PURGE_MAX", 3)
+    for i in range(1, 6):
+        store.write("pos", f"2026-12-0{i}", {"date": f"2026-12-0{i}", "etf": {"0050": {"h": {"2330": [1, 1]}}}})
+    assert collect.purge_overseas({"etfs": {}}, {"0050"}) == 0
+    assert all("0050" in store.read("pos", f"2026-12-0{i}")["etf"] for i in range(1, 6))

@@ -215,7 +215,11 @@ def test_us_earnings_keep_yahoo_rows_when_nasdaq_is_down(tmp_path, monkeypatch):
         n.append(d)
         return d, None, "RuntimeError: GET 失敗 https://api.nasdaq.com: timed out"
     st = D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), nq_fetch=nq, made="2026-12-22")
-    assert n == ["2026-12-15"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+    assert n == ["2026-12-15", "2026-12-16"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+    n.clear()                                             # 只有最早那一天壞（那天的網址固定回錯）：跳過它，後面照補，不能每一輪都卡在同一天
+    D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), made="2026-12-22",
+             nq_fetch=lambda d: nq(d) if d == "2026-12-15" else (n.append(d) or (d, [], "")))
+    assert n == ["2026-12-15", "2026-12-16", "2026-12-17"] and box["nq_done"] == ["2026-12-16", "2026-12-17"]
 
 
 # ── 2026-12-22 盤查的小問題 ─────────────────────────────────────────────────────
@@ -283,9 +287,9 @@ def _sat(n, last="2026-12-05"):
 
 def test_claims_due_only_after_the_normal_delay():
     from arm.lab import heatfetch_us as U
-    have = {d: 1.0 for d in _sat(5)}
-    assert not U.claims_due(have, "2026-12-21") and U.claims_due(have, "2026-12-22")
-    assert not U.claims_due({**have, "2026-12-12": 1.0}, "2026-12-22")
+    have = {d: 1.0 for d in _sat(5)}                                                    # 最後一週 12/05
+    assert not U.claims_due(have, "2026-12-24") and U.claims_due(have, "2026-12-25")     # 12/12 那一週的修正值 12/24 才公布
+    assert not U.claims_due({**have, "2026-12-12": 1.0}, "2026-12-25")
 
 
 def test_claims_fred_checks_overlap_and_only_fills_settled_weeks(monkeypatch):
@@ -294,10 +298,12 @@ def test_claims_fred_checks_overlap_and_only_fills_settled_weeks(monkeypatch):
     have = {d: 200000.0 for d in _sat(20)}
     new = {**{d: 200500.0 for d in _sat(12)}, "2026-12-05": 230000.0, "2026-12-12": 208581.0, "2026-12-19": 250000.0}
     got = {}
-    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 24))
     monkeypatch.setattr(U.HD, "load", lambda k: dict(have))
     monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update({k: d}) or len(d))
     monkeypatch.setattr(U, "fred", lambda s, a: dict(new))
+    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 23))
+    assert U.claims_fred() == 0 and got["us_claims"] == {}                              # 12/23：12/12 那一週還是初步數字
+    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 25))
     assert U.claims_fred() == 1 and got["us_claims"] == {"2026-12-12": 208581.0}        # 12/19 還是初步數字，不收；已有的不蓋
     monkeypatch.setattr(U, "fred", lambda s, a: {d: v * 1.05 for d, v in new.items()})
     with pytest.raises(RuntimeError):
@@ -343,3 +349,29 @@ def test_sfb_manual_file_matches_what_the_agency_published():
         assert len(x["src"]) >= 2 and all(u.startswith("https://") for u in x["src"]), ym
         if have.get(ym) and have[ym][0] is not None:
             assert x["v"] == have[ym][0], ym
+
+
+def test_partial_relay_row_keeps_what_the_official_page_filled(monkeypatch):
+    """轉載站只給一列的一部分（例：總資產有、財政部帳戶沒有）：不能把官方網頁補好的整列蓋成有空格。"""
+    from arm.lab import heatfetch_us as U
+    monkeypatch.setattr(U.HD, "load", lambda k: {"2026-12-16": [1.0, 2.0, 3.0]})
+    assert U._fill_none("us_h41", {"2026-12-16": [4.0, None, None], "2026-12-23": [5.0, None, 6.0]}) == \
+        {"2026-12-16": [4.0, 2.0, 3.0], "2026-12-23": [5.0, None, 6.0]}
+
+
+def test_sox_weights_site_down_gives_up_after_two_tries(monkeypatch):
+    """費半權重網站連不上：最多等 2 次 × 30 秒，不把美股預估（上限 300 秒）、內部人（200 秒）的時間用完。"""
+    from arm.lab import fwdfetch as FF
+    waits = []
+
+    def dead(req, timeout=0, **k):
+        waits.append(timeout)
+        raise TimeoutError("x")
+    monkeypatch.setattr(FF.urllib.request, "urlopen", dead)
+    monkeypatch.setattr(FF, "_get", dead, raising=False)
+    monkeypatch.setattr(FF, "_nq_get", dead)
+    waits.clear()
+    monkeypatch.setattr(FF, "log", lambda *a: None)
+    FF.constituents("2026-12-22")
+    sox = [t for t in waits if t == 30]
+    assert len(sox) == 2

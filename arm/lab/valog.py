@@ -28,6 +28,8 @@
   還沒決定的第一次到 candspec.MAX_OPEN 條時同一行提醒「週報先停」。
 每週計算核對（docs/lab_signal_quality_plan.md 第 11 節；每週六 verify.yml 跑 scripts/run_verify.py 寫 verify_status.json）：
   有不一致時推播多一行、市場頁與研究紀錄頁頂欄下面標紅（verify_note），超過 VFY_OLD 天沒跑也推播一行；不擋任何發佈（使用者決定 D4）。
+資料有沒有停住（2026-12-22；arm/lab/datawatch.py）：每一份資料超過平常最多的落後天數就記下來、後台列出，
+  推播多一行「資料停住：…」——這天才停住的，以及每週五把還沒好的再列一次。
 """
 from __future__ import annotations
 
@@ -532,6 +534,8 @@ def push_lines(rec: dict) -> list[str]:
     v = verify_line(rec.get("vfy"))
     if v:
         out.append(v)
+    if rec.get("dwl"):                                    # 資料停住（datawatch）
+        out.append(rec["dwl"])
     g = gate_line(rec.get("gate"))
     if g:
         out.append(g)
@@ -642,6 +646,16 @@ def update(data: dict, write_file: bool | None = None, now: datetime | None = No
                 rec["ksl"] = kl
     except Exception as e:                                # noqa: BLE001 —— 算不出來：不發提醒、不擋紀錄
         print(f"[ks] 熔斷狀態算不出來：{type(e).__name__}: {e}")
+    try:                                                  # 有沒有資料停住（這天才停住的、每週五還沒好的推播一行；放在熔斷寫完 ks_live.json 之後）
+        from . import datawatch
+        dw = datawatch.check(now)
+        if dw:
+            rec["dw"] = dw
+            dl = datawatch.push_line(dw, (days.get(prev_d) or {}).get("dw") if prev_d else None, last)
+            if dl:
+                rec["dwl"] = dl
+    except Exception as e:                                # noqa: BLE001 —— 算不出來：不發提醒、不擋紀錄
+        print(f"[資料停住] 算不出來：{type(e).__name__}: {e}")
     try:                                                  # 盤前作戰圖一行（premkt.json 的資料日＝這一筆紀錄的資料日才帶）
         pl = pm_line(last)
         if pl:

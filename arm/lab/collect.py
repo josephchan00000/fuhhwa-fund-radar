@@ -10,10 +10,11 @@ import time
 from datetime import date, timedelta
 
 from .. import clock, twholidays
-from ..etfholdings import _CJK, clean_name
+from ..etfholdings import _CJK, NAME_TBD, clean_name
 from . import market, store
 
 HOLD_FP = store.ROOT / "data" / "etf_holdings.json"
+PURGE_MAX = 30                     # 已有這麼多天部位紀錄的 ETF 不自動整段刪掉（見 purge_overseas）
 NODATA = "mkt_nodata.json"         # {date: [part,…]}：官方明示查無（休市／早於資料起點）→ 不再重試
 
 
@@ -80,10 +81,10 @@ def names_from_holdings(doc: dict, *, skip: set[str] | None = None) -> dict[str,
             continue
         for r in (e or {}).get("holdings") or []:
             sid, nm = str(r.get("stock_id") or "").strip(), clean_name(r.get("name"))
-            if sid and nm and nm != sid:
+            if sid and nm and nm != sid and nm != NAME_TBD:
                 out[sid] = nm
         for sid, v in ((e or {}).get("prev") or {}).items():
-            if isinstance(v, dict) and v.get("name") and sid not in out:
+            if isinstance(v, dict) and v.get("name") and v["name"] != NAME_TBD and sid not in out:
                 out[sid] = clean_name(v["name"])
     return out
 
@@ -129,8 +130,12 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     if not ovs:
         return 0
     n = 0
-    for d in store.dates("pos"):
-        pdoc = store.read("pos", d) or {}
+    docs = {d: store.read("pos", d) or {} for d in store.dates("pos")}
+    cnt = {c: sum(1 for p in docs.values() if c in (p.get("etf") or {})) for c in ovs}
+    for c in sorted(c for c in ovs if cnt[c] > PURGE_MAX):          # 台股 ETF 的來源哪天整份改給英文名就會被認成海外：歷史一長就不刪
+        market.log(f"⚠ {c} 被認成海外持股 ETF，但已有 {cnt[c]} 天部位紀錄：不刪，請人工看名稱")
+        ovs = ovs - {c}
+    for d, pdoc in docs.items():
         etf = pdoc.get("etf") or {}
         if any(c in etf for c in ovs):
             for c in ovs:
@@ -143,13 +148,13 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     old = store.read_json("names.json", {}) or {}
     mkt = store.read_json("names_mkt.json", {}) or {}
     fixed = dict(old)
-    for sid in sids:
+    tw = names_from_holdings(doc, skip=overseas_etfs(doc) | ovs)     # 台股 ETF 也持有的：名稱照它給的，不動
+    for sid in sids - set(tw):
         nm = fixed.get(sid)
-        if nm and not _CJK.search(nm):
-            if mkt.get(sid):
-                fixed[sid] = mkt[sid]
-            else:
-                fixed.pop(sid)
+        if nm and mkt.get(sid):
+            fixed[sid] = mkt[sid]                                    # 官方名（中文的日本公司名、「名稱待補」也會換回來）
+        elif nm and (nm == NAME_TBD or not _CJK.search(nm)):
+            fixed.pop(sid)
     if fixed != old:
         store.write_json("names.json", fixed)
         market.log(f"names.json 還原被海外 ETF 蓋掉的名稱 {sum(1 for k in old if fixed.get(k) != old[k])} 筆")

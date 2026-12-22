@@ -39,6 +39,7 @@
   （月份＝那個月有拿著的、做法篩選；帳戶欄全部加起來＝不偷看那一欄）。資料檔：`data/lab/ytd_tw.json`（新飆股接手前那本帳，`run_ytd.py --tw` 算一次）、`ytd_0050.json`（官方分片 6/3 以前沒有 ETF，
   `.ping/lab` 寫 `ytd0050` 由 CI 抓 Yahoo）、`ytd_us.json`（`run_ytd.py --us-grid` 一年一次、每週六 `ussx_weekly.yml` 跑 `--us-week`）。美股格網程式 `arm/lab/ussxgrid.py`（探索的 2,016 種搬進 repo，和探索逐年相同）。
   ytdspec VER 2 起台股不偷看的新飆股四成看 N8B（`TW_W` 的鍵 R60 改 N8、`TW_BOOM`；`ytd_tw.json` 是 N8B 版、`run_ytd.py --tw` 用 W10 引擎），上線後的紀錄沿用（`LIVE_KEEP`）。
+  **2026-10-29～12-22「今年美股」整張表不見**：ytdspec VER 2 只換台股，頁面與每週重算卻只認 VER 2 的檔 → `US_VERS`（1、2 都能用）、`ytd.us_ok`。**過年以後**：`YEAR` 還沒換之前，表停在年底、標題寫「2026 年」（`ytd.in_year`、`cfgpage.ytd_html`），不把明年的漲跌算進「今年」；新一年的表要做 ytdspec VER 3（債務帳）。
 
 ### 原配置頁：台股（v2 五段）
 - ① **現在的錢**（`tw_money`，段 `cf-tw`）：股票、現金兩個數字；**實際的錢**的長條（長抱＋每條策略手上的股票＋現金斜線，不是計畫的比例）、長條下面一列一列寫名字和比例（手機也看得到）、

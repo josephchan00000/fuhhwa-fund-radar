@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from . import bubindspec as BI
+from . import fwd as FW
 from .heatpage import _e, _ymd
 
 COND = ("P1", "P2", "P3", "E", "G", "F")
@@ -104,10 +105,11 @@ def sentence(grp: str, name: str, n: dict) -> str:
     g = n.get("g") or {}
     if grp in ("tw", "us", "tg"):
         if n.get("gsrc") == "est" and g.get("g0") is not None and g.get("g1") is not None:
-            t = (f'分析師預估（{g.get("n")} 家、涵蓋 {100 * (g.get("cov") or 0):.0f}% 市值）：今年 {_pct(100 * g["g0"])}、明年 {_pct(100 * g["g1"])}'
+            y0, y1 = FW.year_words(grp != "us")
+            t = (f'分析師預估（{g.get("n")} 家、涵蓋 {100 * (g.get("cov") or 0):.0f}% 市值）：{y0} {_pct(100 * g["g0"])}、{y1} {_pct(100 * g["g1"])}'
                  f'，{"成長減速" if g["g1"] < g["g0"] else "成長沒有減速"}')
             if g.get("rev") is not None:
-                t += f'；明年預估近 3 個月{"上修" if g["rev"] >= 0 else "下修"} {abs(100 * g["rev"]):.1f}%'
+                t += f'；{y1}預估近 3 個月{"上修" if g["rev"] >= 0 else "下修"} {abs(100 * g["rev"]):.1f}%'
                 if g.get("px3") is not None:
                     t += f'，價格近 3 個月 {_pct(g["px3"], 1)}'
             xs.append(t)
@@ -163,7 +165,8 @@ def _head(grp: str) -> str:
     ths = [f'<th class="l" data-si="0">{"族群" if grp == "tg" else "產業"}</th>', '<th data-si="1">等級</th>', '<th class="l dsk">成立的條件</th>',
            '<th data-si="3">兩年漲幅</th>', '<th class="dsk" data-si="4">離最高點</th>']
     if grp in ("tw", "us", "tg"):
-        ths.append('<th class="l dsk" data-si="5">未來獲利：今年／明年｜明年預估近 3 個月</th>')
+        y0, y1 = FW.year_words(grp != "us")
+        ths.append(f'<th class="l dsk" data-si="5">未來獲利：{y0}／{y1}｜{y1}預估近 3 個月</th>')
     if grp == "ff":
         ths.append('<th class="dsk" data-si="5">家數增加（百分位）</th>')
     return f'<thead><tr>{"".join(ths)}</tr></thead>'

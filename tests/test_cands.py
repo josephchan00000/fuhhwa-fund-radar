@@ -465,6 +465,42 @@ def test_trial_record_does_not_depend_on_the_last_day(cand_pkg):
         assert max(got) == P.cal[-1] and all(v == pytest.approx(full[d], abs=1e-12) for d, v in got.items()), T
 
 
+def test_dividends_count_in_the_trial_record_and_shown_prices_do_not_move():
+    """試用紀錄、前瞻帳戶用含息價（同回測、同對照的報酬指數）；當時價那一份不能被改到；大比例配股已換算過的不再乘一次。"""
+    from arm.lab import bt3d
+    P = _tw_panel(120)
+    c = P.codes[0]
+    d, i = P.cal[60], 60
+    raw = list(P.s[c]["c"])
+    Q = bt3d.tr_panel(P, {c: [(d, 0.95, 0.95)], P.codes[1]: [("2000-01-01", 0.5, 0.5)]})
+    assert P.s[c]["c"] == raw and Q.s[P.codes[1]] is P.s[P.codes[1]]                    # 原本的不動、期間外的除息不影響
+    r = lambda X: X.s[c]["c"][i] / X.s[c]["c"][i - 1]
+    assert r(Q) == pytest.approx(r(P) / 0.95) and Q.s[c]["c"][i:] == raw[i:]
+    assert Q.s[c]["o"][i] / Q.s[c]["c"][i] == pytest.approx(P.s[c]["o"][i] / P.s[c]["c"][i]) and Q.cap is P.cap
+    P.basis = {c: [2.0] * 60 + [1.0] * 60}                                              # 除權那天已經被當成分割換算過
+    assert bt3d.tr_panel(P, {c: [(d, 0.5, None)]}).s[c]["c"] == raw
+
+
+def test_trial_waits_for_both_boards_and_the_index(tmp_path, monkeypatch):
+    """最後一天只有上市或上櫃一邊的報價、或對照的指數還沒到：先不記（只增不改，記錯就改不回來）。"""
+    from arm.lab import analyze, bt3d, v3live
+    class D:                                                                            # noqa: E701
+        mkt = {"2026-12-18": {"q_tw": {"1": 1}, "q_tp": {"2": 1}}, "2026-12-21": {"q_tw": {}, "q_tp": {"2": 1}}}
+    monkeypatch.setattr(analyze, "Data", lambda long=False: D())
+    monkeypatch.setattr(v3live, "live_panel", lambda d: "P")
+    monkeypatch.setattr(bt3d, "tr_panel", lambda p: p + "tr")
+    X = R.Ctx()
+    assert X.tw_live() == ("Ptr", "2026-12-18") and X.tw_live() is X.tw_live()
+    monkeypatch.setattr(R, "module", lambda c: None)
+    monkeypatch.setattr(R, "tw_live_daily", lambda *a: {"2026-12-17": 0.01, "2026-12-18": 0.02, "2026-12-21": 0.03})
+    it = _item("c994", mk="tw", engine="tw_stock", kind="per", b="L", p={"look": 60}, pick={"top": 0.0, "nmin": 4}, grid={"look": [60], "pick": [[0.0, 4]]})
+    assert R.current_daily(it, X) == {"2026-12-17": 0.01, "2026-12-18": 0.02}
+    monkeypatch.setattr(R, "_hold_daily", lambda mk: {"2026-12-17": 0.0})
+    monkeypatch.setattr(R, "load_spec", lambda p=None: {"items": [it]})
+    L, got = R.forward(X, log=lambda *a: None, live_path=tmp_path / "x.json", board={"cand": {"c994": {"dec": "trial", "d": "2026-12-16"}}})
+    assert got == ["c994"] and L["items"]["c994"]["r"] == {"2026-12-17": 0.01} and L["items"]["c994"]["h"] == {"2026-12-17": 0.0}
+
+
 def test_tw_stock_peek_catches_future_price(cand_pkg):
     cand_pkg("c993", '''from .. import bt3s
 from .. import packtest as PT

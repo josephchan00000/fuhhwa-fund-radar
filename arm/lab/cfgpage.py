@@ -18,11 +18,13 @@ import json
 import re
 
 from .. import fund_intro as FI
+from ..clock import today_tw
 from . import board as BD
 from . import corepage as CPG
 from . import corespec as S
 from . import uscardpage as UCP
 from . import ussxspec as QX
+from . import ytdspec
 
 PLAN_MK = {"tw": "tw", "us": "spx"}             # 配置頁的市場 → 交易計畫的市場鍵
 SHORT = {"s3": "臺灣50", "v3l": "財報驚喜", "s5": "長線", "s1": "共識加碼", "v7l": "月營收大型", "v3m": "財報中型",
@@ -730,6 +732,13 @@ def _ycell(v, lab: str = "今年") -> str:
 
 
 def ytd_html(Y: dict | None, mk: str) -> str:
+    """今年那張表；過了年、新一年的還沒做好（ytdspec YEAR）＝表停在年底，標題與說明的「今年」「去年」改寫成年份。"""
+    s = _ytd_html(Y, mk)
+    y = ytdspec.YEAR
+    return s.replace("今年", f"{y} 年").replace("去年", f"{y - 1} 年") if today_tw().year > y else s
+
+
+def _ytd_html(Y: dict | None, mk: str) -> str:
     """配置頁「現在的錢」下面：今年每個月、每一筆（不偷看、一直抱著、上線後）。Y＝ytd.tw()／ytd.us()；沒有＝一行「還沒算出來」。"""
     if not Y:
         return '<h2 class="cfh">今年</h2><p class="cfwhy">今年每個月的成績還沒算出來。</p>'
@@ -795,7 +804,8 @@ def ytd_trades(Y: dict, mk: str) -> str:
             ent = f'{_md(t["ent"])} 買' + (f' {px(t["bpx"])}' if t.get("bpx") else "")
         ex = "還拿著" if not t.get("exit") else f'{_md(t["exit"])} 賣' + (f' {px(t["spx"])}' if t.get("spx") else "")
         m0 = 1 if t["ent"] <= yd else int(t["ent"][5:7])
-        m1 = int((t.get("exit") or last)[5:7])
+        x = t.get("exit") or last
+        m1 = 12 if x[:4] > last[:4] else int(x[5:7])          # 跨年才賣的：12 月也算拿著
         rr = t.get("ret")
         rows.append(f'<tr data-k="{_e(k)}" data-m=",{",".join(str(m) for m in range(m0, m1 + 1))},"><td>{who}{sub}</td>'
                     f'<td>{ent}<div class=cd>{ex}</div></td>'

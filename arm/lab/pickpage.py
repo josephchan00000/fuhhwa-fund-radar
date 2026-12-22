@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import json
 
+from ..clock import today_tw
 from . import cfgpage as CFP
 from . import corepage as CPG
 from . import pickcal as PC
@@ -633,11 +634,12 @@ def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, 
                 f'（同一段大盤一年 {_pc((t.get("cagr") or {}).get("all"))}、最慘時跌 {(t.get("mdd") or {}).get("all", 0) * 100:.0f}%；'
                 f'原本每檔 12.5%、最多 20 檔的買法一年 {_pc((c.get("cagr") or {}).get("all"))}、最慘時跌 {(c.get("mdd") or {}).get("all", 0) * 100:.0f}%）。'
                 "每一年只用之前幾年的資料找條件。")
-        y = (a.get("yearly") or {}).get("2026")
-        yc = (c.get("yearly") or {}).get("2026")
+        yr = str(W.get("last") or "2026")[:4]                 # 回測最後一年（資料到 last；過了年還沒重算就寫年份，不能叫今年）
+        y, yc = (a.get("yearly") or {}).get(yr), (c.get("yearly") or {}).get(yr)
+        yw = "今年" if yr == str(today_tw().year) else f"{yr} 年"
         notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；2023 年起只比原本的買法多 "
                  f'{((a["cagr"]["h2"] - (c.get("cagr") or {}).get("h2", 0)) * 100):.1f} 個百分點'
-                 + (f'，今年到 {_md(W.get("last"))} {_pc(y)}（原本的買法 {_pc(yc)}）' if y is not None and yc is not None else "") + "。",
+                 + (f'，{yw}到 {_md(W.get("last"))} {_pc(y)}（原本的買法 {_pc(yc)}）' if y is not None and yc is not None else "") + "。",
                  "最多 8 檔：每年漲最多的股票買到的次數比原本少一半，但每一檔都放到一格的錢。",
                  "為什麼抱 60 天：條件是用「買進後 60 個交易日」的漲幅找出來的；到期還在名單上就續抱，試過多半比較差。",
                  "回測從 2019 年起，大多是上漲的年份；最慘時跌得比大盤深很多。"]

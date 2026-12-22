@@ -53,6 +53,31 @@ def snap(p: float) -> float:
     return round(round(p / t) * t, 2)
 
 
+def load_ev() -> dict[str, list[tuple]]:
+    """代號 → [(除權息日, 前收, 參考價, 類別, 值, 現金, 每仟股配股)]，依日期排。"""
+    out: dict[str, list[tuple]] = {}
+    for _, doc in store.load("divtw"):
+        for r in doc.get("rows") or []:
+            d, c, val, typ, before, ref = r[0], r[1], r[2], r[3], r[4], r[5]
+            if before and ref and 0 < ref < before:
+                out.setdefault(c, []).append((d, before, ref, typ, val if val else before - ref, val if typ == "息" else None, None))
+    for _, doc in store.load("v3div"):
+        for r in doc.get("rows") or []:
+            d, c, before, ref, cash, stk = r[0], r[1], r[2], r[3], r[4], r[5]
+            if before and ref and 0 < ref < before:
+                typ = "權息" if cash and stk else "權" if stk else "息"
+                out.setdefault(c, []).append((d, before, ref, typ, before - ref, cash or None, stk or None))
+    for c in out:
+        out[c].sort()
+    return out
+
+
+def divs_in(ev: dict, c: str, d0: str, d1: str) -> list[list]:
+    """持有期間的除權息：除權息日在「買進日之後、賣出日當天或之前」（持有到除權息日開盤＝有領）。
+    → [[除權息日, 類別, 每股值（除權息前收 − 參考價）, 除權息前收, 參考價]]"""
+    return [[e[0], e[3], round(e[4], 2), e[1], e[2]] for e in ev.get(c) or [] if d0 < e[0] <= d1]
+
+
 class Raw:
     """回測長歷史的「當時價格」。
 
@@ -73,21 +98,7 @@ class Raw:
                 for c, v in (doc.get("s") or {}).items():
                     if d and v and v[0]:
                         self.me.setdefault(c, []).append((d, float(v[0])))
-        self.ev: dict[str, list[tuple]] = {}             # 代號 → [(除權息日, 前收, 參考價, 類別, 值, 現金, 每仟股配股)]
-        for _, doc in store.load("divtw"):
-            for r in doc.get("rows") or []:
-                d, c, val, typ, before, ref = r[0], r[1], r[2], r[3], r[4], r[5]
-                if before and ref and 0 < ref < before:
-                    self.ev.setdefault(c, []).append((d, before, ref, typ, val if val else before - ref,
-                                                      val if typ == "息" else None, None))
-        for _, doc in store.load("v3div"):
-            for r in doc.get("rows") or []:
-                d, c, before, ref, cash, stk = r[0], r[1], r[2], r[3], r[4], r[5]
-                if before and ref and 0 < ref < before:
-                    typ = "權息" if cash and stk else "權" if stk else "息"
-                    self.ev.setdefault(c, []).append((d, before, ref, typ, before - ref, cash or None, stk or None))
-        for c in self.ev:
-            self.ev[c].sort()
+        self.ev = load_ev()
         self._doc: dict[str, dict | None] = {}
         self._k: dict[str, tuple] = {}
         self._sw: dict[tuple, str | None] = {}
@@ -208,9 +219,7 @@ class Raw:
         return round(v * k, 2), True
 
     def divs(self, c: str, d0: str, d1: str) -> list[list]:
-        """持有期間的除權息：除權息日在「買進日之後、賣出日當天或之前」（持有到除權息日開盤＝有領）。
-        → [[除權息日, 類別, 每股值（除權息前收 − 參考價）, 除權息前收, 參考價]]"""
-        return [[e[0], e[3], round(e[4], 2), e[1], e[2]] for e in self.ev.get(c) or [] if d0 < e[0] <= d1]
+        return divs_in(self.ev, c, d0, d1)
 
 
 # ── 帳戶紀錄 → 買到賣 ────────────────────────────────────────────────
@@ -259,11 +268,12 @@ def mk_ret(tr: list, j: int, i: int, op: bool) -> float | None:
 
 def build(cal: list[str], periods: list, units: list[dict], log: list, b: str, tr: list, *,
           raw: Raw | None = None, px=None, scores: dict | None = None, info=None, fw_from: str | None = None,
-          roll: bool = False) -> dict:
+          roll: bool = False, divs=None) -> dict:
     """一條定期換股策略的逐筆交易。
 
     cal＝交易日曆；periods＝account 用的 [(t, x, picks)]；units＝account 的 units（同 periods 的 t）；log＝account 的紀錄；
-    tr＝加權報酬指數（與 cal 對齊）；raw＝長歷史實際價（Raw）；px(c, i, opn)＝沒有 raw 時的價格（每日資料本來就是當時價）；
+    tr＝加權報酬指數（與 cal 對齊）；raw＝長歷史實際價（Raw）；px(c, i, opn)＝沒有 raw 時的價格（每日資料本來就是當時價），
+    divs(c, 買進日, 賣出日)＝這時的除權息（同 Raw.divs 的格式）；
     scores＝{t: {代號: 分數}}（名次、宇宙檔數）；info(c, t)＝入選依據的附加數字（月營收年增、EPS）；
     fw_from＝起算日（之後決定的期別標前瞻）；roll＝期期相連的策略（月營收）：資料最後一期的「期末收盤全部賣」是回測
     結束的結算、不是規則上的賣出（實際上會續抱或換股）→ 每期表 end＝2、逐筆的賣出原因 bt。
@@ -328,7 +338,7 @@ def build(cal: list[str], periods: list, units: list[dict], log: list, b: str, t
         n_ap += bool(ap1 or ap2)
         last_pick = max((k for k in range(q["k0"], q["k1"] + 1) if q["c"] in picks_k.get(k, ())), default=q["k0"])
         rk, nu, sc = rank(t, q["c"])
-        dv = raw.divs(q["c"], cal[q["j"]], cal[q["i"]]) if raw is not None else []
+        dv = (raw.divs if raw is not None else divs or (lambda *a: []))(q["c"], cal[q["j"]], cal[q["i"]])
         mul, kc = None, 0
         if bp and sp and q["o"] and q["p"]:
             mul = (q["p"] / q["o"]) / (sp / bp)

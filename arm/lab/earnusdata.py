@@ -380,7 +380,7 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
         if nq_fetch is None:
             from .usstk import fetch_earn_day
             nq_fetch = lambda d: fetch_earn_day(d, timeout=30, retries=1)  # noqa: E731
-        cs_ = set(codes)
+        cs_, bad = set(codes), 0
         for d in todo:
             if _time.time() - t0 > budget_s + 60:
                 stat["err"].append("那斯達克：時間到，下一輪再補")
@@ -388,10 +388,12 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             _, rows, msg = nq_fetch(d)
             if rows is None:
                 stat["err"].append(f"那斯達克 {d}：{msg}")
-                if "GET 失敗" in str(msg):                    # 網站連不上：其他天也一樣，留給下一輪（不等到整支被砍、Yahoo 抓好的也沒存）
-                    stat["err"].append("那斯達克：這一輪連不上，下一輪再補")
+                bad += "GET 失敗" in str(msg)
+                if bad >= 2:                                  # 連續兩天＝網站連不上：留給下一輪（不等到整支被砍、Yahoo 抓好的也沒存）；
+                    stat["err"].append("那斯達克：這一輪連不上，下一輪再補")      # 只壞一天就跳過，不擋住後面的日期
                     break
                 continue
+            bad = 0
             keep = nq_keep(rows, cs_)
             if keep:
                 nq[d] = keep

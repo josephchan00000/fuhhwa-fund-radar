@@ -89,6 +89,23 @@ def factor_events(cal: list[str], ev: list[tuple[str, float]]) -> list[float]:
     return F
 
 
+def tr_panel(P, ev: dict | None = None):
+    """每日面板（packtest.Px，價格＝官方原始價）→ 開高低收乘上除權息還原倍數的一份（含息，和研究用的 Panel、對照的報酬指數同一個口徑）。
+    P 本身不動（頁面要顯示當時價）；市值、成交值不變；已被口徑連續化換算過的除權息（sxlive.absorbed）不再乘。
+    2026-12-22 審查：試用紀錄與前瞻帳戶原本拿不含股利的價格去比含息的大盤，除息旺季一年少算約 5 個百分點。"""
+    import copy
+    from .sxlive import absorbed
+    ev = events() if ev is None else ev
+    bas = getattr(P, "basis", {}) or {}
+    Q = copy.copy(P)
+    Q.s, Q._win, Q._el = {}, {}, {}
+    for c, s in P.s.items():
+        e = [(d, f) for d, f, _ in ev.get(c) or [] if d > P.cal[0] and not absorbed(P.cal, bas.get(c), s["c"], d)]
+        F = factor_events(P.cal, e) if e else None
+        Q.s[c] = s if F is None else {**s, **{k: [None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")}}
+    return Q
+
+
 class Panel(PT.Px):
     """packtest.Px 介面（s、cap、liq、elig、win…），資料來自 v3 長歷史。"""
 

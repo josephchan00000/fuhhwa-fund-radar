@@ -829,7 +829,7 @@ class Ctx:
     """一次 compute 共用的資料（要用到才載入）：台股長歷史面板、財務、美股面板、台股計畫的輸入。"""
 
     def __init__(self, us: dict | None = None, P=None):
-        self._P, self._us, self._tw = P, us, None
+        self._P, self._us, self._tw, self._live = P, us, None, None
         self.F = None
 
     def panel(self):
@@ -853,6 +853,17 @@ class Ctx:
             from . import ussxqm as Q
             self._us = Q.context()
         return self._us
+
+    def tw_live(self) -> tuple:
+        """試用紀錄用的每日面板（含息，同回測與對照）、最後一個上市上櫃報價都到齊的日子（十條候選共用一份）。
+        只到一邊的那天先不記：缺的股票會沿用前一天收盤，紀錄只增不改，那天的漲跌就永遠不見了（2026-07-29～31 真的缺過上市）。"""
+        if self._live is None:
+            from . import bt3d, v3live
+            from .analyze import Data
+            D = Data(long=True)
+            full = max((d for d, x in D.mkt.items() if x.get("q_tw") and x.get("q_tp")), default="")
+            self._live = bt3d.tr_panel(v3live.live_panel(D)), full
+        return self._live
 
     def tw_parts(self):
         if self._tw is None:
@@ -1036,11 +1047,9 @@ def current_daily(it: dict, X: Ctx) -> dict:
     if eng == "index":
         return run_index(it, peek=False)["daily"]
     if eng == "tw_stock":
-        from .analyze import Data
         from .cands import Fin
-        from . import v3live
-        P = v3live.live_panel(Data(long=True))
-        return tw_live_daily(it, module(it["id"]), P, Fin())
+        P, full = X.tw_live()
+        return {d: v for d, v in tw_live_daily(it, module(it["id"]), P, Fin()).items() if d <= full}
     C = X.us()
     if C is None:
         raise RuntimeError("美股資料不在（USSX_DIR 沒有指到資料分支）")
@@ -1070,7 +1079,8 @@ def forward(X: Ctx | None = None, *, log=print, live_path: Path | None = None, s
         if not days:
             continue
         rec = L["items"].setdefault(cid, {})
-        n = append_live(rec, daily, hold, days[0])
+        z = max(hold) if hold else ""                    # 對照的指數還沒到的日子先不記：只增不改，記了就永遠少一天對照
+        n = append_live(rec, {k: v for k, v in daily.items() if k <= z}, hold, days[0])
         if n:
             touched.append(cid)
             log(f"[候選試用] {cid} 多記 {n} 天（從 {rec['start']} 起共 {len(rec['r'])} 天）")

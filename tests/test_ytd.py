@@ -126,3 +126,41 @@ def test_load_live_keeps_ver1_records(tmp_path, monkeypatch):
     p.write_text(json.dumps({"ver": 0, "tw": {"2026-10-27": {"0050": 0.2}}}))
     assert ytd.load_live() == {"ver": S.VER, "tw": {}}
 
+
+def _us_doc(ver=1, year=S.YEAR):
+    days = ["2025-12-31", "2026-12-31", "2027-01-08"]
+    tr = [{"m": "強勢｜抱60天", "c": c, "ei": d, "xi": x, "bpx": 1.0, "spx": 1.1, "ret": 0.1, "why": "x", "w": 0.1, "pnl": 0.01, "carry": False}
+          for c, d, x in (("AAA", "2026-11-02", "2027-01-05"), ("BBB", "2027-01-04", None))]
+    return {"ver": ver, "year": year, "chosen": "a", "rank": [["a", 0.1]], "data_last": "2027-01-08",
+            "wf": {"a": {"cost": 0.0, "k": 1, "L": 3, "pool": "全部", "cagr": 0.1}},
+            "year_part": {"days": days, "nav": [1.0, 1.2, 9.9], "hold": [1.0, 1.1, 9.9], "trades": tr, "picks": ["強勢｜抱60天"],
+                          "range": {"min": 0.0, "med": 0.1, "max": 0.2, "by": {"a": 0.2}}}}
+
+
+def test_us_file_of_ver1_is_still_used(monkeypatch):
+    """2026-10-29～12-22：VER 2 只換台股，美股檔還是 VER 1，頁面與每週重算卻都不認它——整張表不見了。"""
+    monkeypatch.setattr(ytd.store, "read_json", lambda n, d=None: _us_doc(1))
+    assert ytd.us(None) is not None
+    monkeypatch.setattr(ytd.store, "read_json", lambda n, d=None: _us_doc(99))
+    assert ytd.us(None) is None
+    assert ytd.us_ok(json.loads((ytd.store.LAB / S.FILE_US).read_text(encoding="utf-8")))      # repo 裡這一份用得上
+
+
+def test_us_table_stops_at_year_end_and_live_uses_the_same_day(monkeypatch):
+    monkeypatch.setattr(ytd.store, "read_json", lambda n, d=None: _us_doc(1))
+    y = ytd.us({"curve": {"d": ["2026-10-23", "2026-12-31", "2027-01-08"], "nav": [1.0, 0.9, 0.5]}})
+    assert y["days"] == ["2025-12-31", "2026-12-31"]
+    assert y["tot"]["nolook"] == pytest.approx(0.2) and y["tot"]["live"] == pytest.approx(-0.1)
+    assert [t["c"] for t in y["trades"]] == ["AAA"]                    # 明年才買的不列
+
+
+def test_ytd_html_says_the_year_after_new_year(monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(ytd.store, "read_json", lambda n, d=None: _us_doc(1))
+    y = ytd.us(None)
+    monkeypatch.setattr(CF, "today_tw", lambda: date(S.YEAR, 12, 31))
+    assert "今年到" in CF.ytd_html(y, "us")
+    monkeypatch.setattr(CF, "today_tw", lambda: date(S.YEAR + 1, 1, 4))
+    h = CF.ytd_html(y, "us")
+    assert "今年" not in h and f"{S.YEAR} 年到 12/31" in h
+    assert 'data-m=",11,12,"' in h                                     # 跨年才賣的：11、12 月都算拿著

@@ -462,7 +462,7 @@ def constituents(day: str) -> dict:
         out["nq_cap"] = sum(c for _, c in rows)
     except Exception as e:                                    # noqa: BLE001
         log(f"[fwd] 那斯達克篩選器 ✗ {type(e).__name__} {str(e)[:120]}")
-    d = date.fromisoformat(day)
+    d, bad = date.fromisoformat(day), 0
     for k in range(8):                                        # 權重表要給交易日：從最近一個美股收盤日往前試
         t = (d - timedelta(days=k))
         if t.weekday() >= 5:
@@ -471,13 +471,16 @@ def constituents(day: str) -> dict:
             req = urllib.request.Request(SOX_W, data=urllib.parse.urlencode(
                 {"id": "SOX", "tradeDate": f"{t.isoformat()}T00:00:00.000", "timeOfDay": "SOD"}).encode(),
                 headers={**BROWSER, "Content-Type": "application/x-www-form-urlencoded"})
-            with urllib.request.urlopen(req, timeout=60, context=_CTX) as r:
+            with urllib.request.urlopen(req, timeout=30, context=_CTX) as r:
                 syms = parse_sox(json.loads(r.read().decode("utf-8")))
             if len(syms) >= 20:
                 out["sox"] = syms
                 break
         except Exception as e:                                # noqa: BLE001
             log(f"[fwd] 費半成分股 {t} ✗ {type(e).__name__} {str(e)[:100]}")
+            bad += 1
+            if bad >= 2:                                      # 網站連不上（休市日是回空表，不會到這裡）：不拖垮後面的預估與內部人
+                break
     return out
 
 

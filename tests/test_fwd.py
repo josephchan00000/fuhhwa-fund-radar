@@ -121,3 +121,17 @@ def test_parsers_on_probe_formats():
     rows = [["YEAR", "QUARTER", "CPROF1", "CPROF2", "CPROF3", "CPROF4", "CPROF5", "CPROF6", "CPROFA", "CPROFB"],
             [1968.0, 4.0, 51.0, 51.2, 51.0, 51.0, 52.0, 53.0, "#N/A", "#N/A"]]
     assert FW.spf_parse(rows) == {"1968-Q4": [51.0, 51.2, 51.0, 51.0, 52.0, 53.0, None, None]}
+
+
+def test_estimate_years_are_named_when_companies_still_report_last_year(monkeypatch):
+    """跨年：Yahoo 的「本年度」要到公司公布年報才換，1～3 月寫「今年」會把 2026 年的預估講成 2027 年（2026-12-22 跨年演練）。"""
+    from datetime import date
+    rec = lambda e: {"y0": {"end": e}}  # noqa: E731
+    s = {"A": rec("2026-12-31"), "B": rec("2026-12-31"), "C": rec("2027-06-30"), "D": rec("2027-06-30"), "E": rec("2027-06-30"), "F": {}}
+    assert FW.fy_of(s) == 2026 and FW.fy_of({}) is None
+    monkeypatch.setattr(FW, "_FY", {True: 2026, False: None})
+    assert FW.year_words(True, date(2026, 12, 22)) == ("今年", "明年")
+    assert FW.year_words(True, date(2027, 1, 4)) == ("2026 年", "2027 年")
+    assert FW.year_words(False, date(2027, 1, 4)) == ("今年", "明年")                       # 讀不到年度：照原本
+    monkeypatch.setattr(FW, "_FY", {True: 2027})
+    assert FW.year_words(True, date(2027, 4, 1)) == ("今年", "明年")

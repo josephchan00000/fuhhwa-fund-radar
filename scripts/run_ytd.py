@@ -21,6 +21,7 @@ import numpy as np  # noqa: E402
 
 from arm import clock  # noqa: E402
 from arm.lab import store  # noqa: E402
+from arm.lab import ytd as YT  # noqa: E402
 from arm.lab import ytdspec as S  # noqa: E402
 
 OUT_US = store.LAB / S.FILE_US
@@ -169,7 +170,7 @@ def us_grid() -> int:
 def us_week() -> int:
     """只重跑今年挑到的做法（每週六資料分支更新後）。"""
     doc = json.loads(OUT_US.read_text(encoding="utf-8"))
-    if doc.get("ver") != S.VER or doc.get("year") != S.YEAR:
+    if not YT.us_ok(doc):
         log("[ytd] ytd_us.json 的版本或年份不同：要先跑 --us-grid（一年一次）")
         return 1
     t0 = time.time()

@@ -24,11 +24,23 @@ def _e(x) -> str:
     return _h.escape(str(x), quote=True)
 
 
+def us_ok(doc) -> bool:
+    """美股檔能不能用：VER 2 沒有改美股，VER 1 的照用（2026-10-29～12-22 只認 VER 2，整張表不見了還沒人發現）。"""
+    return isinstance(doc, dict) and doc.get("ver") in S.US_VERS and doc.get("year") == S.YEAR
+
+
 def load(name: str) -> dict | None:
     doc = store.read_json(name, None)
+    if name == S.FILE_US:
+        return doc if us_ok(doc) else None
     if not isinstance(doc, dict) or doc.get("ver") != S.VER or doc.get("year") != S.YEAR:
         return None
     return doc
+
+
+def in_year(days: list[str]) -> int:
+    """days 裡到 YEAR 年底為止有幾天：跨年以後表停在年底，不把明年的漲跌算進來。"""
+    return sum(1 for d in days if d <= f"{S.YEAR}-12-31")
 
 
 # ── 共同 ─────────────────────────────────────────────────────────────────────
@@ -124,6 +136,7 @@ def tw(D, plan: dict | None, names: dict | None = None, live: dict | None = None
     eq = {d: float(v) for d, v in st["eq"].items()}
     eq.update({d: float(v) for d, v in (yp.get("eq") or {}).items() if d > st["take"]})
     days = sorted(d for d in eq if d >= d0)
+    days = days[:in_year(days)]
     px = _adj_closes(D, ["0050"], days)["0050"]
     while days and px[-1] is None:                       # 0050 還沒有這天的收盤：表停在前一天
         days.pop()
@@ -173,6 +186,7 @@ def tw(D, plan: dict | None, names: dict | None = None, live: dict | None = None
         trades.append({"k": B, "c": c, "n": nm.get(c, c), "ent": ent, "exit": None, "ret": val / cin - 1 if cin else None,
                        "w": _m(ww, w[B]), "pnl": _m((val - base) / e0, w[B]), "carry": carry,
                        "bpx": (p or {}).get("bpx") if p and p.get("bpx") else hp.get("epx"), "spx": hp.get("px")})
+    trades = [t for t in trades if in_year([t["ent"]])]
     trades.sort(key=lambda t: (t["k"] != "0050", t["ent"], t["c"]))      # 長抱的 0050 放最上面
     return {"mk": "tw", "days": [days[0], days[-1]], "rows": rows, "trades": trades, "w": w, "take": st["take"],
             "live_from": lfrom, "tot": {S.NOLOOK: nolook[-1] - 1, S.HOLD: hold[-1] - 1,
@@ -249,15 +263,17 @@ def us(qm_live: dict | None) -> dict | None:
     if not doc:
         return None
     yp = doc["year_part"]
-    days, nav, hold = yp["days"], yp["nav"], yp["hold"]
+    n = in_year(yp["days"])
+    days, nav, hold = yp["days"][:n], yp["nav"][:n], yp["hold"][:n]
     cv = (qm_live or {}).get("curve") or {}
-    lv = {d: x for d, x in zip(cv.get("d") or [], cv.get("nav") or []) if x is not None}
-    rows = month_rows(days, {S.NOLOOK: nav, S.HOLD: hold, S.LIVE: live_col(days, lv)})
+    lv = {d: x for d, x in zip(cv.get("d") or [], cv.get("nav") or []) if x is not None and in_year([d])}
+    lc = live_col(days, lv)                               # 只算到表的最後一天：三個數字同一天
+    rows = month_rows(days, {S.NOLOOK: nav, S.HOLD: hold, S.LIVE: lc})
     wf = doc["wf"][doc["chosen"]]
     nms = {**(doc.get("names") or {}), **((qm_live or {}).get("names") or {})}
     trades = [{"k": t["m"].split("｜")[0], "m": t["m"], "c": t["c"], "nm": nms.get(t["c"]), "ent": t["ei"], "exit": t.get("xi"),
                "bpx": t.get("bpx"), "spx": t.get("spx"), "ret": t.get("ret"), "w": t.get("w"), "pnl": t.get("pnl"),
-               "carry": t.get("carry"), "why": t.get("why")} for t in yp["trades"]]
+               "carry": t.get("carry"), "why": t.get("why")} for t in yp["trades"] if in_year([t["ei"]])]
     return {"mk": "us", "days": [days[0], days[-1]], "rows": rows, "trades": trades, "chosen": doc["chosen"],
             "rank": [r[0] for r in doc["rank"]].index(doc["chosen"]) + 1, "n_wf": len(doc["rank"]), "picks": yp["picks"],
             "cost": wf.get("cost") or 0.0,
@@ -265,4 +281,4 @@ def us(qm_live: dict | None) -> dict | None:
             "k": wf["k"], "L": wf["L"], "pool": wf["pool"], "cagr": wf["cagr"], "range": yp["range"],
             "live_from": S.US_LIVE_FROM, "data_last": doc["data_last"],
             "tot": {S.NOLOOK: nav[-1] - 1, S.HOLD: hold[-1] - 1,
-                    S.LIVE: (lv[max(lv)] - 1) if lv else None}}
+                    S.LIVE: (lc[-1] - 1) if lc[-1] else None}}

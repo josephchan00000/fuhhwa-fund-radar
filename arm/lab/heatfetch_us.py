@@ -201,9 +201,15 @@ def fill_ust(d: dict, old: dict, ust: dict) -> dict:
     return out
 
 
+def _fill_none(name: str, new: dict) -> dict:
+    """轉載站只更新一列裡的幾欄時，沒給的欄位沿用檔裡已有的（官方網頁補好的整列不會被蓋成有空格）。"""
+    old = HD.load(name)
+    return {k: [b if a is None else a for a, b in zip(v, old[k])] if len(old.get(k) or []) == len(v) else v for k, v in new.items()}
+
+
 def h15() -> int:
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    return _merge("us_h15", H15_SRC, combine([dbn_series(p) for p in H15], day))
+    return _merge("us_h15", H15_SRC, _fill_none("us_h15", combine([dbn_series(p) for p in H15], day)))
 
 
 def h15_ust() -> int:
@@ -277,7 +283,7 @@ def h41_official(have: dict, get=None) -> dict:
 
 def h41() -> int:
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    return _merge("us_h41", H41_SRC, combine([dbn_series(p) for p in H41], day))
+    return _merge("us_h41", H41_SRC, _fill_none("us_h41", combine([dbn_series(p) for p in H41], day)))
 
 
 def h41_fed() -> int:
@@ -521,14 +527,17 @@ def fred(sid: str, start: str) -> dict[str, float]:
     return {o["date"]: v for o in doc.get("observations") or [] if (v := _num(str(o.get("value")))) is not None}
 
 
+CLAIMS_LAG = 13          # 週六結束的那一週：5 天後（週四）先公布初步數字、12 天後（下週四）修正；修正那天以後才收
+
+
 def claims_due(have: dict, today: str) -> bool:
-    """勞工部各州檔平常隔一週就有；十天前的那個週六還沒有＝停住了（2026-12 起對 CI 固定回 403）。"""
-    d = date.fromisoformat(today) - timedelta(days=10)
+    """勞工部各州檔平常隔一週就有；CLAIMS_LAG 天前的那個週六還沒有＝停住了（2026-12 起對 CI 固定回 403）。"""
+    d = date.fromisoformat(today) - timedelta(days=CLAIMS_LAG)
     return (d - timedelta(days=(d.weekday() - 5) % 7)).isoformat() not in have
 
 
 def claims_fred() -> int:
-    """各州檔停住時，用 FRED 的全美未季調初領（ICNSA，同一個勞工部來源）補缺的週；十天內的初步數字不收，等修正值。
+    """各州檔停住時，用 FRED 的全美未季調初領（ICNSA，同一個勞工部來源）補缺的週；初步數字不收，等修正值（CLAIMS_LAG）。
     先和已有的最近 12 週比，中位數差超過 1% 就不用（最後一週可能是各州陸續回報的半成品，所以不看最大差）。各州檔恢復後會蓋掉。"""
     have = HD.load("us_claims")
     last = max(have)
@@ -536,7 +545,7 @@ def claims_fred() -> int:
     both = sorted(abs(new[d] / have[d] - 1) for d in sorted(have)[-12:] if have[d] and d in new)
     if len(both) < 6 or both[len(both) // 2] > 0.01:
         raise RuntimeError(f"FRED 和已有的對不起來：比了 {len(both)} 週、中位數差 {both[len(both) // 2] if both else 0:.1%}")
-    cut = (today_tw() - timedelta(days=10)).isoformat()
+    cut = (today_tw() - timedelta(days=CLAIMS_LAG)).isoformat()
     return _merge("us_claims", "dol_ar539+fred", {d: v for d, v in new.items() if last < d <= cut})
 
 

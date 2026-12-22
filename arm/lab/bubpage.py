@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import bubble as BU
 from . import bubspec as BS
+from . import fwd as FW
 from .heatpage import _e, _ymd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -128,7 +129,7 @@ def summary(mk: str, m: dict) -> str:
         if n.get("V"):
             hits.append("估值在歷史前 5%")
         if n.get("G"):
-            hits.append(f'未來獲利跟不上（{_g_short(n)}）')
+            hits.append(f'未來獲利跟不上（{_g_short(n, mk)}）')
         if hits:
             s += "，而且" + "、".join(hits)
         else:
@@ -136,7 +137,7 @@ def summary(mk: str, m: dict) -> str:
             d = _dec_short(n)
             if d:
                 s += f"（{d}）"
-            g = _g_short(n)
+            g = _g_short(n, mk)
             if n.get("G") is False and g:
                 s += f"，未來獲利也還跟得上（{g}）"
     elif n.get("V"):
@@ -165,7 +166,7 @@ def summary(mk: str, m: dict) -> str:
     return s + "。" + ("；".join(tail) + "。" if tail else "")
 
 
-def _g_short(n: dict) -> str:
+def _g_short(n: dict, mk: str = "") -> str:
     """一句話裡的未來獲利：哪一半成立、哪一半沒有（分析師預估；沒有就用專業預測者調查）。"""
     g = n.get("g") or {}
     e = g.get("est") or {}
@@ -176,16 +177,26 @@ def _g_short(n: dict) -> str:
             return ""
         e, src = p, "專業預測者預估"
     a, b = _pct(100 * e["g1"], 0, True), _pct(100 * e["g0"], 0, True)
-    x = f"明年{src}成長 {a}，{'比' if e.get('G1') else '不比'}今年 {b} 低"
+    y0, y1 = _yw(mk, e)
+    x = f"{y1}{src}成長 {a}，{'比' if e.get('G1') else '不比'}{y0} {b} 低"
     r = e.get("rev")
     if e.get("G1") and r is not None:
         if e.get("G2"):
-            x += f"，明年預估近 3 個月下修 {abs(100 * r):.1f}%、股價還在漲"
+            x += f"，{y1}預估近 3 個月下修 {abs(100 * r):.1f}%、股價還在漲"
         elif r < 0:
-            x += f"，明年預估近 3 個月下修 {abs(100 * r):.1f}%，但股價沒有漲"
+            x += f"，{y1}預估近 3 個月下修 {abs(100 * r):.1f}%，但股價沒有漲"
         else:
-            x += f"，但明年預估近 3 個月上修 {100 * r:.1f}%"
+            x += f"，但{y1}預估近 3 個月上修 {100 * r:.1f}%"
     return x
+
+
+def _yw(mk: str, e: dict) -> tuple[str, str]:
+    """（今年、明年）怎麼寫：分析師預估看公司的年度（fwd.year_words）；專業預測者調查看是哪一年的調查。"""
+    from ..clock import today_tw
+    if e.get("src") == "spf":
+        y = int(str(e.get("per") or "0")[:4])
+        return (f"{y} 年", f"{y + 1} 年") if y == today_tw().year - 1 else ("今年", "明年")
+    return FW.year_words(mk.startswith("tw"))
 
 
 def _top(n: dict, mk: str) -> str:
@@ -222,11 +233,12 @@ def _g_text(mk: str, n: dict) -> str:
         if e.get("g0") is None or e.get("g1") is None:
             out.append(f'<span class="rat">{hd}：算不出成長率</span>')
         else:
-            x = (f'{hd}：今年 {_pct(100 * e["g0"], 1, True)}、明年 {_pct(100 * e["g1"], 1, True)}'
+            y0, y1 = _yw(mk, e)
+            x = (f'{hd}：{y0} {_pct(100 * e["g0"], 1, True)}、{y1} {_pct(100 * e["g1"], 1, True)}'
                  f' → {"成長減速" if e.get("G1") else "成長沒有減速"}')
             if e.get("rev") is not None:
                 px = "" if e.get("px3") is None else f'，股價近 3 個月 {_pct(e["px3"], 1, True)}'
-                x += (f'；明年預估近 3 個月{"上修" if e["rev"] >= 0 else "下修"} {abs(100 * e["rev"]):.1f}%{px}'
+                x += (f'；{y1}預估近 3 個月{"上修" if e["rev"] >= 0 else "下修"} {abs(100 * e["rev"]):.1f}%{px}'
                       f' → {"預估下修、股價還在漲" if e.get("G2") else "沒有「下修而股價漲」"}')
             t = _top(n, mk)
             if t:
@@ -236,9 +248,10 @@ def _g_text(mk: str, n: dict) -> str:
     if p:
         nm = BS.PROXY_NAMES.get(p["src"], p["src"])
         if p["src"] == "spf":
-            body = (f'今年 {_pct(None if p.get("g0") is None else 100 * p["g0"], 1, True)}、'
-                    f'明年 {_pct(None if p.get("g1") is None else 100 * p["g1"], 1, True)}、'
-                    f'明年預估比上一季調查 {_pct(None if p.get("rev") is None else 100 * p["rev"], 1, True)}')
+            y0, y1 = _yw(mk, p)
+            body = (f'{y0} {_pct(None if p.get("g0") is None else 100 * p["g0"], 1, True)}、'
+                    f'{y1} {_pct(None if p.get("g1") is None else 100 * p["g1"], 1, True)}、'
+                    f'{y1}預估比上一季調查 {_pct(None if p.get("rev") is None else 100 * p["rev"], 1, True)}')
             per = p["per"].replace("-Q", " 年第 ") + " 季調查"
         else:
             body = f'近 {4 if p["src"] == "tech" else 12} {"季" if p["src"] == "tech" else "個月"}年增率 {_pct(None if p.get("g") is None else 100 * p["g"], 1, True)}'

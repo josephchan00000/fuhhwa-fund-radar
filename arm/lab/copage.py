@@ -290,7 +290,7 @@ function fcSec(c,C,px){let h=`<section class=csec id=co-fc><h3>分析師<span cl
     const cy=String(rows[0][0]),R0=rows[0][4],ms=C.M.filter(o=>o.ym.slice(0,4)===cy&&o.rev!=null);
     if(R0&&ms.length&&ms.length<12){const S=ms.reduce((a,o)=>a+o.rev/100,0),n=ms.length,lm=C.M.filter(o=>o.ym.slice(0,4)===String(cy-1)&&o.rev!=null);
       const ly=lm.filter(o=>+o.ym.slice(5,7)<=n).reduce((a,o)=>a+o.rev/100,0),LY=lm.length===12?lm.reduce((a,o)=>a+o.rev/100,0):null;
-      h+=`<div class=note style="margin-top:8px">今年 1–${n} 月營收 ${f(S,S>=1000?0:1)} 億，是全年預估 ${f(R0,R0>=1000?0:1)} 億的 <b>${f(S/R0*100,0)}%</b>${LY?`（去年 1–${n} 月占全年 ${f(ly/LY*100,0)}%）`:''}。</div>`;}}
+      h+=`<div class=note style="margin-top:8px">${+cy===new Date().getFullYear()?'今年':cy+' 年'} 1–${n} 月營收 ${f(S,S>=1000?0:1)} 億，是全年預估 ${f(R0,R0>=1000?0:1)} 億的 <b>${f(S/R0*100,0)}%</b>${LY?`（前一年 1–${n} 月占全年 ${f(ly/LY*100,0)}%）`:''}。</div>`;}}
   if(t&&t.rt)h+=`<div class=st style="margin-top:6px">評等（FactSet，${md(t.d)}）：積極樂觀 ${t.rt[0]} 位、保持中立 ${t.rt[1]} 位、保守悲觀 ${t.rt[2]} 位。</div>`;
   else if(y.rc)h+=`<div class=st style="margin-top:6px">評等（Yahoo Finance）：看好 ${y.rc[0]+y.rc[1]} 位、中立 ${y.rc[2]} 位、看淡 ${y.rc[3]+y.rc[4]} 位。</div>`;
   const y0=y.y0;if(y0&&y0.t&&y0.t[0]!=null&&y0.t[2]){const tt=y0.t,rv=y0.rv||[];
