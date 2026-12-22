@@ -167,7 +167,7 @@ def test_boom_box_trial_statuses_and_card_sections():
     X3 = PP.boom_box(wait)
     assert X3["past"] and {r[6] for r in X3["rows"]} <= {"h", "w"}                                                 # 12/7 已經過了：不能叫人去買
     t3 = PP._todo_box(wait, X3)
-    assert "名單等11 月營收到齊才定案，最晚 12/14（一）早上" in t3 and "買 " not in t3 and "12/7" not in t3
+    assert "名單等 11 月營收到齊才定案，最晚 12/14（一）早上" in t3 and "買 " not in t3 and "12/7" not in t3
     X4 = PP.boom_box({**wait, "d": "2026-12-04", "wait": None, "pick": {**wait["pick"], "last": "2026-12-04"}})       # 名單當天晚上：照常列下週一要買的
     assert not X4["past"] and X4["buyd"] == "2026-12-07" and "b" in {r[6] for r in X4["rows"]}
     V = PP.tw_view({"adv": _A(), "n8": P}, {"R": {}}, today="2026-10-28")

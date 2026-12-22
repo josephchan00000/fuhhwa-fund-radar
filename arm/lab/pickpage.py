@@ -613,7 +613,7 @@ def _todo_box(P: dict, X: dict | None) -> str:
                               + "、".join(_e(r[1]) for r in b)))
         elif X.get("past"):
             fri = P.get("wk_today") and X.get("wait")
-            lines.append((f'{_mdw(X["last"])}收盤' if fri else "", (f'名單等{_e(X["wait"])}到齊才定案' if X.get("wait") else "這一週的名單還沒算出來")
+            lines.append((f'{_mdw(X["last"])}收盤' if fri else "", (f'名單等{" " if X["wait"][0].isdigit() else ""}{_e(X["wait"])}到齊才定案' if X.get("wait") else "這一週的名單還沒算出來")
                           + (f'，最晚 {_mdw(P["next"])}早上' if fri and P.get("next") else "") + f'；下面先列 {_md(X["d"])} 那份，買進的日子已經過了'))
         elif b and X.get("buyd"):
             lines.append((f'{_mdw(X["buyd"])}開盤', f'<b class="up">買 {len(b)} 檔</b>（{_md(X["d"])} 的名單）：' + "、".join(_e(r[1]) for r in b)))
