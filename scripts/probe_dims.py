@@ -304,6 +304,43 @@ def h41_check() -> None:
     print("    假裝轉載站停了 3 週：", U.h41_official(cut), "\n    真的要補的：", U.h41_official(have), flush=True)
 
 
+def small_check() -> None:
+    """2026-12-22 盤查的小問題：Shiller 試算表換了格式、S&P 500 與那斯達克 100 的現有名單（維基百科）長什麼樣。只印不存。"""
+    import re
+    import urllib.parse
+    import xlrd
+    from arm.lab import fwdfetch as F, heatfetch_us as U
+    head("Shiller")
+    st, b = get(U.SHILLER, timeout=90)
+    links = re.findall(r'href="([^"]+\.xls[^"]*)"', b.decode("utf-8", "replace"), re.I)
+    print("    ", st, links[:6], flush=True)
+    for u in links[:2]:
+        u = ("https:" + u) if u.startswith("//") else urllib.parse.urljoin(U.SHILLER, u)
+        st, x = get(u, timeout=120)
+        wb = xlrd.open_workbook(file_contents=x)
+        print("    ", st, len(x), wb.sheet_names(), flush=True)
+        sh = wb.sheet_by_name("Data") if "Data" in wb.sheet_names() else wb.sheet_by_index(0)
+        for i in list(range(6, 12)) + [100, 1000, 1500, 1700] + list(range(sh.nrows - 6, sh.nrows)):
+            if 0 <= i < sh.nrows:
+                print("      ", i, [str(c)[:22] for c in sh.row_values(i)[:8]], flush=True)
+        ok = U.parse_shiller([sh.row_values(i) for i in range(sh.nrows)])
+        print("     列", sh.nrows, "解析出", len(ok), sorted(ok)[:2], sorted(ok)[-2:], flush=True)
+    for name, u in (("S&P 500", F.WIKI_SP), ("那斯達克 100", "https://en.wikipedia.org/wiki/Nasdaq-100"),
+                    ("那斯達克 100（清單頁）", "https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")):
+        head(name)
+        st, b = get(u, timeout=90)
+        t = b.decode("utf-8", "replace")
+        ids = re.findall(r'<table[^>]*id="([^"]+)"', t)
+        print("    ", st, len(t), "表格 id", ids, flush=True)
+        for i in ids:
+            m = re.search(rf'<table[^>]*id="{re.escape(i)}".*?</table>', t, re.S)
+            rs = re.findall(r"<tr[^>]*>(.*?)</tr>", m.group(0), re.S) if m else []
+            print("     ", i, len(rs), "列", flush=True)
+            for r in rs[:5]:
+                print("       ", [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c)).strip()[:32]
+                                  for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S)][:8], flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -314,6 +351,8 @@ def main(argv: list[str]) -> int:
         nfci_api()
     if "h41" in groups:
         h41()
+    if "small" in groups:
+        small_check()
     if "h41c" in groups:
         h41_check()
     if "tw" in groups:
