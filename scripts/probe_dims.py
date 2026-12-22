@@ -327,38 +327,18 @@ def small_check() -> None:
 
 
 def blocked() -> None:
-    """2026-12-22：勞工部各州初領、證期局外資新聞稿回 403——是一時還是一直？別的官方管道有沒有同樣的數字？只印不存。"""
-    import re
+    """2026-12-22：勞工部、證期局、金管會的網站對 CI 固定回 403，FRED 下載頁逾時。官方正式介面（要金鑰）連得到嗎？只印不存。"""
     import time
-    from arm.lab import heatdata as HD, heatfetch as H, heatfetch_us as U
-    head("勞工部各州初領")
-    for i in range(3):
+    head("官方正式介面（沒帶金鑰：回 400／401／403 帶說明＝連得到）")
+    for name, u in (("FRED 正式介面", "https://api.stlouisfed.org/fred/series/observations?series_id=ICNSA&file_type=json"),
+                    ("勞工部正式介面", "https://apiprod.dol.gov/v4/datasets"),
+                    ("勞工部正式介面（首頁）", "https://dataportal.dol.gov/")):
+        t0 = time.time()
         try:
-            t = U._get(U.AR539, timeout=60).decode("utf-8", "replace")
-            d = U.parse_ar539(t)
-            have = HD.load("us_claims")
-            print("    第", i + 1, "次 通", len(d), sorted(d)[-3:], [d[k] for k in sorted(d)[-3:]],
-                  "和已有的不同", sum(1 for k in have if k in d and d[k] != have[k]), flush=True)
-            break
+            st, b = get(u, timeout=25)
         except Exception as e:                                # noqa: BLE001
-            print("    第", i + 1, "次", type(e).__name__, str(e)[:160], flush=True)
-            time.sleep(8)
-    show("FRED ICNSA（全美未季調）", "https://fred.stlouisfed.org/graph/fredgraph.csv?id=ICNSA&cosd=2026-10-01", n=500)
-    show("DBnomics 找 initial claims", "https://api.db.nomics.world/v22/search?q=unemployment+insurance+initial+claims&limit=8", n=900)
-    head("證期局外資淨匯入")
-    for name, u in (("證期局新聞稿列表", H.SFB_NEWS), ("證期局首頁", "https://www.sfb.gov.tw/ch/index.jsp"),
-                    ("金管會新聞稿", "https://www.fsc.gov.tw/ch/home.jsp?id=96&parentpath=0,2"),
-                    ("金管會公開資料", "https://www.fsc.gov.tw/ch/home.jsp?id=128&parentpath=0,6"),
-                    ("政府資料開放平臺", "https://data.gov.tw/api/front/dataset/search?q=%E5%A4%96%E8%B3%87+%E6%B7%A8%E5%8C%AF%E5%85%A5")):
-        try:
-            st, b = get(u, tw=True, timeout=45)
-        except Exception as e:                                # noqa: BLE001
-            print("   ", name, type(e).__name__, str(e)[:120], flush=True)
-            continue
-        t = b.decode("utf-8", "replace")
-        hit = [(re.sub(r"<[^>]+>|\s+", " ", x).strip()[:60], h[:140]) for h, x in re.findall(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', t, re.S)
-               if "外資" in x or "匯入" in x]
-        print("   ", name, st, len(b), hit[:6] or t[:160].replace("\n", " "), flush=True)
+            st, b = -1, str(e).encode()
+        print("   ", name, st, f"{time.time() - t0:.0f}s", b[:260].decode("utf-8", "replace").replace("\n", " "), flush=True)
 
 
 def main(argv: list[str]) -> int:
