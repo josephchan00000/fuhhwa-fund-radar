@@ -602,10 +602,18 @@ def parse_shiller(rows: list) -> dict:
     return out
 
 
+def shiller_link(html_txt: str) -> str:
+    """網頁上的試算表連結：檔名 ie_data 的那一個（2026-12 起前面多了別的 .xls，拿第一個會抓錯）；沒有才拿第一個。"""
+    xs = re.findall(r'href="([^"]+\.xls[^"]*)"', html_txt, re.I)
+    if not xs:
+        raise RuntimeError("Shiller 網頁上找不到試算表連結")
+    return next((x for x in xs if "ie_data" in x.lower()), xs[0])
+
+
 def shiller() -> int:
     import xlrd
     html = _get(SHILLER, timeout=90).decode("utf-8", "replace")
-    url = re.findall(r'href="([^"]+\.xls[^"]*)"', html, re.I)[0]
+    url = shiller_link(html)
     url = ("https:" + url) if url.startswith("//") else urllib.parse.urljoin(SHILLER, url)
     wb = xlrd.open_workbook(file_contents=_get(url, timeout=120))
     sh = wb.sheet_by_name("Data")

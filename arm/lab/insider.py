@@ -321,21 +321,43 @@ class Client:
                 return e.code, b""
 
 
+def carry_spans(spans: list, now: dict[str, str], day: str) -> list | None:
+    """歷史期間往後接：now＝現有名單 {代號: 加入日}。新的補一筆（加入日認不出來＝day）、不在名單上的在 day 那天結束。
+    名單不像 S&P 500（檔數不對、一次變動太多）＝None，不動。"""
+    if not 495 <= len(now) <= 510:
+        return None
+    cur = {norm(r[0]): i for i, r in enumerate(spans) if r[2] is None}
+    have = {norm(s) for s in now}
+    gone, new = [i for k, i in cur.items() if k not in have], [s for s in now if norm(s) not in cur]
+    if len(gone) + len(new) > 80:
+        return None
+    out = [list(r) for r in spans]
+    for i in gone:
+        out[i][2] = day
+    return out + [[s, now[s] if now[s] and now[s] <= day else day, None] for s in new]
+
+
 def update_members(C: Client) -> dict:
     """名單：S&P 500 歷史期間、現在的那斯達克 100、半導體（產業代碼 3674 ∪ 現在的費半）。抓不到的部分沿用舊的。"""
     from . import fwdfetch as F
     from . import usbreadth as UB
     old = load_members()
     out = dict(old)
-    try:
-        sp = UB.parse_spans(F._get(UB.SPANS_URL, timeout=60).decode("utf-8"))
-        if len(sp) >= 1000:
-            out["spx"] = [list(r) for r in sp]
-    except Exception as e:                                    # noqa: BLE001
-        log("S&P 500 期間 ✗", type(e).__name__, str(e)[:120])
+    if not old.get("spx"):                                    # 歷史期間只有第一次要抓（那個檔 2026-08 之後沒再更新、12-21 起 404）
+        try:
+            sp = UB.parse_spans(F._get(UB.SPANS_URL, timeout=60).decode("utf-8"))
+            if len(sp) >= 1000:
+                out["spx"] = [list(r) for r in sp]
+        except Exception as e:                                # noqa: BLE001
+            log("S&P 500 期間 ✗", type(e).__name__, str(e)[:120])
     st, b = C.get(SF.TICKERS_URL, timeout=60)
     tick = SF.ticker_map(json.loads(b.decode("utf-8"))) if st == 200 and b else {}
     cons = F.constituents(today_tw().isoformat())
+    sp = carry_spans(out.get("spx") or [], cons.get("spx_added") or {}, today_tw().isoformat())
+    if sp and out.get("spx"):
+        out["spx"] = sp
+    else:
+        log(f"S&P 500 現有名單 {len(cons.get('spx_added') or {})} 檔不採用，期間沿用舊的")
     if tick and len(cons.get("ndx") or []) >= 90:
         ndx = sorted({tick[s] for s in cons["ndx"] if s in tick})
         if len(ndx) >= 80:

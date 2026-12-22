@@ -305,40 +305,25 @@ def h41_check() -> None:
 
 
 def small_check() -> None:
-    """2026-12-22 盤查的小問題：Shiller 試算表換了格式、S&P 500 與那斯達克 100 的現有名單（維基百科）長什麼樣。只印不存。"""
-    import re
-    import urllib.parse
-    import xlrd
-    from arm.lab import fwdfetch as F, heatfetch_us as U
+    """2026-12-22 盤查的小問題：Shiller 抓對檔案沒有、現有成分股名單接得上沒有。用真的程式跑，只印不存。"""
+    from arm.clock import today_tw
+    from arm.lab import fwdfetch as F, heatdata as HD, heatfetch_us as U, insider as I
     head("Shiller")
-    st, b = get(U.SHILLER, timeout=90)
-    links = re.findall(r'href="([^"]+\.xls[^"]*)"', b.decode("utf-8", "replace"), re.I)
-    print("    ", st, links[:6], flush=True)
-    for u in links[:2]:
-        u = ("https:" + u) if u.startswith("//") else urllib.parse.urljoin(U.SHILLER, u)
-        st, x = get(u, timeout=120)
-        wb = xlrd.open_workbook(file_contents=x)
-        print("    ", st, len(x), wb.sheet_names(), flush=True)
-        sh = wb.sheet_by_name("Data") if "Data" in wb.sheet_names() else wb.sheet_by_index(0)
-        for i in list(range(6, 12)) + [100, 1000, 1500, 1700] + list(range(sh.nrows - 6, sh.nrows)):
-            if 0 <= i < sh.nrows:
-                print("      ", i, [str(c)[:22] for c in sh.row_values(i)[:8]], flush=True)
-        ok = U.parse_shiller([sh.row_values(i) for i in range(sh.nrows)])
-        print("     列", sh.nrows, "解析出", len(ok), sorted(ok)[:2], sorted(ok)[-2:], flush=True)
-    for name, u in (("S&P 500", F.WIKI_SP), ("那斯達克 100", "https://en.wikipedia.org/wiki/Nasdaq-100"),
-                    ("那斯達克 100（清單頁）", "https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies")):
-        head(name)
-        st, b = get(u, timeout=90)
-        t = b.decode("utf-8", "replace")
-        ids = re.findall(r'<table[^>]*id="([^"]+)"', t)
-        print("    ", st, len(t), "表格 id", ids, flush=True)
-        for i in ids:
-            m = re.search(rf'<table[^>]*id="{re.escape(i)}".*?</table>', t, re.S)
-            rs = re.findall(r"<tr[^>]*>(.*?)</tr>", m.group(0), re.S) if m else []
-            print("     ", i, len(rs), "列", flush=True)
-            for r in rs[:5]:
-                print("       ", [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c)).strip()[:32]
-                                  for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S)][:8], flush=True)
+    U._replace = lambda k, src, new: print("    ", k, len(new), {m: new[m] for m in sorted(new)[-4:]}, flush=True)
+    U.shiller()
+    old = HD.load("us_shiller")
+    print("     已有", {m: old[m] for m in sorted(old)[-3:]}, flush=True)
+    head("成分股")
+    c = F.constituents(today_tw().isoformat())
+    M = I.load_members()
+    sp = I.carry_spans(M["spx"], c.get("spx_added") or {}, today_tw().isoformat())
+    print("     S&P 500 現有", len(c.get("spx") or []), "加入日", sum(1 for v in (c.get("spx_added") or {}).values() if v), flush=True)
+    if sp:
+        k = {tuple(r) for r in M["spx"]}
+        print("     期間異動", [r for r in sp if tuple(r) not in k], flush=True)
+    old = set(((F.load_us() or {}).get("const") or {}).get("ndx") or [])
+    nx = set(c.get("ndx") or [])
+    print("     那斯達克 100", len(nx), "多", sorted(nx - old)[:12] if old else "（沒有舊名單可比）", "少", sorted(old - nx)[:12], flush=True)
 
 
 def main(argv: list[str]) -> int:

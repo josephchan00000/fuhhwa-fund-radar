@@ -216,3 +216,58 @@ def test_us_earnings_keep_yahoo_rows_when_nasdaq_is_down(tmp_path, monkeypatch):
         return d, None, "RuntimeError: GET 失敗 https://api.nasdaq.com: timed out"
     st = D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), nq_fetch=nq, made="2026-12-22")
     assert n == ["2026-12-15"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+
+
+# ── 2026-12-22 盤查的小問題 ─────────────────────────────────────────────────────
+
+WIKI = """<table class="wikitable" id="constituents"><tr><th>Symbol</th><th>Security</th><th>GICS Sector</th><th>Date added</th></tr>
+<tr><td><a href="x">MMM</a></td><td>3M</td><td>Industrials</td><td>1957-03-04</td></tr>
+<tr><td>BRK.B</td><td>Berkshire</td><td>Financials</td><td>2010-02-16</td></tr><tr><td>NEW</td><td>New Co</td><td>Energy</td><td></td></tr></table>"""
+
+
+def test_shiller_takes_the_data_file_not_the_first_xls():
+    from arm.lab import heatfetch_us as U
+    fig, ie = "//x/Fig3-1%20(1).xls?ver=1", "//x/ie_data.xls?ver=1"
+    assert U.shiller_link(f'<a href="{fig}">圖</a><a href="{ie}">資料</a>') == ie
+    assert U.shiller_link(f'<a href="{fig}">') == fig
+    with pytest.raises(RuntimeError):
+        U.shiller_link("<html></html>")
+
+
+def test_wiki_added_dates():
+    from arm.lab import fwdfetch as F
+    assert F.parse_wiki_added(WIKI) == {"MMM": "1957-03-04", "BRK-B": "2010-02-16", "NEW": ""}
+    assert F.parse_wiki_added("<html>改版</html>") == {}
+
+
+def test_sp500_history_is_carried_forward_from_the_current_list():
+    """歷史檔 2026-08 之後沒再更新：現有名單多的補一筆、少的在今天結束；看起來不對就不動。"""
+    from arm.lab import insider as I
+    base = [[f"A{i}", "2000-01-01", None] for i in range(500)] + [["OLD", "1990-01-01", "2001-01-01"]]
+    now = {f"A{i}": "2000-01-01" for i in range(1, 500)} | {"NEW": "2026-09-21", "ODD": ""}
+    out = I.carry_spans(base, now, "2026-12-22")
+    sp = I.Spans(out)
+    assert not sp("A0", "2026-12-22") and sp("A0", "2026-12-21") and sp("A1", "2026-12-22")
+    assert sp("NEW", "2026-09-21") and not sp("NEW", "2026-09-18") and sp("ODD", "2026-12-22") and not sp("ODD", "2026-12-21")
+    assert len(out) == len(base) + 2 and base[0][2] is None                       # 原本的不動
+    assert I.carry_spans(out, now, "2026-12-29") == out                           # 沒有變動就不再加
+    assert I.carry_spans(base, {}, "2026-12-22") is None                          # 沒抓到
+    assert I.carry_spans(base, {f"Z{i}": "" for i in range(500)}, "2026-12-22") is None    # 一次全換＝抓錯頁
+
+
+def test_ndx_falls_back_to_wikipedia_when_nasdaq_is_down(monkeypatch):
+    from arm.lab import fwdfetch as F
+    page = '<table id="constituents">' + "".join(f"<tr><td>{a}{b}Q</td><td>x</td></tr>" for a in "ABCDEFGHIJ" for b in "KLMNOPQRST") + "</table>"
+
+    def nq(*a, **k):
+        raise RuntimeError("timed out")
+
+    def get(u, timeout=0, **k):
+        if u == F.WIKI_NDX:
+            return page.encode()
+        raise RuntimeError("404")
+    monkeypatch.setattr(F, "_nq_get", nq)
+    monkeypatch.setattr(F, "_get", get)
+    monkeypatch.setattr(F.urllib.request, "urlopen", nq)
+    c = F.constituents("2026-12-22")
+    assert len(c["ndx"]) == 100 and "ixic" not in c
