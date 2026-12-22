@@ -249,6 +249,32 @@ def nfci_api() -> None:
             print("   ", ln[:200], flush=True)
 
 
+def h41() -> None:
+    """聯準會 H.4.1（資產負債表週報）官方網頁：DBnomics 轉載會停（2026-11-04 之後一個月、12-09 之後），找第二個來源。
+    看目錄頁列到哪一期、每期網頁長什麼樣；總資產、財政部帳戶、逆回購（其他）三個數字要和已有的 us_h41 對得起來。"""
+    head("聯準會 H.4.1 官方網頁")
+    base = "https://www.federalreserve.gov/releases/h41/"
+    b = show("目錄頁", base, n=200)
+    rel = sorted(set(re.findall(rb"/releases/h41/(20\d{6})/", b)))
+    print("    目錄頁列的期別（最後 8 個）", [x.decode() for x in rel[-8:]], flush=True)
+    for u in ("current/default.htm", "current/h41.htm", "current/", "current/h41.txt", "current/h41.pdf",
+              "20261217/default.htm", "20261217/h41.htm", "20261217/", "20261210/default.htm", "20261210/", "20261203/"):
+        b = show(u, base + u, n=120)
+        if b[:4] == b"%PDF":
+            continue
+        t = re.sub(r"<[^>]+>", " ", b.decode("utf-8", "replace"))
+        t = re.sub(r"&nbsp;|&#160;", " ", t)
+        t = re.sub(r"\s+", " ", t)
+        for k in ("Release Date", "Week ended", "Total assets", "U.S. Treasury, General Account", "Treasury General Account",
+                  "Reverse repurchase agreements", "Others"):
+            for m in list(re.finditer(re.escape(k), t, re.I))[:3]:
+                print(f"      [{k}] …{t[max(0, m.start() - 20):m.end() + 130]}", flush=True)
+    head("備用：財政部每日現金、紐約聯準銀行逆回購")
+    show("財政部 DTS 現金餘額", "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance"
+         "?filter=record_date:gte:2026-12-14&page[size]=20", n=900)
+    show("紐約聯準銀行 逆回購", "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-07&endDate=2026-12-22", n=600)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -257,6 +283,8 @@ def main(argv: list[str]) -> int:
         nfci_browser()
     if "nfciapi" in groups:
         nfci_api()
+    if "h41" in groups:
+        h41()
     if "tw" in groups:
         tw()
     if "us" in groups:
