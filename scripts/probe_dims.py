@@ -370,6 +370,16 @@ def blocked() -> None:
         print("     FRED ICNSA", type(e).__name__, str(e)[:200], flush=True)
 
 
+def twcal() -> None:
+    """證交所隔年休市表的原文（2027 年 1～3 月）：核對「最後交易日」那一列的說明欄寫什麼。"""
+    from arm import http, twholidays
+    doc = http.get_json(twholidays.NEXT_API.format(y=2027), retries=1, timeout=12)
+    print("[twcal]", doc.get("fields"))
+    for r in doc.get("data") or []:
+        if any(str(r[0]).startswith(p) for p in ("2027-01", "2027-02", "2027-03", "116/0", "11601", "11602")):
+            print("[twcal]", r)
+
+
 def mopsrev() -> None:
     """月營收：公開資訊觀測站彙總表和官方介面（已入庫的 2026-11）是不是同一份、一頁要多久、出表日期（多久更新一次）。"""
     import time
@@ -412,6 +422,8 @@ def main(argv: list[str]) -> int:
         small_check()
     if "h41c" in groups:
         h41_check()
+    if "twcal" in groups:
+        twcal()
     if "mopsrev" in groups:
         mopsrev()
     if "tw" in groups:

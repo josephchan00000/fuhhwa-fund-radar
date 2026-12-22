@@ -101,6 +101,12 @@ _OPEN_MARK = re.compile(r"開始交易|最後交易")      # 這兩種列是「�
 _NO_TRADE = re.compile(r"無交易")
 
 
+def _open_day(name: str) -> bool:
+    """名稱本身就寫「最後交易日」「開始交易日」＝有開市，不管說明欄寫什麼。
+    （2027-02-01「農曆春節前最後交易日」被當成休市 12/4～12/22：說明欄順帶提到隔兩天「無交易」。）"""
+    return bool(_OPEN_MARK.search(name)) and not _NO_TRADE.search(name)
+
+
 def _to_date(v) -> date | None:
     """官方表日期欄可能是民國緊湊式 1150101、民國斜線 115/01/01、西元 2026-01-01／20260101。"""
     s = str(v or "").strip()
@@ -128,9 +134,9 @@ def parse_api(rows: list) -> dict[str, str]:
             continue
         texts = [str(v) for v in r.values() if isinstance(v, str) and not _to_date(v)]
         blob = "".join(texts)
-        if _OPEN_MARK.search(blob) and not _NO_TRADE.search(blob):
-            continue
         name = str(r.get("Name") or r.get("name") or (texts[0] if texts else "休市")).strip()
+        if _open_day(name) or (_OPEN_MARK.search(blob) and not _NO_TRADE.search(blob)):
+            continue
         out[d.isoformat()] = name
     return out
 
@@ -148,7 +154,7 @@ def load() -> dict[int, dict[str, str]]:
     years: dict[int, dict[str, str]] = {y: dict(v) for y, v in SEED.items()}
     for y, v in ((_read_file().get("years") or {}).items()):
         if isinstance(v, dict) and len(v) >= MIN_ROWS_PER_YEAR:
-            years[int(y)] = dict(v)
+            years[int(y)] = {k: n for k, n in v.items() if not _open_day(str(n))}
     return years
 
 

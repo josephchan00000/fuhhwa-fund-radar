@@ -167,7 +167,7 @@ def test_fetch_and_save_takes_next_year_from_website_table(tmp_path, monkeypatch
     assert list(json.loads(p.read_text(encoding="utf-8"))["years"]) == ["2026"]
     assert twholidays.NEXT_API.format(y=2027) in seen
     nxt["data"] = [[k, n, "依規定放假1日。"] for k, n in twholidays.PROVISIONAL[2027].items()] + [
-        ["2027-02-01", "農曆春節前最後交易日", "農曆春節前最後交易。"],          # 交易日的註記 → 不算休市
+        ["2027-02-01", "農曆春節前最後交易日", "2月2日及2月3日市場無交易，僅辦理結算交割作業。"],   # 交易日的註記 → 不算休市（說明提到別天無交易也一樣）
         ["2027-02-02", "農曆春節前", "市場無交易，僅辦理結算交割作業。"],          # 證交所自己加的休市
         ["2027-02-03", "農曆春節前", "市場無交易，僅辦理結算交割作業。"]]
     assert twholidays.fetch_and_save(log=logs.append) is True
@@ -232,3 +232,10 @@ def test_prompt_and_gate_mark_provisional_days(tmp_path, monkeypatch):
     missed = head.format(tw="正常交易")
     errs = check._check_calendar_holidays(missed, "c.md", "2027-02-01")
     assert len(errs) == 2 and all("人事行政總處" in e for e in errs)   # 2/4、2/5；2/2 未知不驗
+
+
+def test_last_trading_day_before_new_year_is_open():
+    """2026-12-04～22：落檔把 2027-02-01「農曆春節前最後交易日」當成休市，新飆股名單、換股日都會差一天。"""
+    from datetime import date
+    assert twholidays.is_closed(date(2027, 2, 1)) is False and twholidays.is_closed(date(2027, 2, 2)) is True
+    assert not [n for y in twholidays.load().values() for n in y.values() if twholidays._OPEN_MARK.search(n) and "無交易" not in n]
