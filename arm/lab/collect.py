@@ -10,7 +10,7 @@ import time
 from datetime import date, timedelta
 
 from .. import clock, twholidays
-from ..etfholdings import clean_name
+from ..etfholdings import _CJK, clean_name
 from . import market, store
 
 HOLD_FP = store.ROOT / "data" / "etf_holdings.json"
@@ -27,10 +27,19 @@ def _bond_etfs() -> set[str]:
         return {"00986D", "00987D"}
 
 
+def overseas_etfs(doc: dict | None) -> set[str]:
+    """持股是海外 4 碼代號的 ETF（例 00421A 日股）：代號撞台股，不能當台股部位、也不能拿來當台股名稱。
+    2026-12-22 起（使用者選「海外檔不認台股名」後續）；判定同 etfholdings.is_overseas。"""
+    from .. import etfholdings
+    return {code for code, e in ((doc or {}).get("etfs") or {}).items()
+            if isinstance(e, dict) and etfholdings.is_overseas(e)}
+
+
 def snaps_from_holdings(doc: dict, *, skip: set[str] | None = None) -> dict:
     """etf_holdings.json → {date: {etf: {"src", "h": {code: [股數, 權重]}, "px": {code: [收盤, 幣別]}}}}。
-    當期快照記 cur=True；前一揭露日（prev）只用來補缺、不覆蓋（cur=False）。"""
-    skip = skip if skip is not None else _bond_etfs()
+    當期快照記 cur=True；前一揭露日（prev）只用來補缺、不覆蓋（cur=False）。
+    債券 ETF 與海外持股 ETF 不收（skip 沒給時自動排除）。"""
+    skip = skip if skip is not None else (_bond_etfs() | overseas_etfs(doc))
     out: dict[str, dict] = {}
     for etf, e in (doc.get("etfs") or {}).items():
         if etf in skip or not isinstance(e, dict):
@@ -63,9 +72,12 @@ def snaps_from_holdings(doc: dict, *, skip: set[str] | None = None) -> dict:
     return out
 
 
-def names_from_holdings(doc: dict) -> dict[str, str]:
+def names_from_holdings(doc: dict, *, skip: set[str] | None = None) -> dict[str, str]:
     out = {}                                     # 名稱還原 `&amp;`：舊落檔（復華 xlsx，2026-10-21 前）
-    for e in (doc.get("etfs") or {}).values():
+    skip = skip if skip is not None else overseas_etfs(doc)
+    for code, e in (doc.get("etfs") or {}).items():
+        if code in skip:
+            continue
         for r in (e or {}).get("holdings") or []:
             sid, nm = str(r.get("stock_id") or "").strip(), clean_name(r.get("name"))
             if sid and nm and nm != sid:
@@ -105,8 +117,45 @@ def update_pos_from_current() -> int:
     except Exception as e:                                # noqa: BLE001
         market.log(f"讀 etf_holdings.json 失敗：{e}")
         return 0
+    ovs = overseas_etfs(doc)
     merge_names(names_from_holdings(doc))
-    return merge_snaps(snaps_from_holdings(doc))
+    n = merge_snaps(snaps_from_holdings(doc))
+    return n + purge_overseas(doc, ovs)
+
+
+def purge_overseas(doc: dict, ovs: set[str]) -> int:
+    """把海外持股 ETF 從既有 pos 分片拿掉，names.json 裡被它們寫進去的外國公司名還原
+    （2026-12-22 前 00421A 的日股被當台股部位收了 9 天、8306 等代號的名稱被蓋成日本公司）。回傳變動分片數。"""
+    if not ovs:
+        return 0
+    n = 0
+    for d in store.dates("pos"):
+        pdoc = store.read("pos", d) or {}
+        etf = pdoc.get("etf") or {}
+        if any(c in etf for c in ovs):
+            for c in ovs:
+                etf.pop(c, None)
+            if store.write("pos", d, pdoc):
+                n += 1
+    sids = {str(r.get("stock_id") or "").strip()
+            for c in ovs for e in ((doc.get("etfs") or {}).get(c),) if isinstance(e, dict)
+            for r in (e.get("holdings") or []) + [{"stock_id": k} for k in (e.get("prev") or {})]}
+    old = store.read_json("names.json", {}) or {}
+    mkt = store.read_json("names_mkt.json", {}) or {}
+    fixed = dict(old)
+    for sid in sids:
+        nm = fixed.get(sid)
+        if nm and not _CJK.search(nm):
+            if mkt.get(sid):
+                fixed[sid] = mkt[sid]
+            else:
+                fixed.pop(sid)
+    if fixed != old:
+        store.write_json("names.json", fixed)
+        market.log(f"names.json 還原被海外 ETF 蓋掉的名稱 {sum(1 for k in old if fixed.get(k) != old[k])} 筆")
+    if n:
+        market.log(f"pos 分片拿掉海外持股 ETF {sorted(ovs)}：{n} 個分片")
+    return n
 
 
 def backfill_pos_from_git() -> int:
@@ -121,7 +170,12 @@ def backfill_pos_from_git() -> int:
     market.log(f"git 歷史 etf_holdings.json 共 {len(shas)} 版")
     acc: dict[str, dict] = {}
     names: dict[str, str] = {}
-    skip = _bond_etfs()
+    # 海外檔要用「現在」的落檔判定：舊版落檔裡 00421A 的日股是台股中文名，逐版判定會判不出來
+    try:
+        cur_ovs = overseas_etfs(json.loads(HOLD_FP.read_text(encoding="utf-8")))
+    except Exception:                                     # noqa: BLE001
+        cur_ovs = set()
+    skip = _bond_etfs() | cur_ovs
     for sha in shas:
         try:
             txt = subprocess.run(["git", "show", f"{sha}:data/etf_holdings.json"],
@@ -130,8 +184,8 @@ def backfill_pos_from_git() -> int:
             doc = json.loads(txt)
         except Exception:                                 # noqa: BLE001
             continue
-        names.update(names_from_holdings(doc))
-        for d, etfs in snaps_from_holdings(doc, skip=skip).items():
+        names.update(names_from_holdings(doc, skip=cur_ovs | overseas_etfs(doc)))
+        for d, etfs in snaps_from_holdings(doc, skip=skip | overseas_etfs(doc)).items():
             slot = acc.setdefault(d, {})
             for etf, ent in etfs.items():
                 if ent["cur"] or etf not in slot:

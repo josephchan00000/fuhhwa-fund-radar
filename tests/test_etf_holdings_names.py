@@ -179,3 +179,41 @@ def test_main_落檔的_00421A_修完沒有台股名():
     bad = [r for r in det["all"] if r["name"] in ("睿生光電", "華新", "彰銀", "耕興", "台玻")]
     assert not bad
     assert all(r["close"] is None or r.get("ccy") for r in det["all"])
+
+
+def test_日股用東京代號抓報價_不拿台股同代號(profs):
+    e = _jp_entry()
+    assert eh.ovs_qkey("8306", "日本") == "8306 JP"
+    assert eh.ovs_qkey("8306 JP", "日本") is None and eh.ovs_qkey("8306", "台灣") is None
+    keys = eh.overseas_quote_keys({"etfs": {"00421A": e, "0050": {"holdings": [_h("2330", "台積電")]}}})
+    assert "8306 JP" in keys and "2801 JP" in keys and not any(k.startswith("2330") for k in keys)
+    quotes = {"8306 JP": {"close": 2100.0, "change": 42.0, "ccy": "JPY", "date": "2026-12-22"},
+              "8306": {"close": 50.0, "change": 5.0, "date": "2026-12-22"},          # 台股同代號
+              "1605": {"close": 90.0, "change": 9.0, "date": "2026-12-22"}}
+    det = eh.contributions(e, quotes, pd="2026-12-22", pending={"7203 JP"})
+    row = {r["stock_id"]: r for r in det["all"]}
+    assert row["8306"]["ccy"] == "JPY" and row["8306"]["close"] == 2100.0
+    assert abs(row["8306"]["chg_pct"] - 2.04) < 0.01
+    assert row["1605"]["chg_pct"] is None                    # 台股華新的漲跌不能套到日股 1605
+    assert row["7203"]["pend"] is True
+
+
+def test_籌碼雷達不收海外持股_ETF_並清掉舊分片(profs, tmp_path, monkeypatch):
+    from arm.lab import collect, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    doc = {"etfs": {"00421A": _jp_entry(),
+                    "0050": {"date": "2026-12-17", "src": "x",
+                             "holdings": [_h("2330", "台積電", 1000, 50.0)]}}}
+    assert collect.overseas_etfs(doc) == {"00421A"}
+    snaps = collect.snaps_from_holdings(doc, skip=None)
+    assert "00421A" not in snaps["2026-12-17"] and "0050" in snaps["2026-12-17"]
+    assert "8306" not in collect.names_from_holdings(doc)
+    store.write("pos", "2026-12-10", {"date": "2026-12-10", "etf": {"00421A": {"h": {"8306": [1, 1]}},
+                                                                    "0050": {"h": {"2330": [1, 1]}}}})
+    store.write_json("names.json", {"8306": "MITSUBISHI UFJ FINANCIAL GRO", "6861": "KEYENCE",
+                                    "1605": "華新", "2330": "台積電"})
+    store.write_json("names_mkt.json", {"6861": "睿生光電"})
+    assert collect.purge_overseas(doc, {"00421A"}) == 1
+    assert set(store.read("pos", "2026-12-10")["etf"]) == {"0050"}
+    nm = store.read_json("names.json")
+    assert "8306" not in nm and nm["6861"] == "睿生光電" and nm["1605"] == "華新" and nm["2330"] == "台積電"

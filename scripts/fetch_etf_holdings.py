@@ -328,6 +328,8 @@ def main() -> int:
                       for h in (e.get("holdings") or [])} | \
                      {sid for e in (doc.get("etfs") or {}).values()
                       for sid in (e.get("prev") or {})}
+            # 海外檔（例 00421A 日股）的 4 碼裸代號 → 'XXXX JP'，報價鍵分開、不會蓋到台股同代號
+            f_sids |= etfholdings.overseas_quote_keys(doc)
             fq, pending, fst = yahooq.fetch_foreign_on(f_sids, pd)
             for k, v in fq.items():
                 quotes.setdefault(k, v)                   # 不覆蓋台股官方報價

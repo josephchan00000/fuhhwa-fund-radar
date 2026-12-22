@@ -189,3 +189,6 @@
 
 ## [2026-12-22] 收錄 | 08:58 再估首次實跑因 numpy 掛掉
 - `fut_preopen.yml` 取樣步驟只裝 certifi，`pm858.summary` 用 numpy → 08:58 沒出數字、頁面照舊。改成純 Python 百分位（`pm858._pct`，與 numpy 預設線性內插一致）；`tests/test_pm858.py` 加「擋掉 numpy 也能算」。
+
+## [2026-12-22] 收錄 | 00421A 日股抓東京報價、籌碼雷達不收海外持股 ETF
+- 使用者回「好啊」做 00421A 後續：`etfholdings.ovs_qkey`／`overseas_quote_keys`（'8306 JP' 去 Yahoo 抓）、`contributions` 先查這個鍵；`collect.overseas_etfs`／`purge_overseas`（pos 分片拿掉 00421A、`names.json` 還原 101 筆）。改了 [ETF 持股資料](main/etf-holdings.md)、[籌碼雷達資料層](lab/chip-data.md)。
