@@ -397,24 +397,19 @@ def capred() -> None:
 
 
 def exright() -> None:
-    """上市「權」「權息」的官方明細：配股、現金增資、現金股利分開寫的是哪一張表、欄位長什麼樣。"""
+    """上市「權」「權息」的官方明細：用正式的抓取程式抓 divtw 裡 6/1 以來的每一筆，和官方參考價驗算，整份印出來（建初始檔用）。"""
     import json
-    import time
 
-    from arm.lab import market
-    base = "https://www.twse.com.tw/rwd/zh/exRight/"
-    doc = market._quick_json(base + "TWT49U?startDate=20260901&endDate=20260904&response=json", "TWT49U") or {}
-    print("[exright] TWT49U 欄位", doc.get("fields"), [r for r in doc.get("data") or [] if "權" in str(r)][:3], flush=True)
-    for c, d in (("6669", "20260902"), ("6225", "20260818"), ("6834", "20261002"), ("2614", "20261006")):
-        for q in (f"TWT49UDetail?STK_NO={c}&T1={d}&response=json",):
-            time.sleep(3)
-            r = market._quick_json(base + q, q)
-            print(f"[exright] {q}：", json.dumps(r, ensure_ascii=False)[:1500] if r is not None else "✗", flush=True)
-    for u in (base + "TWT48U?response=json", "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL"):
-        time.sleep(3)
-        r = market._quick_json(u, u)
-        x = r.get("data") if isinstance(r, dict) else r
-        print(f"[exright] {u}：", r.get("fields") if isinstance(r, dict) else "", [y for y in x or [] if "權" in str(y)][:4], len(x or []), flush=True)
+    from arm.lab import collect, store
+    print("[exright] 新增、還差", collect.update_stkdiv(limit=400), flush=True)
+    rows = store.read_json("stkdiv.json", {}).get("rows") or []
+    div = {(r[0], r[1]): r for _, doc in store.load("divtw") for r in doc.get("rows") or []}
+    for d, c, stk, cash, sub, px in rows:
+        r = div.get((d, c)) or [None] * 6
+        if r[4] and r[5] and not sub and abs((r[4] - cash) / (1 + stk / 1000) / r[5] - 1) > 0.003:
+            print("[exright] 和官方參考價對不上", d, c, stk, cash, r[4], r[5], flush=True)
+    for k in range(0, len(rows), 12):
+        print("[exright] ROW " + json.dumps(rows[k:k + 12], separators=(",", ":")), flush=True)
 
 
 def mopsrev() -> None:

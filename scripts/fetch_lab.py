@@ -46,6 +46,11 @@ def main() -> None:
     except Exception as e:                                # noqa: BLE001
         print(f"[lab] 減資、變更面額參考價失敗：{e}")
     try:
+        n, left = collect.update_stkdiv()
+        print(f"[lab] 上市配股明細：新增 {n} 筆、還差 {left} 筆")
+    except Exception as e:                                # noqa: BLE001
+        print(f"[lab] 上市配股明細失敗：{e}")
+    try:
         collect.update_tdcc()
     except Exception as e:                                # noqa: BLE001
         print(f"[lab] TDCC 失敗：{e}")

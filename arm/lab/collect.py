@@ -723,6 +723,31 @@ def update_units(now: datetime | None = None, fetch=None) -> int:
     return n
 
 
+def update_stkdiv(limit: int = 8, fetch=None) -> tuple[int, int]:
+    """上市「權」「權息」的官方明細 → stkdiv.json {"rows": [[除權日, 代號, 每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]]}。
+    divtw 有、這裡還沒有的一筆一個請求，新的先抓、一次最多 limit 筆；連續兩筆抓不到就停、下一班再來。→ (新增幾筆, 還差幾筆)"""
+    fetch = fetch or market.twse_exright_detail
+    rows = [list(r) for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []]
+    have = {(r[0], r[1]) for r in rows}
+    want = sorted({(r[0], r[1]) for _, doc in store.load("divtw") for r in doc.get("rows") or []
+                   if r[0] >= UNIT_FROM and r[3] != "息" and (r[0], r[1]) not in have}, reverse=True)
+    n = bad = 0
+    for d, c in want[:limit]:
+        x = fetch(c, d)
+        time.sleep(0 if fetch is not market.twse_exright_detail else market.UA_SLEEP_TWSE)
+        if x is None:
+            bad += 1
+            if bad >= 2:
+                break
+            continue
+        bad = 0
+        rows.append([d, c, *x])
+        n += 1
+    if n:
+        store.write_json("stkdiv.json", {"rows": sorted(rows)})
+    return n, len(want) - n
+
+
 def backfill_divtw(years: tuple) -> int:
     """證交所除權息計算結果表（一年一請求）；已有的年度不重抓。"""
     n = 0

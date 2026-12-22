@@ -1062,6 +1062,23 @@ def parse_units(doc: dict) -> list[list] | None:
     return out if seen else None
 
 
+def parse_exright_detail(doc) -> list[float] | None:
+    """證交所除權息明細 TWT49UDetail（一檔一天）→ [每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]；表頭變了或沒有這一列＝None。
+    計算結果表（TWT49U）的「權」「權息」只有合計，配股和現金增資分不開，這一張才分開寫。"""
+    fields, rows = (doc or {}).get("fields") or [], (doc or {}).get("data") or []
+    at = [col(fields, "無償配股"), col(fields, "除息"), col(fields, "每千股認購"), col(fields, "每股認購金額")]
+    if None in at or not rows:
+        return None
+    m = [re.search(r"-?[\d,]*\.?\d+", str(rows[0][i])) for i in at]
+    return [float(x.group().replace(",", "")) for x in m] if all(m) else None
+
+
+def twse_exright_detail(code: str, d: str) -> list[float] | None:
+    """一檔、一個除權日（ISO）的明細；抓不到 None。"""
+    return parse_exright_detail(_quick_json(f"https://www.twse.com.tw/rwd/zh/exRight/TWT49UDetail?STK_NO={code}&T1={ymd(d)}&response=json",
+                                            f"除權息明細 {code} {d}"))
+
+
 def fetch_units(k: int, d0: str, d1: str) -> list[list] | None:
     """UNIT_SRC 第 k 張表、指定區間（ISO 日期）；抓不到或看不懂 None。"""
     nm, url, sep = UNIT_SRC[k]
