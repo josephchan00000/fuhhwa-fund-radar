@@ -163,6 +163,8 @@ def daily() -> None:
                     ("us_umich", U.umich), ("us_ebp", U.ebp), ("us_m2", U.m2), ("us_z1", U.z1), ("us_gdp", U.gdp), ("us_cp", U.cp),
                     ("us_shiller", U.shiller), ("us_wsts", U.wsts), ("us_nfci", U.nfci), ("us_aaii", U.aaii)):
         once(key, fn)
+    if U.claims_due(HD.load("us_claims"), today):            # 勞工部網站擋 CI：改用 FRED 正式介面補（要金鑰）
+        one("us_claims_fred", U.claims_fred)
     # 公布日重抓（行事曆官方自動補值，docs/macrocal_fill_plan.md 第二段）：失業率每月第一個週五、CPI 10～15 日，
     # 都是台北 20:30／21:30 公布——上個月的還沒有就讓 21 點以後的班次再抓（heatdata.waiting）
     now = now_tw()

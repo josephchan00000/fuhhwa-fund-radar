@@ -271,3 +271,75 @@ def test_ndx_falls_back_to_wikipedia_when_nasdaq_is_down(monkeypatch):
     monkeypatch.setattr(F.urllib.request, "urlopen", nq)
     c = F.constituents("2026-12-22")
     assert len(c["ndx"]) == 100 and "ixic" not in c
+
+
+# ── 被擋的兩個來源（2026-12-22：勞工部、證期局對 CI 固定回 403） ───────────────────────────
+
+def _sat(n, last="2026-12-05"):
+    from datetime import date, timedelta
+    d = date.fromisoformat(last)
+    return [(d - timedelta(days=7 * i)).isoformat() for i in range(n)][::-1]
+
+
+def test_claims_due_only_after_the_normal_delay():
+    from arm.lab import heatfetch_us as U
+    have = {d: 1.0 for d in _sat(5)}
+    assert not U.claims_due(have, "2026-12-21") and U.claims_due(have, "2026-12-22")
+    assert not U.claims_due({**have, "2026-12-12": 1.0}, "2026-12-22")
+
+
+def test_claims_fred_checks_overlap_and_only_fills_settled_weeks(monkeypatch):
+    from datetime import date
+    from arm.lab import heatfetch_us as U
+    have = {d: 200000.0 for d in _sat(20)}
+    new = {**{d: 200500.0 for d in _sat(12)}, "2026-12-05": 230000.0, "2026-12-12": 208581.0, "2026-12-19": 250000.0}
+    got = {}
+    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(U.HD, "load", lambda k: dict(have))
+    monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update({k: d}) or len(d))
+    monkeypatch.setattr(U, "fred", lambda s, a: dict(new))
+    assert U.claims_fred() == 1 and got["us_claims"] == {"2026-12-12": 208581.0}        # 12/19 還是初步數字，不收；已有的不蓋
+    monkeypatch.setattr(U, "fred", lambda s, a: {d: v * 1.05 for d, v in new.items()})
+    with pytest.raises(RuntimeError):
+        U.claims_fred()
+
+
+def test_fred_never_prints_the_key(monkeypatch):
+    from arm.lab import heatfetch_us as U
+
+    def boom(u, **k):
+        raise RuntimeError(f"GET 失敗 {u}: 500")
+    monkeypatch.setattr(U, "_get", boom)
+    monkeypatch.setenv("FRED_API_KEY", "k" * 32)
+    with pytest.raises(RuntimeError) as e:
+        U.fred("ICNSA", "2026-01-01")
+    assert "k" * 32 not in str(e.value) and e.value.__cause__ is None and e.value.__suppress_context__
+    monkeypatch.delenv("FRED_API_KEY")
+    with pytest.raises(RuntimeError, match="還沒設定"):
+        U.fred("ICNSA", "2026-01-01")
+    monkeypatch.setenv("FRED_API_KEY", "x")
+    monkeypatch.setattr(U, "_get", lambda u, **k: b'{"observations":[{"date":"2026-12-12","value":"208581"},{"date":"2026-12-19","value":"."}]}')
+    assert U.fred("ICNSA", "2026-01-01") == {"2026-12-12": 208581.0}
+
+
+def test_sfb_manual_fills_only_missing_months_with_two_sources(tmp_path, monkeypatch):
+    import json
+    from arm.lab import heatfetch as H
+    p = tmp_path / "sfb.json"
+    p.write_text(json.dumps({"items": {"2026-11": {"v": 9.9, "src": ["a", "b"]}, "2026-12": {"v": -5.5, "src": ["a", "b"]},
+                                       "2027-01": {"v": 1.0, "src": ["a"]}}}), encoding="utf-8")
+    got = {}
+    monkeypatch.setattr(H, "SFB_MANUAL", p)
+    monkeypatch.setattr(H.HD, "load", lambda k: {"2026-11": [-82.78, 4138.14], "2026-12": [None, 4100.0]})
+    monkeypatch.setattr(H, "_merge", lambda k, src, d: got.update({k: d}) or len(d))
+    assert H.sfb_manual() == 1 and got["sfbflow"] == {"2026-12": [-5.5, 4100.0]}
+
+
+def test_sfb_manual_file_matches_what_the_agency_published():
+    import json
+    from arm.lab import heatdata as HD, heatfetch as H
+    have = HD.load("sfbflow")
+    for ym, x in json.loads(H.SFB_MANUAL.read_text(encoding="utf-8"))["items"].items():
+        assert len(x["src"]) >= 2 and all(u.startswith("https://") for u in x["src"]), ym
+        if have.get(ym) and have[ym][0] is not None:
+            assert x["v"] == have[ym][0], ym

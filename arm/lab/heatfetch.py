@@ -781,6 +781,23 @@ def sfb_flow() -> int:
     return _merge("sfbflow", "sfb", out)
 
 
+SFB_MANUAL = Path(__file__).resolve().parents[2] / "config" / "sfb_flow.json"
+
+
+def sfb_manual() -> int:
+    """證期局、金管會網站對 CI 固定回 403（2026-12 起）→ 每月一個數字，照中央社與聯合轉載的金管會數字人工記在 config/sfb_flow.json
+    （兩個來源才收），只補還沒有的，不蓋證期局抓到的。"""
+    if not SFB_MANUAL.exists():
+        return 0
+    old = HD.load("sfbflow")
+    out = {}
+    for ym, x in (json.loads(SFB_MANUAL.read_text(encoding="utf-8")).get("items") or {}).items():
+        cur = list(old.get(ym) or [None, None])
+        if re.match(r"^\d{4}-\d{2}$", ym) and len(x.get("src") or []) >= 2 and cur[0] is None and _num(str(x.get("v"))) is not None:
+            out[ym] = [float(x["v"]), cur[1]]
+    return _merge("sfbflow", "sfb+news", out)
+
+
 def months_from(a: str, z: date | None = None) -> list[str]:
     z = z or today_tw()
     y, m = int(a[:4]), int(a[5:7])

@@ -326,6 +326,31 @@ def small_check() -> None:
     print("     那斯達克 100", len(nx), "多", sorted(nx - old)[:12] if old else "（沒有舊名單可比）", "少", sorted(old - nx)[:12], flush=True)
 
 
+def blocked() -> None:
+    """2026-12-22：勞工部、證期局、金管會的網站對 CI 固定回 403，FRED 下載頁逾時。官方正式介面（要金鑰）連得到嗎？只印不存。"""
+    import time
+    head("官方正式介面（沒帶金鑰：回 400／401／403 帶說明＝連得到）")
+    for name, u in (("FRED 正式介面", "https://api.stlouisfed.org/fred/series/observations?series_id=ICNSA&file_type=json"),
+                    ("勞工部正式介面", "https://apiprod.dol.gov/v4/datasets"),
+                    ("勞工部正式介面（首頁）", "https://dataportal.dol.gov/")):
+        t0 = time.time()
+        try:
+            st, b = get(u, timeout=25)
+        except Exception as e:                                # noqa: BLE001
+            st, b = -1, str(e).encode()
+        print("   ", name, st, f"{time.time() - t0:.0f}s", b[:260].decode("utf-8", "replace").replace("\n", " "), flush=True)
+    from arm.lab import heatdata as HD, heatfetch_us as U
+    try:                                                      # 有金鑰時：和已有的逐週比，再看真的會補哪幾週（不存）
+        d, have = U.fred("ICNSA", "2024-01-01"), HD.load("us_claims")
+        k = [x for x in sorted(have) if x in d]
+        df = sorted(abs(d[x] / have[x] - 1) for x in k)
+        print("     FRED ICNSA", len(d), "週，和已有的比", len(k), "週：中位數差", f"{df[len(df) // 2]:.3%}", "最多", f"{df[-1]:.2%}", flush=True)
+        U._merge = lambda n, src, new: print("     會補", new, flush=True) or len(new)
+        U.claims_fred()
+    except Exception as e:                                    # noqa: BLE001
+        print("     FRED ICNSA", type(e).__name__, str(e)[:200], flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -336,6 +361,8 @@ def main(argv: list[str]) -> int:
         nfci_api()
     if "h41" in groups:
         h41()
+    if "blocked" in groups:
+        blocked()
     if "small" in groups:
         small_check()
     if "h41c" in groups:

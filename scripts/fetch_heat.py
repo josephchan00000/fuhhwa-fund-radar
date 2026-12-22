@@ -136,6 +136,7 @@ def daily() -> None:
     monthly("twcap", CF.cbc_stock)                            # 大跌風險研究：上市總市值、融資（央行月資料，docs/lab_crash_plan.md）
     monthly("twmgn", CF.cbc_margin)
     monthly("sfbflow", F.sfb_flow)
+    run("外資淨匯入（人工補）", F.sfb_manual)
     monthly("sitca", F.sitca_week, F.months_from(f"{first.year:04d}-{first.month:02d}"))
     if due_month("twcpi", today):
         monthly("twcpi", F.dgbas_cpi)
