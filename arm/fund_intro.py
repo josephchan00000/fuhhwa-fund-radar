@@ -135,17 +135,29 @@ def uncovered_etf_holdings() -> list[dict]:
         doc = json.loads(fp.read_text(encoding="utf-8"))
     except Exception:
         return []
-    by_tk, by_nm = intro_lookup()
+    from . import etfholdings
+    idx = intro_index()
     seen: dict[str, dict] = {}
     for code, e in sorted((doc.get("etfs") or {}).items()):
+        # 海外檔（00421A 日股）：撞代號的台股名稱先換掉，簡介只比對同國別的海外公司（見 pick_intro）
+        ovs = etfholdings.is_overseas(e)
+        if ovs:
+            e = etfholdings.fix_overseas(e) or e
+        country = etfholdings.overseas_country(e) if ovs else None
         for h in (e or {}).get("holdings") or []:
             sid = str(h.get("stock_id") or "").strip()
             nm = _clean(str(h.get("name") or "").strip()) or sid
             tk = norm_ticker(sid)
-            if not sid or by_tk.get(sid) or by_tk.get(tk) or by_nm.get(nm) or by_nm.get(nm.upper()):
+            if not sid or pick_intro(sid, nm, overseas=ovs, country=country, idx=idx):
                 continue
-            slot = seen.setdefault(tk, {"name": nm, "ticker": tk, "sid": sid,
-                                        "etfs": [], "count": 0, "weight": 0.0})
+            ov = ovs and etfholdings.bare_code(sid)
+            if ov and nm == etfholdings.NAME_TBD:
+                # 名稱待補：鍵用「代號（國別股票，名稱待補）」，15:33 班照代號＋國別查公司，
+                # 補進 profiles 時鍵寫查到的公司名、ticker 填代號、country 填國別
+                nm = f"{sid}（{country or '海外'}股票，名稱待補）"
+            slot = seen.setdefault(("@" if ov else "") + tk, {
+                "name": nm, "ticker": tk, "sid": sid, "etfs": [], "count": 0, "weight": 0.0,
+                **({"country": country or "海外"} if ov else {})})
             if code not in slot["etfs"]:
                 slot["etfs"].append(code)
                 slot["count"] += 1
@@ -235,3 +247,53 @@ def intro_lookup() -> tuple[dict, dict]:
             by_tk.setdefault(tk.upper(), intro)
             by_tk.setdefault(norm_ticker(tk), intro)
     return by_tk, by_nm
+
+
+TW_COUNTRIES = ("台灣", "臺灣")
+
+
+def intro_index() -> tuple[dict, dict]:
+    """→ ({代號: [(國別, 簡介)]}, {名稱: [(國別, 簡介)]})：同 intro_lookup，但每筆帶國別，
+    給 pick_intro 分辨「4 碼代號是台股還是日股」（6861＝台股睿生光電／日股 Keyence）。"""
+    profs = _profiles()
+    by_tk: dict[str, list] = {}
+    by_nm: dict[str, list] = {}
+    for name, v in profs.items():
+        intro = (v or {}).get("intro")
+        if not intro:
+            continue
+        it = (str((v or {}).get("country") or "").strip(), intro)
+        for k in {name.strip(), name.strip().upper()}:
+            by_nm.setdefault(k, []).append(it)
+        tk = str((v or {}).get("ticker") or "").strip()
+        if tk:
+            for k in {tk, tk.upper(), norm_ticker(tk)}:
+                by_tk.setdefault(k, []).append(it)
+    return by_tk, by_nm
+
+
+def pick_intro(sid, name, *, overseas: bool = False, country: str | None = None,
+               idx: tuple[dict, dict] | None = None) -> str | None:
+    """ETF 持股查簡介（代號原樣 → 剝字尾 → 名稱 → 名稱大寫），**4 碼裸代號加看國別**：
+    海外檔（`etfholdings.is_overseas`）的列只配非台灣公司（知道國別時要同國別）、
+    台股檔的列只配台灣公司（或沒填國別的）——日股 6861 不會套到台股睿生光電，反過來也一樣。
+    帶交易所字尾的代號（`AMD US`）照舊不分國別。"""
+    from .etfholdings import bare_code
+    by_tk, by_nm = idx or intro_index()
+    sid = str(sid or "").strip()
+    nm = str(name or "").strip()
+    bare = bare_code(sid)
+
+    def ok(c):
+        if not bare:
+            return True
+        tw = c in TW_COUNTRIES
+        if overseas:
+            return bool(c) and not tw and (not country or c == country)
+        return not c or tw
+
+    for lst in (by_tk.get(sid), by_tk.get(norm_ticker(sid)), by_nm.get(nm), by_nm.get(nm.upper())):
+        for c, intro in lst or ():
+            if ok(c):
+                return intro
+    return None

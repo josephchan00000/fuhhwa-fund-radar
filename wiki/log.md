@@ -183,3 +183,9 @@
 
 ## [2026-12-21] 收錄 | 盤前 08:58 再估上線（時點 C）
 - 使用者回「好」、選「另開平行步驟」：`arm/lab/pm858.py`＋`scripts/pm_0858.py`；`fut_preopen.yml` 取樣那一步背景另開工作目錄跑再估、自己推 main，`fut_preopen.py` 不動；`txo_data.yml` 每晚算過去的日子（`data/lab/pm858_research.json`）；頁面今日點位多一行、註明範圍偏窄（約 75%）。改了 [台指選擇權](lab/txo.md)、[台指期早盤](lab/fut.md)、[每日時點](ops/schedule.md)；規劃第 18.1 節。
+
+## [2026-12-21] 收錄 | 海外 ETF 持股不採用撞代號的台股中文名（00421A）
+- 使用者選「海外檔不認台股名」：`etfholdings.is_overseas`／`fix_overseas`（抓取端合併時與建頁端 `view()` 都套）、`contributions` 不收台股報價；簡介改 `fund_intro.pick_intro` 分國別、缺口項帶 `country`、名稱待補列寫「代號（國別股票，名稱待補）」。改了 [ETF 持股資料](main/etf-holdings.md)、[持股簡介補齊](main/holdings-intro.md)。
+
+## [2026-12-22] 收錄 | 08:58 再估首次實跑因 numpy 掛掉
+- `fut_preopen.yml` 取樣步驟只裝 certifi，`pm858.summary` 用 numpy → 08:58 沒出數字、頁面照舊。改成純 Python 百分位（`pm858._pct`，與 numpy 預設線性內插一致）；`tests/test_pm858.py` 加「擋掉 numpy 也能算」。

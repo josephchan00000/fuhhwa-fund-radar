@@ -1537,18 +1537,20 @@ def _eh_intros(payload: dict) -> dict:
     `fund_intro.norm_ticker`），再用名稱查（profile 的鍵）。庫是為基金前十大而建，
     ETF 持股覆蓋率有限——有就顯示、沒有就不留空位，卡片標題另標「N 檔附標的簡介」。
     """
-    by_tk, by_nm = fund_intro.intro_lookup()
+    idx = fund_intro.intro_index()
     out = {}
     for p in payload.values():
+        # 海外檔（00421A 日股，`ov`＝國別）：4 碼代號的簡介鍵加「@」，和台股同代號分開（前端同規則查）
+        ov = p.get("ov")
         for r in p.get("al") or []:
             sid = str(r[0] or "").strip()
-            if sid in out:
+            key = ("@" + sid) if (ov and etfholdings.bare_code(sid)) else sid
+            if key in out:
                 continue
-            nm = str(r[1] or "").strip()
-            got = (by_tk.get(sid) or by_tk.get(fund_intro.norm_ticker(sid))
-                   or by_nm.get(nm) or by_nm.get(nm.upper()))
+            got = fund_intro.pick_intro(sid, str(r[1] or "").strip(), overseas=bool(ov),
+                                        country=(ov if ov and ov != "海外" else None), idx=idx)
             if got:
-                out[sid] = got
+                out[key] = got
     return out
 
 
@@ -1588,6 +1590,8 @@ def _eh_payload(detail: dict | None, name: str = "") -> dict | None:
         "mn": detail.get("moves_n"), "mr": detail.get("moves_rest_n"),
         # xsrc＝本次與前一揭露日的來源不同 → 只比共同持股，新增／出清不予判定
         "xs": detail.get("xsrc"),
+        # ov＝海外檔的國別（4 碼代號不是台股；見 etfholdings.fix_overseas），簡介鍵據此加「@」
+        **({"ov": detail["ovs"]} if detail.get("ovs") else {}),
         "tm": tm, "th": fig["height"], "hid": hidden, "nq": unpriced,
         "an": _TM_AREA_NOTE,
         # MV：[代號, 名稱, 異動股數, 金額, 類型]
@@ -3354,6 +3358,8 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
     box.querySelector('.mvfoot').textContent=notes.length?(notes.join('；')+'。'):'';
     markSort(box,'.chgtbl th.csk',s.msk,s.msd)}
 
+  // 海外檔（e.ov）的 4 碼代號查「@代號」——和台股同代號的簡介分開（見 _eh_intros）
+  function ikey(e,c){return (e.ov&&/^\d{4}[A-Z]?$/.test(String(c)))?'@'+c:c}
   function paintHold(box,e){
     var s=st(box.dataset.c), tb=box.querySelector('.hb'), KI={w:2,chg:5,c:6};
     var rows=(e.al||[]).filter(function(r){
@@ -3366,7 +3372,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
     if(s.pg>tot)s.pg=tot; if(s.pg<1)s.pg=1;
     tb.innerHTML=rows.slice((s.pg-1)*PER,s.pg*PER).map(function(r){
       // 簡介獨立成整寬一列——塞在窄窄的識別欄裡會把列高撐成五、六行
-      var tx=INTRO[r[0]];
+      var tx=INTRO[ikey(e,r[0])];
       return '<tr'+(tx?' class="hasintro"':'')+'><td><span class="edcode">'+esc(r[0])+'</span>'
         +'<span class="edname">'+esc(r[1]===r[0]?'':r[1])+'</span></td>'
         +'<td class="num"><span class="edmain">'+(r[7]
@@ -3382,7 +3388,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
     box.querySelector('.hpgn').textContent=s.pg+' / '+tot;
     box.querySelector('.hprev').disabled=s.pg<=1;
     box.querySelector('.hnext').disabled=s.pg>=tot;
-    var ni=(e.al||[]).filter(function(r){return INTRO[r[0]]}).length;
+    var ni=(e.al||[]).filter(function(r){return INTRO[ikey(e,r[0])]}).length;
     box.querySelector('.hsub').innerHTML='共 '+(e.n||rows.length)+' 檔持股・快照 '+esc(e.d||'—')
       +pdTag(e)
       +(s.q?('・符合搜尋 '+rows.length+' 檔'):'')

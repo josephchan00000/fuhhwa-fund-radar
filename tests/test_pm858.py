@@ -139,3 +139,14 @@ def test_fetch_gives_up_when_trade_after_0858(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "now_tw", staticmethod(lambda: dt.datetime(2026, 12, 21, 8, 58, 0)))
     M.fetch(out, get_tf=lambda: (Q, "HTTP 200"))
     assert json.loads(out.read_text(encoding="utf-8"))["px"] == 39480
+
+
+def test_fetch_path_needs_no_numpy():
+    # fut_preopen.yml 的取樣步驟只裝 certifi；2026-12-22 首次實跑就因 import numpy 掛掉
+    import subprocess, sys
+    code = ("import sys; sys.modules['numpy']=None; sys.modules['pandas']=None; sys.path.insert(0,'.');"
+            "from arm.lab import pm858 as E;"
+            "rows=[{'d':f'2026-10-{i:02d}','o':100+i,'est':100,'em':50} for i in range(1,31)];"
+            "assert E.summary(rows,'2026-12-31')")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

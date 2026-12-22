@@ -57,6 +57,173 @@ def _index(holdings: list[dict]) -> dict[str, dict]:
     return {str(h.get("stock_id")): h for h in (holdings or []) if h.get("stock_id")}
 
 
+# ── 海外檔的 4 碼裸代號不認台股名（2026-12-21 使用者：00421A 摩根日本） ──────────────
+#
+# 日股也是 4 碼裸代號（新制另有 `285A`）。etfinfo 給 00421A（持日本股票）的快照裡，
+# 22 檔日股的名稱被換成**同代號的台股名稱**（6861 睿生光電、1605 華新、2801 彰銀…），
+# 其餘是英文名（8306 MITSUBISHI UFJ FINANCIAL GRO）。後果：頁面公司名錯、套到台股公司的簡介、
+# 收盤／漲跌／產業別拿了台股的值。
+# 判斷「海外檔」不另立清單：看這檔自己的持股——4 碼裸代號的列多數是英文名＝這些代號不是台股
+# （台股 ETF 的 4 碼列幾乎全是中文名；2026-12-21 全 45 檔實測只有 00421A 符合）。
+# 海外檔裡「中文名＋代號是台股代號」的列不採用那個中文名：改用前一天快照（prev）同代號的英文名
+# → 簡介庫同代號、同國別（非台灣）的公司名 → 都沒有就「名稱待補」（網頁照樣先列代號）。
+_BARE = re.compile(r"^\d{4}[A-Z]?$")
+_CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff]")
+NAME_TBD = "名稱待補"
+TW_COUNTRIES = ("台灣", "臺灣")
+
+
+def bare_code(sid) -> bool:
+    """4 碼裸代號（台股、日股共用的型態；`8035 JP` 這種帶交易所字尾的不算）。"""
+    return bool(_BARE.match(str(sid or "").strip()))
+
+
+def _entry_names(entry: dict | None):
+    for h in (entry or {}).get("holdings") or []:
+        yield str(h.get("stock_id") or "").strip(), str(h.get("name") or "").strip()
+    for sid, v in ((entry or {}).get("prev") or {}).items():
+        if isinstance(v, dict):
+            yield str(sid).strip(), str(v.get("name") or "").strip()
+
+
+def is_overseas(entry: dict | None) -> bool:
+    """這檔 ETF 的 4 碼裸代號是海外代號（多數是英文名）→ True。"""
+    latin = cjk = 0
+    for sid, nm in _entry_names(entry):
+        if not bare_code(sid) or not nm or nm == NAME_TBD:
+            continue
+        if _CJK.search(nm):
+            cjk += 1
+        else:
+            latin += 1
+    return latin >= 3 and latin > cjk
+
+
+def _tw_codes() -> set[str]:
+    """台股代號（證交所／櫃買基本資料落檔 data/stock_industry.json 的鍵）；讀不到回空集合。"""
+    try:
+        from . import stockmeta
+        return set(stockmeta.industry_map())
+    except Exception:                                     # noqa: BLE001
+        return set()
+
+
+def _foreign_profiles(profiles: dict | None = None) -> dict[str, list[tuple[str, str]]]:
+    """簡介庫裡**非台灣**公司的 {代號: [(名稱, 國別)]}（代號照 `fund_intro.norm_ticker` 正規化）。"""
+    from . import fund_intro
+    profs = fund_intro._profiles() if profiles is None else profiles
+    out: dict[str, list[tuple[str, str]]] = {}
+    for nm, v in (profs or {}).items():
+        c = str((v or {}).get("country") or "").strip()
+        tk = fund_intro.norm_ticker((v or {}).get("ticker"))
+        if tk and c and c not in TW_COUNTRIES:
+            out.setdefault(tk, []).append((fund_intro._clean(nm), c))
+    return out
+
+
+def overseas_country(entry: dict | None, profiles: dict | None = None) -> str | None:
+    """海外檔的國別（英文名那些列在簡介庫裡最多的國別，例 00421A → 日本）；查不到回 None。"""
+    fp = _foreign_profiles(profiles)
+    cnt: dict[str, int] = {}
+    for sid, nm in _entry_names(entry):
+        if bare_code(sid) and nm and not _CJK.search(nm):
+            for _n, c in fp.get(sid) or ():
+                cnt[c] = cnt.get(c, 0) + 1
+    return max(cnt, key=lambda c: cnt[c]) if cnt else None
+
+
+def fix_overseas(entry: dict | None, tw_codes: set[str] | None = None,
+                 profiles: dict | None = None) -> dict | None:
+    """海外檔：持股與 prev 裡「中文名＋撞到台股代號」的名稱換掉（見上方說明）；其他檔原物件回傳。"""
+    if not entry or not is_overseas(entry):
+        return entry
+    tw = _tw_codes() if tw_codes is None else tw_codes
+    fp = _foreign_profiles(profiles)
+    country = overseas_country(entry, profiles)
+
+    def prof_names(sid):
+        got = [n for n, c in fp.get(sid) or () if not country or c == country]
+        return sorted(got, key=lambda n: bool(_CJK.search(n)))   # 英文名優先
+
+    def good(sid, nm):
+        if not nm or nm == NAME_TBD:
+            return False
+        if not _CJK.search(nm) or not bare_code(sid):
+            return True
+        # 中文名：代號不是台股代號（台股代號表讀不到時一律當撞名）、或就是簡介庫裡這家海外公司的名稱
+        return (bool(tw) and sid not in tw) or nm in prof_names(sid)
+
+    hold = {str(h.get("stock_id") or "").strip(): str(h.get("name") or "").strip()
+            for h in entry.get("holdings") or []}
+    prev = {str(k).strip(): str((v or {}).get("name") or "").strip()
+            for k, v in (entry.get("prev") or {}).items() if isinstance(v, dict)}
+
+    def pick(sid, own):
+        if good(sid, own):
+            return own
+        for nm in (prev.get(sid), hold.get(sid), *prof_names(sid)):
+            if good(sid, nm):
+                return nm
+        return NAME_TBD
+
+    out = dict(entry)
+    out["holdings"] = [({**h, "name": pick(str(h.get("stock_id") or "").strip(), hold.get(
+        str(h.get("stock_id") or "").strip()))} if bare_code(h.get("stock_id")) else h)
+        for h in entry.get("holdings") or []]
+    if entry.get("prev"):
+        out["prev"] = {k: ({**v, "name": pick(str(k).strip(), prev.get(str(k).strip()))}
+                           if isinstance(v, dict) and bare_code(k) else v)
+                       for k, v in entry["prev"].items()}
+    return out
+
+
+def _scrub_overseas(det: dict | None, entry: dict, country: str | None) -> dict | None:
+    """已落檔的 detail（海外檔）：名稱照 fix_overseas 後的持股／prev 換掉；4 碼裸代號而沒有
+    外幣報價（ccy）的列，收盤／漲跌／貢獻／產業別都是台股同代號的值 → 拿掉。建頁端用，不必等 CI 重抓。"""
+    if not det:
+        return det
+    names = {str(k).strip(): (v or {}).get("name") for k, v in (entry.get("prev") or {}).items()
+             if isinstance(v, dict)}
+    names.update({str(h.get("stock_id") or "").strip(): h.get("name")
+                  for h in entry.get("holdings") or []})
+
+    def fix(r, priced=True):
+        sid = str(r.get("stock_id") or "").strip()
+        if not bare_code(sid):
+            return r
+        r = {**r}
+        nm = names.get(sid)
+        if nm:
+            r["name"] = nm
+        elif _CJK.search(str(r.get("name") or "")):
+            r["name"] = NAME_TBD
+        r["industry"] = None
+        if priced and not r.get("ccy"):
+            r.update({"close": None, "chg_pct": None, "contrib": None, "qd": None})
+        if not priced:
+            r["amount"] = None
+        return r
+
+    out = dict(det)
+    for k in ("all", "rows", "dropped"):
+        if det.get(k):
+            out[k] = [fix(r) for r in det[k]]
+    if det.get("moves"):
+        mv = [fix(m, priced=False) for m in det["moves"]]
+        priced = sum(1 for m in mv if m.get("amount") is not None)
+        if priced < len(mv):
+            mv.sort(key=lambda m: -abs(m.get("m_shares") or 0))
+            out["amount_basis"] = "shares"
+            out["unpriced_n"] = len(mv) - priced
+        out["moves"] = mv
+    al = out.get("all") or []
+    out["total_contrib"] = round(sum(r["contrib"] for r in al if r.get("contrib") is not None), 2)
+    out["covered_weight"] = round(sum(r.get("weight") or 0 for r in al
+                                      if r.get("contrib") is not None), 1)
+    out["ovs"] = country or "海外"
+    return out
+
+
 # ── 非持股列過濾（來源口徑對齊；2026-08-05 使用者抓到 00986D「全部出清」） ──────
 #
 # 各來源的「列宇宙」不一樣：復華 assetsExcel（fhtrust）依舊管線慣例只給證券／債券區段、
@@ -349,7 +516,7 @@ def merge(prev_doc: dict | None, fresh: dict[str, dict], diag: dict[str, str] | 
     for code in set(old_etfs) | set(fresh or {}):
         merged = merge_one(old_etfs.get(code), (fresh or {}).get(code))
         if merged:
-            etfs[code] = merged
+            etfs[code] = fix_overseas(merged)     # 海外檔不認撞代號的台股中文名（見 fix_overseas）
     return {"as_of": clock.stamp_tw(), "etfs": etfs, "diag": diag or {}}
 
 
@@ -506,6 +673,12 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
     # （非持股列已在抓取端由 drop_non_holdings 濾除；這是剩餘差異的最後一道防線。）
     src, prev_src = (entry or {}).get("src"), (entry or {}).get("prev_src")
     xsrc = bool(prev and src and prev_src and src != prev_src)
+    # 海外檔的 4 碼裸代號不是台股（見 fix_overseas）：台股報價（沒有 ccy）、台股產業別、
+    # 別檔 ETF 的同代號名稱一律不用
+    ovs = is_overseas(entry)
+
+    def _tw_clash(sid, q=None):
+        return ovs and bare_code(sid) and not (q or {}).get("ccy")
     rows, total, covered_w = [], 0.0, 0.0
     for h in holdings:
         sid = str(h.get("stock_id") or "")
@@ -518,11 +691,14 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
         q = (quotes or {}).get(sid) or {}
         if q and pd and q.get("date") not in (None, pd):
             q = {}                                        # 報價日≠pd：不混日（2026-10-21 錯日事故）
+        if _tw_clash(sid, q):
+            q = {}
         chg = _chg_pct(q)
         close, ccy = q.get("close"), q.get("ccy")
         if chg is None and pd:
             o = prior_rows.get(sid) or {}
-            if o.get("qd") == pd and o.get("chg_pct") is not None:   # 上一班同一報價日已抓到
+            if (o.get("qd") == pd and o.get("chg_pct") is not None   # 上一班同一報價日已抓到
+                    and not _tw_clash(sid, o)):
                 chg, close, ccy = o["chg_pct"], o.get("close"), o.get("ccy")
         contrib = round(w * chg / 100, 3) if (w is not None and chg is not None) else None
         if contrib is not None:
@@ -538,7 +714,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                      # 兩者只有 CI 端取得到（容器 proxy 擋 twse/tpex），存進落檔供渲染。
                      # ccy＝海外報價幣別（Yahoo 補源）——_moves 據此不把外幣收盤算成金額
                      "close": close, "ccy": ccy,
-                     "industry": (ind or {}).get(sid),
+                     "industry": None if _tw_clash(sid) else (ind or {}).get(sid),
                      # 新進／剔除標記：prev 有整份揭露時才判定（prev 空＝首日，不亂標「新增」；
                      # 跨來源＝揭露範圍本就不同，也不判定）
                      "is_new": bool(prev) and not xsrc and sid not in prev})
@@ -552,21 +728,25 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                   and r.get("name") != r.get("stock_id")}
 
     def _dropped_name(sid, v):
+        if _tw_clash(sid):
+            return v.get("name") or prev_named.get(sid) or NAME_TBD
         return (v.get("name") or prev_named.get(sid)
                 or ((quotes or {}).get(sid) or {}).get("name")
                 or (names or {}).get(sid) or sid)
 
     def _dropped_px(sid):
         q = (quotes or {}).get(sid) or {}
-        if q.get("close") is not None and not (pd and q.get("date") not in (None, pd)):
+        if (q.get("close") is not None and not (pd and q.get("date") not in (None, pd))
+                and not _tw_clash(sid, q)):
             return q.get("close"), q.get("ccy")
-        return prior_px.get(sid, (None, None))
+        px = prior_px.get(sid, (None, None))
+        return (None, None) if _tw_clash(sid, {"ccy": px[1]}) else px
     dropped = [{"stock_id": sid, "name": _dropped_name(sid, v), "weight": None, "shares": 0,
                 "d_shares": -(v.get("shares") or 0) if v.get("shares") else None,
                 "d_weight": (round(-v["weight"], 2) if v.get("weight") is not None else None),
                 "chg_pct": None, "contrib": None,
                 "close": px[0], "ccy": px[1],
-                "industry": (ind or {}).get(sid),
+                "industry": None if _tw_clash(sid) else (ind or {}).get(sid),
                 "is_new": False, "is_out": True}
                for sid, v in prev.items() for px in (_dropped_px(sid),)
                # 既有落檔的 prev 可能還留著換源前抓進來的非持股列（現金／應付款／期貨）——
@@ -645,12 +825,18 @@ def view(doc: dict | None, code: str) -> dict | None:
     entry = ((doc or {}).get("etfs") or {}).get(code) or {}
     det = entry.get("detail")
     fv = fut_view(entry)
+    # 海外檔（4 碼裸代號是日股等）：落檔裡撞代號的台股名稱、台股報價在建頁端就修掉，不必等 CI 重抓
+    ovs = is_overseas(entry)
+    if ovs:
+        entry = fix_overseas(entry) or entry
+        country = overseas_country(entry)
     if (det or {}).get("all") or not entry.get("holdings"):
-        return _with_fut(_clean_detail(det), fv)
+        det = _clean_detail(det)
+        return _with_fut(_scrub_overseas(det, entry, country) if ovs else det, fv)
     from . import stockmeta                     # 延遲載入：避免資料層互相 import
     fresh = contributions(entry, None, stockmeta.industry_map())
     if not fresh:
-        return _with_fut(det, fv)
+        return _with_fut(_scrub_overseas(det, entry, country) if ovs else det, fv)
     priced = {r["stock_id"]: r for r in ((det or {}).get("rows") or [])}
     for r in fresh["all"]:
         o = priced.get(r["stock_id"])
@@ -660,7 +846,8 @@ def view(doc: dict | None, code: str) -> dict | None:
     for k in ("total_contrib", "covered_weight", "verify", "src", "pd", "n_pend"):
         if (det or {}).get(k) is not None:
             fresh[k] = det[k]
-    return _with_fut(_clean_detail(fresh), fv)
+    fresh = _clean_detail(fresh)
+    return _with_fut(_scrub_overseas(fresh, entry, country) if ovs else fresh, fv)
 
 
 def _with_fut(det: dict | None, fv: dict | None) -> dict | None:
