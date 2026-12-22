@@ -37,7 +37,7 @@ HDR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML,
 SRC = {"FF": "ForexFactory", "NQ": "Nasdaq"}
 SNAP = "calcons"                 # data/lab/heat/calcons.json.gz
 BACK, AHEAD = 3, 10              # 補哪幾天的列：今天前 3 天到後 10 天
-NQ_BAD = 2                       # 一則都還沒拿到、已經失敗這麼多天＝網站連不上，這一輪不再試
+NQ_BAD = 2                       # 連續失敗這麼多天＝網站連不上，這一輪不再試
 BUDGET_S = 90                    # run_calfill 那一步 timeout 300 秒，官方來源先用掉最多 120 秒
 NQ_MAX = 14                      # Nasdaq 一輪最多查幾天
 STALE_DAYS = 2                   # 存檔超過兩天不用
@@ -370,7 +370,7 @@ def fetch_events(qdates: list[date], get=None, pause: float = 1.0, budget: float
         log.append(f"ForexFactory 本週 {len(ff)} 則有預期值")
     except Exception as e:                                    # noqa: BLE001
         log.append(f"ForexFactory 抓取失敗：{type(e).__name__}: {str(e)[:120]}")
-    n, bad = 0, 0
+    n, bad, run = 0, 0, 0                                     # run＝連續失敗幾天
     for qd in qdates[:NQ_MAX]:
         if time.time() - t0 > budget:
             log.append(f"Nasdaq 超過 {budget:.0f} 秒，{qd} 以後不抓")
@@ -380,12 +380,13 @@ def fetch_events(qdates: list[date], get=None, pause: float = 1.0, budget: float
             got = _ev_nq(((j.get("data") or {}).get("rows")) or [], qd)
             ev += got
             n += len(got)
+            run = 0
         except Exception as e:                                # noqa: BLE001
-            bad += 1
+            bad, run = bad + 1, run + 1
             if bad == 1:
                 log.append(f"Nasdaq {qd} 抓取失敗：{type(e).__name__}: {str(e)[:120]}")
-            if bad >= NQ_BAD and not n:                       # 網站連不上：後面幾天也會一樣，不等
-                log.append(f"Nasdaq 連續 {bad} 天抓不到，這一輪不再試")
+            if run >= NQ_BAD:                                 # 網站連不上：後面幾天也會一樣，不等
+                log.append(f"Nasdaq 連續 {run} 天抓不到，這一輪不再試")
                 break
         if pause:
             time.sleep(pause)

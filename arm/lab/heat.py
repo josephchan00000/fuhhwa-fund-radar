@@ -337,7 +337,8 @@ def stale_info(months: list[str], rel: tuple[int, int], today: str) -> tuple[str
     return ks[-1], due
 
 
-LATE_D, LATE_W = 3, 8        # 日資料、週資料：最後一筆之後又過了這麼多個交易日＝停住了（只在頁面標出來，不改分數、訊號與歷史）
+LATE_D, LATE_W = 4, 9        # 日資料、週資料：最後一筆之後又過了這麼多個交易日＝停住了（只在頁面標出來，不改分數、訊號與歷史）
+# 再緊就會誤標：台股頁的美國資料平常晚 2 天、碰到美國休市晚 3 天；集保週資料農曆年後最多晚 8 天（2024-12 起的實際資料日）
 
 
 def late_info(cal: list[str], ser: dict) -> tuple[str, int] | None:

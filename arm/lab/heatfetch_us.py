@@ -184,9 +184,33 @@ M2 = "FED/H6_H6_M2/M2.M"
 GDP = "BEA/NIPA-T10105/A191RC-Q"
 
 
+def fill_ust(d: dict, old: dict, ust: dict) -> dict:
+    """轉載站還沒有的日子用美國財政部的同一組數字補（ust＝{日期: [3 個月, 2 年, 10 年]}，fetch_heat.py 每天抓）。
+    3 個月、2 年、10 年固定期限殖利率本來就是財政部算的：1990 起 9,241 個共同日子逐日一樣（2026-12-22 比對）。
+    只補空的，轉載站有的不動；3 個月國庫券（第 1 欄）財政部這份沒有，1981 以後也用不到。"""
+    out = dict(d)
+    for k, v in ust.items():
+        if not v or len(v) < 3:
+            continue
+        r = d.get(k) or old.get(k) or [None] * 4
+        new = [r[0]] + [v[i] if r[i + 1] is None else r[i + 1] for i in range(3)]
+        if new != r:
+            out[k] = new
+    return out
+
+
 def h15() -> int:
+    """轉載站（DBnomics）會停：2026-11-09～12-10、12-10 之後都沒有新的，2 年、10 年、利差三項跟著停。"""
     day = lambda p: p if re.match(r"^\d{4}-\d{2}-\d{2}$", p) else None  # noqa: E731
-    return _merge("us_h15", "fed_h15_dbnomics", combine([dbn_series(p) for p in H15], day))
+    d, err = {}, None
+    try:
+        d = combine([dbn_series(p) for p in H15], day)
+    except Exception as e:                                    # noqa: BLE001 —— 轉載站壞掉也要把財政部的補上
+        err = e
+    n = _merge("us_h15", "fed_h15_dbnomics+treasury", fill_ust(d, HD.load("us_h15"), HD.load("ust")))
+    if err:
+        raise err
+    return n
 
 
 def h41() -> int:

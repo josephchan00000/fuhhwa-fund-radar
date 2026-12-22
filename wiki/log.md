@@ -192,3 +192,7 @@
 
 ## [2026-12-22] 收錄 | 00421A 日股抓東京報價、籌碼雷達不收海外持股 ETF
 - 使用者回「好啊」做 00421A 後續：`etfholdings.ovs_qkey`／`overseas_quote_keys`（'8306 JP' 去 Yahoo 抓）、`contributions` 先查這個鍵；`collect.overseas_etfs`／`purge_overseas`（pos 分片拿掉 00421A、`names.json` 還原 101 筆）。改了 [ETF 持股資料](main/etf-holdings.md)、[籌碼雷達資料層](lab/chip-data.md)。
+
+## [2026-12-22] 收錄 | 一個網站壞掉不拖垮其他美股資料
+- 盤查找到的第 1 個 bug：那斯達克網站 12/17 起逾時，美股景氣一步 420 秒用完、漲跌家數等停住、頁面沒標。每個來源各自限時、漲跌家數補漏掉的日子、日週資料停住在頁面標出來；行事曆預估（`calcons.NQ_BAD`）與美股財報季（`earnusdata.update`）同一個網站失敗就留給下一輪。
+- 自評時更正：公債利差與聯準會資產負債表停住是轉載站沒更新，和那斯達克無關 → 殖利率改用財政部補（`fill_ust`），H.4.1 待找第二個來源。使用者：「你要懂得自評然後再回報」→ 寫進 [使用者偏好](user.md)。改了 [美股景氣頁](lab/heat-us.md)。

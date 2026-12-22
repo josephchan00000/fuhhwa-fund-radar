@@ -57,6 +57,52 @@ def test_slow_sources_run_last_and_state_is_saved_one_by_one(daily):
     assert "us_h15" in saved[-1][1] and "us_h41" not in saved[-1][1]   # 失敗的不記，下一班再抓
 
 
+def test_source_limit_never_passes_the_step_timeout(daily, monkeypatch):
+    """快到時限才輪到的來源，上限要跟著縮短；不然整支先被 workflow 砍掉。"""
+    m, _, _ = daily
+    lim = {}
+    monkeypatch.setattr(m, "run", lambda name, fn, *a, limit=None, **k: lim.setdefault(name, limit) and True)
+    t = iter([1000.0] + [1000.0 + 370.0] * 500)
+    monkeypatch.setattr(m.time, "time", lambda: next(t))
+    m.daily()
+    assert max(v for v in lim.values() if v) <= m.HARD_S - 370
+    assert m.LIMIT_S < m.TOTAL_S < m.HARD_S < 420
+
+
+def test_stuck_parallel_requests_are_also_given_up():
+    """平行請求卡住：放棄的那一刻會先等還在跑的請求收尾，要再叫一次才出得來。"""
+    from concurrent.futures import ThreadPoolExecutor
+    m = _mod()
+    real = m.signal.setitimer
+    m.signal.setitimer = lambda w, s, i=0: real(w, s, 0.3 if i else 0)     # 測試不等 10 秒
+
+    def stuck():
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            list(ex.map(time.sleep, [4] * 6))
+    try:
+        t0 = time.time()
+        assert m.run("平行", stuck, limit=0.3) is False
+        assert time.time() - t0 < 2
+    finally:
+        m.signal.setitimer = real
+
+
+def test_treasury_fills_yields_the_mirror_does_not_have_yet(monkeypatch):
+    from arm.lab import heatfetch_us as U
+    old = {"2026-12-09": [4.26, 4.38, 4.78, 4.92], "2026-12-10": [4.25, 4.36, 4.78, 4.93]}
+    ust = {"2026-12-09": [9, 9, 9], "2026-12-10": [4.36, 4.78, 4.93], "2026-12-11": [4.4, 4.8, None]}
+    assert U.fill_ust({}, old, ust) == {"2026-12-11": [None, 4.4, 4.8, None]}          # 有的不動，只補沒有的
+    assert U.fill_ust({"2026-12-11": [4.2, None, 4.81, 5.0]}, old, ust)["2026-12-11"] == [4.2, 4.4, 4.81, 5.0]
+    box = {"us_h15": old, "ust": ust}
+    monkeypatch.setattr(U.HD, "load", lambda k: dict(box.get(k) or {}))
+    got = {}
+    monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update(d) or len(d))
+    monkeypatch.setattr(U, "dbn_series", lambda p: (_ for _ in ()).throw(RuntimeError("轉載站壞了")))
+    with pytest.raises(RuntimeError):                          # 轉載站失敗：照樣補，但這一項不算抓好、下一班再試
+        U.h15()
+    assert list(got) == ["2026-12-11"]
+
+
 def test_no_new_source_after_total_time(daily, monkeypatch, capsys):
     m, ran, _ = daily
     monkeypatch.setattr(m, "TOTAL_S", -1)
@@ -93,6 +139,17 @@ def test_calendar_estimates_stop_after_two_nasdaq_failures():
     days = [date(2026, 12, 21) + timedelta(days=i) for i in range(4)]
     ev, log = C.fetch_events(days, get=get, pause=0)
     assert ev == [] and len(n) == C.NQ_BAD and any("不再試" in x for x in log)
+    n.clear()
+
+    def flaky(url):                                            # 一天好、一天壞：不是網站連不上，全部查完
+        if "nasdaq" not in url:
+            return b"[]"
+        n.append(url)
+        if len(n) % 2:
+            raise RuntimeError("GET 失敗")
+        return b"{}"
+    C.fetch_events(days, get=flaky, pause=0)
+    assert len(n) == len(days)
 
 
 def test_us_earnings_keep_yahoo_rows_when_nasdaq_is_down(tmp_path, monkeypatch):

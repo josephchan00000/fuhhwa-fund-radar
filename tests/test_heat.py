@@ -224,15 +224,17 @@ def test_filled_month_waits_for_closing_month_and_known_late_release():
 
 
 def test_late_info_daily_and_weekly():
-    """日、週資料停住（2026-12-22）：日資料 3 個交易日、週資料 8 個交易日沒有新的才算；中間隔幾天假日不算。"""
+    """日、週資料停住（2026-12-22）：日資料 LATE_D、週資料 LATE_W 個交易日沒有新的才算。
+    美國休市時台股頁的正常資料會晚 3 天、農曆年後的週資料晚 8 天，這兩種不可以標。"""
     from datetime import date, timedelta
     from arm.lab import heat as H
     cal = [d.isoformat() for d in (date(2026, 11, 2) + timedelta(days=i) for i in range(50)) if d.weekday() < 5]
     day = {d: 1.0 for d in cal}
     assert H.late_info(cal, day) is None
-    cut = {d: v for d, v in day.items() if d <= cal[-4]}
-    assert H.late_info(cal, cut) == (cal[-4], 3)
-    assert H.late_info(cal, {d: v for d, v in day.items() if d <= cal[-3]}) is None
+    assert H.LATE_D > 3 and H.LATE_W > 8
+    cut = {d: v for d, v in day.items() if d <= cal[-1 - H.LATE_D]}
+    assert H.late_info(cal, cut) == (cal[-1 - H.LATE_D], H.LATE_D)
+    assert H.late_info(cal, {d: v for d, v in day.items() if d <= cal[-H.LATE_D]}) is None
     wk = {d: 1.0 for d in cal[::5]}
     last = max(wk)
     n = len(cal) - 1 - cal.index(last)
@@ -240,4 +242,4 @@ def test_late_info_daily_and_weekly():
     old = {d: v for d, v in wk.items() if d <= cal[-1 - H.LATE_W]}
     assert H.late_info(cal, old) == (max(old), len(cal) - 1 - cal.index(max(old)))
     assert H.late_info(cal, {}) is None and H.late_info([], day) is None
-    assert H.late_info(cal, {**cut, cal[-1]: None}) == (cal[-4], 3)        # 空值不算有資料
+    assert H.late_info(cal, {**cut, cal[-1]: None}) == (cal[-1 - H.LATE_D], H.LATE_D)        # 空值不算有資料

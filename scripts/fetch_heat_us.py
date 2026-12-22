@@ -49,6 +49,7 @@ ADJ = [("us_rsp", "RSP", "2003-01-01"), ("us_spy", "SPY", "1993-01-01"),
 
 LIMIT_S = 60                         # 每天那一班：一個來源最多等這麼久（正常 0～3 秒）
 TOTAL_S = 380                        # 每天那一班：過了這麼久就不再開新的來源（workflow 的 timeout 是 420 秒）
+HARD_S = 405                         # 開了的也要在這之前結束（留時間寫檔）
 
 
 class TooLong(BaseException):
@@ -69,7 +70,7 @@ def run(name: str, fn, *a, limit: float | None = None, **kw) -> bool:
     old = signal.signal(signal.SIGALRM, _alarm) if limit else None
     try:
         if limit:
-            signal.setitimer(signal.ITIMER_REAL, limit)
+            signal.setitimer(signal.ITIMER_REAL, limit, 10)    # 之後每 10 秒再叫一次：第一次可能剛好在等平行請求收尾
         n = fn(*a, **kw)
         log(f"[heat-us] {name}: {n} 筆新增或改動（{time.time() - t0:.0f}s）")
         return True
@@ -105,10 +106,11 @@ def daily() -> None:
     late: list[str] = []
 
     def one(key: str, fn, *a, limit: float = LIMIT_S) -> bool:
-        if time.time() - t0 > TOTAL_S:
+        gone = time.time() - t0
+        if gone > TOTAL_S:
             late.append(key)
             return False
-        return run(key, fn, *a, limit=limit)
+        return run(key, fn, *a, limit=min(limit, HARD_S - gone))
 
     def once(key: str, fn, *a, force: bool = False, limit: float = LIMIT_S) -> None:  # 一天成功一次（force＝在等新月份的晚上班次）
         if st.get(key) == today and not force:
@@ -178,9 +180,9 @@ def daily() -> None:
     lppls_update()
     # 最慢的兩個排最後：都要跟很多個網址要資料，而且都會先問那斯達克網站要成分股
     from arm.lab import insider as INS                       # 成分股內部人買賣（S7）：一天一次、要 SEC_CONTACT_EMAIL
-    once("ins", INS.run, 150.0, limit=200)
-    left = lambda: max(30.0, min(240.0, TOTAL_S - (time.time() - t0)))  # noqa: E731 —— 剩多少時間就抓多少，抓到的才來得及存
-    once("fwd_us", lambda: F.update_us(budget_s=left()), limit=300)   # 美股成分股預估：一天一次（沒抓完下一輪續抓）
+    left = lambda most: max(20.0, min(most, TOTAL_S - (time.time() - t0)))  # noqa: E731 —— 剩多少時間就抓多少，抓到的才來得及存
+    once("ins", lambda: INS.run(left(150.0)), limit=200)
+    once("fwd_us", lambda: F.update_us(budget_s=left(240.0)), limit=300)   # 美股成分股預估：一天一次（沒抓完下一輪續抓）
     if late:
         log(f"[heat-us] ⚠ 已經 {time.time() - t0:.0f} 秒，這一班沒抓：{'、'.join(late)}（下一班再抓）")
 
