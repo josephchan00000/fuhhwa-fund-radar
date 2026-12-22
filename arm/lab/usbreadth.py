@@ -6,6 +6,7 @@
 每天記：上漲／下跌／平盤家數、上漲股與下跌股的成交金額（收盤 × 成交量，分割前後不變）、上漲點數與下跌點數
      （還原成當時的價格：收盤 × 之後的分割倍數）、有資料的成分股數、當天的成分股數。
 之後每天：Yahoo 報價（v7，一次 150 檔）取現在的成分股（維基百科清單）當天的漲跌（盤中不收）。
+漏掉的日子（那一天的班次都沒跑成）：fill_gaps() 用現在的成分股的日線補（報價只有最近一天，不補就永遠少那一天）。
 
   HD "us_breadth"：{日期: [上漲, 下跌, 平盤, 上漲成交金額, 下跌成交金額, 上漲點數, 下跌點數, 有資料檔數, 成分股數]}
 """
@@ -18,7 +19,7 @@ import time
 import urllib.parse
 from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import heatdata as HD
 from .market import log
@@ -26,6 +27,7 @@ from .market import log
 NAME = "us_breadth"
 SPANS_URL = "https://raw.githubusercontent.com/fja05680/sp500/master/sp500_ticker_start_end.csv"
 START = "1995-12-01"                 # 成分股名單 1996-01-02 起；前一個交易日的收盤要有
+FILL_BACK = 60                       # 只補這幾個日曆天內漏掉的
 MAX_GAP_DAYS = 7                     # 和前一筆收盤相隔超過一週（停牌、資料缺）就不算那一天
 COLS = ("adv", "dec", "unch", "upval", "dnval", "uppts", "dnpts", "n", "members")
 
@@ -123,8 +125,8 @@ def _get(url: str, timeout: int = 60) -> bytes:
     return hget(url, timeout=timeout)
 
 
-def fetch_hist(sym: str) -> tuple[str, dict]:
-    p1 = int(datetime.fromisoformat(START).replace(tzinfo=timezone.utc).timestamp())
+def fetch_hist(sym: str, start: str = START) -> tuple[str, dict]:
+    p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
            f"?period1={p1}&period2={int(time.time())}&interval=1d&events=split")
     for k in range(3):
@@ -202,6 +204,39 @@ def day_row(quotes: dict[str, dict], members: list[str], day: str) -> list | Non
 def members_now() -> list[str]:
     from . import fwdfetch as F
     return list(((F.load_us().get("const") or {}).get("spx")) or [])
+
+
+def missing_days(cal: dict, have: dict) -> list[str]:
+    """FILL_BACK 天內指數有收盤、漲跌家數沒有的交易日；最近一天不算（那天用報價補，見 daily）。"""
+    if not cal or not have:
+        return []
+    last = max(cal)
+    lo = max(min(have), (date.fromisoformat(last) - timedelta(days=FILL_BACK)).isoformat())
+    return sorted(d for d in cal if lo < d < last and d not in have)
+
+
+def fill_gaps(budget_s: float = 100, workers: int = 4, fetch=None) -> int:
+    """補漏掉的日子：現在的成分股的日線（約 500 個 Yahoo 請求）。有資料的不到九成就不寫（同 day_row）。回傳補了幾天。"""
+    have = HD.load(NAME)
+    miss = missing_days(HD.load("us_px_spx"), have)
+    mem = members_now() if miss else []
+    if len(mem) < 400:
+        return 0
+    t0 = time.time()
+    start = (date.fromisoformat(miss[0]) - timedelta(days=MAX_GAP_DAYS + 3)).isoformat()
+    fetch = fetch or fetch_hist
+
+    def one(s: str) -> tuple[str, dict]:
+        return fetch(s, start) if time.time() - t0 < budget_s else (s, {})
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        hist = {s: h for s, h in ex.map(one, mem) if h}
+    rows = aggregate([(s, start, None) for s in mem], hist, miss)
+    ok = {d: r for d, r in rows.items() if r[7] >= 0.9 * len(mem)}
+    log(f"[breadth-us] 補漏掉的 {len(miss)} 天（{miss[0]}～{miss[-1]}）：日線 {len(hist)}／{len(mem)} 檔、補上 {len(ok)} 天（{time.time() - t0:.0f}s）")
+    if ok:
+        HD.save(NAME, "sp500+yahoo", {**have, **ok})
+    return len(ok)
 
 
 def daily() -> int:

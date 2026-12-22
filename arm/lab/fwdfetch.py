@@ -24,7 +24,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
-from ..http import _CTX
+from ..http import _CTX, get_bytes
 from . import bubspec as BS
 from . import fwd as FW
 from . import heatdata as HD
@@ -398,6 +398,21 @@ def parse_sox(doc: dict) -> list[str]:
     return [_ysym(x["Symbol"]) for x in (doc.get("aaData") or []) if x.get("Symbol")]
 
 
+_NQ_DOWN: list[str] = []                               # 這一輪那斯達克網站連不上的原因（有＝後面不再試）
+
+
+def _nq_get(url: str, timeout: int = 45) -> bytes:
+    """api.nasdaq.com：只試一次、等得短；這一輪失敗過就直接放棄。2026-12-17 起它從 CI 的機器一直逾時，
+    照一般寫法（重試 2 次、每次 90～150 秒）一輪要等十幾分鐘，排在後面的來源全部沒抓到。"""
+    if _NQ_DOWN:
+        raise RuntimeError(f"這一輪已經連不上，不再試（{_NQ_DOWN[0]}）")
+    try:
+        return get_bytes(url, retries=1, timeout=timeout, use_cache=False, headers=NASDAQ_HDR)
+    except Exception as e:
+        _NQ_DOWN.append(str(e)[-80:])
+        raise
+
+
 def constituents(day: str) -> dict:
     """{"spx", "ixic", "ndx", "sox"}：代號清單（Yahoo 格式）；ixic＝那斯達克篩選器市值前 EST_NQ_TOP 大，另附 "nq_cap"＝篩選器全部市值合計。"""
     out: dict = {}
@@ -410,11 +425,11 @@ def constituents(day: str) -> dict:
     except Exception as e:                                    # noqa: BLE001
         log(f"[fwd] S&P 500 成分股 ✗ {type(e).__name__} {str(e)[:120]}")
     try:
-        out["ndx"] = [s for s, _ in parse_nq_rows(json.loads(_get(NQ_NDX, headers=NASDAQ_HDR, timeout=90).decode("utf-8")))]
+        out["ndx"] = [s for s, _ in parse_nq_rows(json.loads(_nq_get(NQ_NDX).decode("utf-8")))]
     except Exception as e:                                    # noqa: BLE001
         log(f"[fwd] 那斯達克 100 成分股 ✗ {type(e).__name__} {str(e)[:120]}")
     try:
-        rows = parse_nq_rows(json.loads(_get(NQ_SCREEN, headers=NASDAQ_HDR, timeout=150).decode("utf-8")))
+        rows = parse_nq_rows(json.loads(_nq_get(NQ_SCREEN, timeout=90).decode("utf-8")))
         rows = [r for r in rows if r[1]]
         rows.sort(key=lambda r: -r[1])
         out["ixic"] = [s for s, _ in rows[:BS.EST_NQ_TOP]]

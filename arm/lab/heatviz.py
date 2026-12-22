@@ -738,7 +738,7 @@ def sig_items(B: dict, V: dict) -> dict:
                       "band": S.band(it["heat"]) if it["heat"] is not None else None,
                       "pos": HP.pos_line(k, pos) if pos else "",
                       "dv": HP.acc_label(k, dv) if dv and k in HP.DLABEL else "",
-                      "why": (HP.stale_txt(it["stale"]) if it.get("stale") else
+                      "why": (HP.held_txt(it) if HP.held_txt(it) else
                               "用美國 VIX 的排名代替，不算進分數" if it["proxy"] else
                               (it.get("outwhy") or it["why"] or "")),
                       "u": S.IND[S.KEYS.index(k)][3], "dec": HP.DEC.get(k, 2), "hot": it["hot"], "sp": sp(B["heat"][k])}
@@ -1586,8 +1586,8 @@ def item_tpl(it: dict, d: str, L: dict, V: dict) -> str:
     share = "" if it["share"] is None else f'佔{_e(dname)} {it["share"]:.0f}%'
     wk = "" if h is None or it["ago"] is None else f'・上週 {HP.n0(it["ago"])}'
     why = ""
-    if it.get("stale"):
-        why = f'<p class="warn">{_e(HP.stale_txt(it["stale"]))}。</p>'
+    if HP.held_txt(it):
+        why = f'<p class="warn">{_e(HP.held_txt(it))}。</p>'
     elif it["proxy"]:
         why = '<p class="warn">用美國 VIX 的排名代替，不算進分數。</p>'
     elif it.get("outwhy"):

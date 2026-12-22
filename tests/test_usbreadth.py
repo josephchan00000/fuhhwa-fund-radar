@@ -64,3 +64,46 @@ def test_parse_quotes():
     q = U.parse_quotes(doc)
     assert set(q) == {"AAPL"} and q["AAPL"]["chg"] == pytest.approx(1.5) and q["AAPL"]["st"] == "POST"
     assert q["AAPL"]["t"] == "2026-10-20"                                   # 美東 10/20 16:00
+
+
+# ── 漏掉的日子補回來（2026-12-22：報價只有最近一天，漏跑的那幾天永遠補不到）──────────────────
+
+def _gap_env(monkeypatch, have, cal, n=500):
+    box = {"us_breadth": dict(have), "us_px_spx": {d: 1.0 for d in cal}}
+    monkeypatch.setattr(U.HD, "load", lambda k: dict(box.get(k) or {}))
+    monkeypatch.setattr(U.HD, "save", lambda k, src, d: box.__setitem__(k, dict(d)) or True)
+    monkeypatch.setattr(U, "members_now", lambda: [f"S{i}" for i in range(n)])
+    return box
+
+
+def test_missing_days_skip_latest_and_old_ones():
+    cal = {d: 1.0 for d in ("2026-08-03", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21")}
+    have = {"2026-07-31": [1], "2026-12-15": [1], "2026-12-16": [1]}
+    assert U.missing_days(cal, have) == ["2026-12-17", "2026-12-18"]      # 最近一天用報價補；60 天以前的不補
+    assert U.missing_days({}, have) == [] and U.missing_days(cal, {}) == []
+
+
+def test_fill_gaps_adds_only_missing_days(monkeypatch):
+    cal = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    old = [300, 200, 0, 1, 1, 1.0, 1.0, 500, 500]
+    box = _gap_env(monkeypatch, {"2026-12-15": old, "2026-12-16": old}, cal)
+    seen = []
+
+    def fetch(s, start):
+        seen.append(start)
+        up = int(s[1:]) < 400                                              # 400 漲、100 跌
+        return s, {d: (10.0 + (i if up else -i) * 0.1, 100.0, 1.0) for i, d in enumerate(cal)}
+    assert U.fill_gaps(fetch=fetch) == 2
+    b = box["us_breadth"]
+    assert sorted(b) == cal[:4] and b["2026-12-16"] == old                 # 有的不動、最近一天不碰
+    assert b["2026-12-17"][:3] == [400, 100, 0] and b["2026-12-17"][7:] == [500, 500]
+    assert set(seen) == {"2026-12-07"}                                     # 只要近期的日線
+
+
+def test_fill_gaps_writes_nothing_when_thin_or_out_of_time(monkeypatch):
+    cal = ["2026-12-16", "2026-12-17", "2026-12-18"]
+    h = {d: (10.0 + i, 1.0, 1.0) for i, d in enumerate(cal)}
+    box = _gap_env(monkeypatch, {"2026-12-16": [1]}, cal)
+    assert U.fill_gaps(fetch=lambda s, a: (s, h if int(s[1:]) < 400 else {})) == 0   # 八成有資料：不寫
+    assert U.fill_gaps(budget_s=-1, fetch=lambda s, a: (s, h)) == 0                  # 時間到：不寫
+    assert box["us_breadth"] == {"2026-12-16": [1]}
