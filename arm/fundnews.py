@@ -132,12 +132,10 @@ _RSS_HTML = re.compile(r"<[^>]+>")
 PTT_BASE = "https://www.ptt.cc"
 # 2026-08-07 使用者需求：股票板之外也要找基金板（Fund 板基金討論密度高）
 PTT_BOARDS = ("Stock", "Fund")
-PTT_INDEX = PTT_BASE + "/bbs/{board}/index{n}.html"
+PTT_SEARCH = PTT_BASE + "/bbs/{board}/search?q={q}"
 _PTT_ENT = re.compile(r'<div class="r-ent">(.*?)</div>\s*</div>', re.S)
 _PTT_TITLE = re.compile(r'<div class="title">\s*(?:<a href="([^"]+)">(.*?)</a>)?', re.S)
 _PTT_PUSH = re.compile(r'<div class="nrec">(?:<span[^>]*>(.*?)</span>)?', re.S)
-_PTT_DATE = re.compile(r'<div class="date">\s*(.*?)\s*</div>', re.S)
-_PTT_PREV = re.compile(r'href="/bbs/\w+/index(\d+)\.html"[^>]*>.*?上頁', re.S)
 
 
 def base_name(name: str | None) -> str:
@@ -327,6 +325,7 @@ def merge_news(*lists: list[dict], limit: int = BRAND_LIMIT) -> list[dict]:
 SEEN_OUT = ROOT / "data" / "fund_news_seen.json"
 VERIFY_BUDGET = 24       # 每輪最多解幾篇原文（台帳沒驗過的新項目才消耗；容器端網路被擋＝0 成本；
                          # 2026-08-12 產品層加入後項目變多，16→24）
+VERIFY_TRIES = 3         # 解不到原文網址的，最多試幾輪
 SEEN_KEEP_DAYS = 60      # 台帳條目最後一次見到後保留天數（涵蓋反覆重貼週期，防無限膨脹）
 
 
@@ -384,12 +383,14 @@ def date_verify(items: list[dict], seen: dict, state: dict, *,
                 and "news.google.com" in (i.get("url") or ""):
             state["budget"] = state["budget"] - 1
             real, pub = verifier(i.get("url") or "")
-            ent["v"] = pub.isoformat() if pub else ""
+            ent["n"] = ent.get("n", 0) + 1
+            if real or ent["n"] >= VERIFY_TRIES:     # 連原文網址都沒解到＝沒查成，下一輪再試（最多 VERIFY_TRIES 次）
+                ent["v"] = pub.isoformat() if pub else ""
             if real:
                 ent["u"] = real
             print(f"[fundnews] 驗刊出日:「{k}」pubDate={claimed:%m-%d} → "
                   + (f"實際 {pub:%Y-%m-%d}" if pub else "查無日期（沿用 pubDate）"))
-        vd = _from_iso(ent.get("v") or "")
+        vd = _from_iso(ent.get("v") or "") or gnews._date_from_url(ent.get("u") or "")
         eff = min([earliest] + [d for d in [vd] if d])
         ent["pub"], ent["seen"] = earliest.isoformat(), now.isoformat()
         seen[k] = ent
@@ -402,6 +403,8 @@ def date_verify(items: list[dict], seen: dict, state: dict, *,
                  "datetime": eff.astimezone(TW_TZ).isoformat()}
         if ent.get("u"):
             i = {**i, "url": ent["u"]}
+            if _JUNK_URL.search(ent["u"]):           # 清理時還是 Google 轉址、看不出是報價頁，換成原文網址才認得出來
+                continue
         out.append(i)
     return out
 
@@ -549,38 +552,45 @@ def fundhot_ok(title: str) -> bool:
     return not _FUNDHOT_SITE_POST.search(t)
 
 
-def fetch_ptt(pages: int = 3, boards: tuple[str, ...] = PTT_BOARDS) -> list[dict]:
-    """PTT 股票板＋基金板近幾頁標題，留與復華相關者（2026-08-07 使用者需求：
-    「也找股票版不要只找基金版」→ 兩板都抓）。單板被擋／網路失敗該板回空、
-    不互相牽連（誠實降級）；跨板轉錄同文以網址去重；項目帶 board 供渲染標板名。"""
+def _ptt_day(url: str) -> datetime | None:
+    """PTT 文章網址裡就有發文時間（/M.1734567890.A.XXX.html）。"""
+    m = re.search(r"/M\.(\d{9,10})\.", url or "")
+    return datetime.fromtimestamp(int(m.group(1)), TW_TZ) if m else None
+
+
+def fetch_ptt(days: int = WINDOW_DAYS, boards: tuple[str, ...] = PTT_BOARDS) -> list[dict]:
+    """PTT 股票板＋基金板用站內搜尋找和復華相關的文章（2026-08-07 使用者：「也找股票版不要只找基金版」）。
+    查品牌詞（兩板）與自家 ETF 代碼（股票板；基金板的討論不寫代碼），每次一頁＝最新 20 篇，只留近 days 天。
+
+    2026-12-23 由「各板最新 3 頁」改：股票板 3 頁只有半天的量，11/02、11/17 那幾篇都要剛好那幾小時抓到才看得到。
+    單次查詢失敗只少那一個查詢；整個平台沒拿到東西時由 _carry_social 沿用還在時窗內的。"""
     out: list[dict] = []
     seen: set[str] = set()
+    now, bad, n = datetime.now(TW_TZ), 0, 0
     for board in boards:
-        url = f"{PTT_BASE}/bbs/{board}/index.html"
-        for _ in range(max(1, pages)):
+        for q in [*BRAND_TERMS, *(_fh_codes() if board == "Stock" else ())]:
+            n += 1
             try:
-                html = get_bytes(url, cache_ttl=1800,
+                html = get_bytes(PTT_SEARCH.format(board=board, q=urllib.parse.quote(q)), cache_ttl=1800,
                                  headers={"Cookie": "over18=1"}).decode("utf-8", "ignore")
-            except Exception as e:               # 靜默 break 會讓「被擋」與「查無相關
-                print(f"[ptt] {board} 板抓取失敗: {e}")   # 討論」在日誌上長得一模一樣
-                break
+            except Exception as e:               # 靜默會讓「被擋」與「查無討論」在日誌上長得一模一樣
+                bad += 1
+                print(f"[ptt] {board} 板搜尋「{q}」失敗: {e}")
+                continue
             for blk in _PTT_ENT.findall(html):
                 mt = _PTT_TITLE.search(blk)
                 if not mt or not mt.group(2):
                     continue
                 title = re.sub(r"<[^>]+>", "", mt.group(2)).strip()
-                if not ptt_relevant(title) or mt.group(1) in seen:
+                at = _ptt_day(mt.group(1))
+                if not ptt_relevant(title) or mt.group(1) in seen or not at or now - at > timedelta(days=days):
                     continue
                 seen.add(mt.group(1))
                 push = (_PTT_PUSH.search(blk) or [None, ""]).group(1) or ""
-                date = (_PTT_DATE.search(blk) or [None, ""]).group(1) or ""
                 out.append({"platform": "ptt", "board": board, "title": title,
-                            "url": PTT_BASE + mt.group(1), "date": date.strip(),
+                            "url": PTT_BASE + mt.group(1), "date": at.strftime("%Y-%m-%d"),
                             "push": _ptt_reach(push)})
-            mp = _PTT_PREV.search(html)
-            if not mp:
-                break
-            url = PTT_INDEX.format(board=board, n=mp.group(1))
+    print(f"[ptt] 站內搜尋 {n} 次（失敗 {bad}），近 {days} 天相關 {len(out)} 篇")
     out.sort(key=lambda x: x["push"], reverse=True)
     return out
 
@@ -946,6 +956,23 @@ def _is_japanese(text: str) -> bool:
     return bool(_KANA_RE.search(text or ""))
 
 
+def _is_simplified(text: str) -> bool:
+    """簡體中文標題＝非台灣受眾（2026-08-17 使用者：只要台灣的）。Big5 沒有、GB2312 有的字＝簡體字；
+    台灣標題偶爾也寫「没、温」，三個以上不同的字才算。"""
+    n = set()
+    for ch in text or "":
+        if "一" <= ch <= "鿿":
+            try:
+                ch.encode("cp950")
+            except UnicodeEncodeError:
+                try:
+                    ch.encode("gb2312")
+                    n.add(ch)
+                except UnicodeEncodeError:
+                    pass
+    return len(n) >= 3
+
+
 def _code_hit(text: str, codes: tuple[str, ...] | None = None) -> bool:
     """ETF 代碼是否以「獨立詞」出現（預設查自家代碼）。防呆（2026-08-06 實戰誤收）：
     日文單字卡影片標題帶課號「L#00929」被純子字串比對誤判——代碼前後不得緊貼英數，
@@ -966,7 +993,7 @@ def yt_relevant(title: str, desc: str = "") -> bool:
     （查詢會回同名他牌/無關影片）；負面司法題材同 PTT 排除。
     純代碼命中（無品牌詞）另須含漢字——00929 這種五碼數字在全外語影片裡多半是編號。"""
     text = f"{title} {desc}"
-    if is_negative_title(title) or _is_japanese(title):
+    if is_negative_title(title) or _is_japanese(title) or _is_simplified(title):
         return False
     if _brand_hit(text):
         return True
@@ -1005,7 +1032,7 @@ def yt_peer_relevant(title: str, desc: str = "") -> bool:
     text = f"{title} {desc}"
     if is_negative_title(title) or _brand_hit(text) or _code_hit(text):
         return False
-    if not _has_cjk(title) or _is_japanese(title):
+    if not _has_cjk(title) or _is_japanese(title) or _is_simplified(title):
         return False
     if _code_hit(text, _peer_codes()):
         return True
@@ -1172,6 +1199,9 @@ def _pl_docs(data: dict, after_iso: str) -> dict:
     return {"items": items}
 
 
+YT_FAILED: set[str] = set()     # 這次整層搜尋都失敗的層（"相關"／"熱門"；配額用完最常見）→ _carry_social 沿用那一層
+
+
 def fetch_youtube(days: int = WINDOW_DAYS) -> list[dict]:
     """三層 YouTube 清單（2026-08-06 使用者規劃；2026-08-14 第三層擴編）。
     無金鑰／被擋回 []（誠實降級，不影響 PTT）：
@@ -1183,6 +1213,7 @@ def fetch_youtube(days: int = WINDOW_DAYS) -> list[dict]:
     三層共用 seen 去重（官方優先），各層失敗不互相牽連。"""
     from datetime import timezone
 
+    YT_FAILED.clear()
     key = _yt_key()
     if not key:
         return []
@@ -1225,6 +1256,7 @@ def fetch_youtube(days: int = WINDOW_DAYS) -> list[dict]:
             except Exception as e:
                 err = f"{type(e).__name__}: {str(e)[:120]}"
         if err and not out:
+            YT_FAILED.add(label)
             print(f"[fundnews] YouTube {label}層搜尋全數失敗（{err}）"
                   "——常見原因＝日配額耗盡（403 quotaExceeded，台北 15~16 時重置）")
         elif err:
@@ -1330,9 +1362,11 @@ def assemble(funds: list[dict], days: int = WINDOW_DAYS) -> dict:
                   "＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
         "brand": brand,
         "funds": groups,
-        "social": fetch_ptt() + fetch_fundhot(days) + fetch_youtube(days),
+        "social": fetch_ptt(days) + fetch_fundhot(days) + fetch_youtube(days),
     }
     doc["highlights"] = auto_highlights(doc)
+    if YT_FAILED:
+        doc["_yfail"] = sorted(YT_FAILED)
     if gnews.FAILS > f0:
         nfail = sum(1 for g in groups if g.get("_gfail")) + int(brand_fail)
         print(f"[fundnews] Google 新聞 {gnews.FAILS - f0} 次查詢出錯，"
@@ -1352,7 +1386,7 @@ def is_empty(doc: dict | None) -> bool:
 
 def _social_in_window(s: dict, cutoff: str) -> bool:
     """社群項目是否還在時窗內（_carry_social 沿用判準）：ISO 日期照日期比；PTT 短日期
-    無年份、不做窗檢（隨下次成功抓取整批汰換）；**無日期者改比首見日**——沒有這條，
+    無年份、不做窗檢（2026-12-23 前的舊落檔；之後 PTT 也寫完整日期）；**無日期者改比首見日**——沒有這條，
     強基金新站列表頁那種無日期項目會永遠豁免窗檢、來源掛掉時原地凍結（2026-09-01）。
     連首見日都沒有的舊落檔項目 fail-open 留著，下次 save 就會被 _stamp_first_seen 補上。"""
     d = s.get("date") or ""
@@ -1383,8 +1417,11 @@ def _carry_social(doc: dict, prev: dict | None) -> None:
     2026-08-07 踩坑：push 觸發的 CI 用了舊分支的 daily.yml（無 YOUTUBE_API_KEY env），
     fetch_youtube 回 []，整份防呆只看 brand/funds/social「全空」——品牌新聞有抓到就照樣
     落檔，把前日 7 則社群洗成 0。平台判定同 auto_highlights（platform 缺值視為 ptt）；
-    ISO 日期項目出 window_days 窗即不再沿用（PTT 短日期格式無年份、不做窗檢，
-    其項目本就隨下次成功抓取整批汰換）。"""
+    出 window_days 窗即不再沿用。
+
+    YouTube 再細一層（2026-12-23）：搜尋配額用完、官方頻道照樣抓得到時清單不是全空，15 支會剩 2 支
+    → 整層搜尋都失敗的那一層（_yfail）也沿用既有項目。標記在這裡拿掉、不入檔。"""
+    yfail = doc.pop("_yfail", None) or []
     old = (prev or {}).get("social") or []
     if not old:
         return
@@ -1405,6 +1442,15 @@ def _carry_social(doc: dict, prev: dict | None) -> None:
             print(f"[fundnews] 社群 {p} 本次全空、沿用既有 {len(keep)} 則"
                   f"（來源異常≠查無討論）")
             carried += keep
+    if any(plat(s) == "youtube" for s in cur):
+        have = {_yt_vid(s.get("url") or "") for s in cur}
+        for label in yfail:
+            keep = [s for s in old if plat(s) == "youtube" and not s.get("official")
+                    and bool(s.get("peer")) == (label == "熱門") and _social_in_window(s, cutoff)
+                    and _yt_vid(s.get("url") or "") not in have]
+            if keep:
+                print(f"[fundnews] YouTube {label}層這次搜尋全失敗、沿用既有 {len(keep)} 支")
+                carried += keep
     if carried:
         doc["social"] = cur + carried
         doc["highlights"] = auto_highlights(doc)
@@ -1469,7 +1515,7 @@ def _social_ok(s: dict) -> bool:
     """社群項目讀取端防呆（sanitize 用）：負面題材全平台濾；YouTube 另擋
     ①指名黑名單 YT_BLOCK_IDS、②非官方且標題無漢字（可蘭經朗誦《Ep - 00929》型
     誤收）、③非官方且標題帶假名（日文財經影片「米国高配当株ETF」型誤收，2026-08-17）
-    ——舊落檔與 _carry_social 沿用款不必等重抓即消失。"""
+    、④非官方且標題是簡體中文（2026-12-23）——舊落檔與 _carry_social 沿用款不必等重抓即消失。"""
     if is_negative_title(s.get("title") or ""):
         return False
     if (s.get("platform") or "") != "youtube":
@@ -1477,7 +1523,7 @@ def _social_ok(s: dict) -> bool:
     if _yt_vid(s.get("url") or "") in YT_BLOCK_IDS:
         return False
     t = s.get("title") or ""
-    return bool(s.get("official")) or (_has_cjk(t) and not _is_japanese(t))
+    return bool(s.get("official")) or (_has_cjk(t) and not _is_japanese(t) and not _is_simplified(t))
 
 
 def sanitize(doc: dict | None) -> dict | None:

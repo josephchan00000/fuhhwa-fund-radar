@@ -94,7 +94,8 @@ def _check_cards(path: Path, date: str) -> list[str]:
 # 08-04 那批查證過程句式。加項時保持「決定性字樣」原則，勿加會誤傷一般新聞用語的詞。
 _PROCESS_RE = re.compile(
     r"官方落檔|本機落檔|series\.[a-z_]+|macro_chips|[a-z_]+\.json|"
-    r"未取得兩[個項]?獨立來源|一律不列數字|依內規|見資料侷限")
+    r"未取得(?:兩[個項家]?(?:獨立|主流)?(?:來源|媒體)|一致|可核對)|各(?:來源|家)口徑不一|截至查證時|無官方口徑|"
+    r"一律不列數字|依內規|[見詳]資料侷限")
 
 
 def _check_process_language(md: str, rel: str) -> list[str]:

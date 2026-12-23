@@ -263,5 +263,5 @@ def verify_published(url: str, *, timeout: int = 12) -> tuple[str | None, dateti
         page = _get_text(real, timeout)
     except Exception as e:
         print(f"[gnews] 原文頁抓取失敗 {real[:60]}: {type(e).__name__}")
-        return real, None
+        return real, _date_from_url(real)            # 頁面打不開，網址裡常有日期（2026-12-23：11 則這樣漏掉）
     return real, published_from_html(page, real)

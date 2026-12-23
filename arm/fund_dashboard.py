@@ -463,14 +463,15 @@ def _new_etf_chip() -> str:
       · 申請中（審查未過）在資料層就進 pipeline 欄、不在 items——**不進本警示章**，
         但自 2026-08-28 起於「即將登場」區以「已送件・審查中」精簡列展示（純展示、
         不登錄不逼補，見 _applied_row）。
-    無缺口／無檔＝不顯示。"""
+    募集頁連續幾天沒讀到＝沿用舊名單，另掛一顆說明停在哪一天。無缺口／無檔＝不顯示。"""
     doc = etfdiscover.load_gap()
     items = doc.get("items") or []
-    if not items:
-        return ""
+    parts = []
+    old = etfdiscover.offer_stale(doc)
+    if old:
+        parts.append(f'<span class="chip fresh warn"><b>新基金募集頁</b>　⚠ {int(old[5:7])}/{int(old[8:10])} 之後沒抓到</span>')
     listed = [i for i in items if i.get("kind") == "listed"]
     offering = [i for i in items if i.get("kind") != "listed"]
-    parts = []
     if listed:
         names = "、".join(
             _esc(" ".join(x for x in (i.get("code"), i.get("name")) if x)) or "？"
