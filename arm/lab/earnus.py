@@ -306,6 +306,8 @@ def company(c: str, raw: dict, nq: dict, sq: str, now_et: str) -> dict:
     r["ni_ly"] = ni_ly
     r["suspect"] = bool((r["rev_yoy"] or 0) >= S.SUSPECT_REV and ni is not None and ni < 0 < (ni_ly or 0))
     r["rev8"] = [[k2, rev_yoy(*pair(raw, k2, "rev", srcs)[:2])] for k2 in quarters(raw, end)]
+    while len(r["rev8"]) > 1 and r["rev8"][0][1] is None:       # 剛上市的公司：前面還沒有去年同季可以比的季不列
+        r["rev8"].pop(0)
     r["react"] = react((raw.get("ev") or {}).get(end), x.get("rt"))
     return r
 

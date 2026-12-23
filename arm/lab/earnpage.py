@@ -378,7 +378,7 @@ def us_card(c: str, r: dict) -> str:
         rv += f'；分析師看的營收口徑不同，是 {_usd(r["rev_a"])}'
     lines.append(f'<div class="ern-ln">{rv}</div>')
     px = r.get("px1m")
-    lines.append(f'<div class="ern-sp"><span>營收年增 8 季</span>{_spark([x[1] for x in r.get("rev8") or []])}</div>'
+    lines.append(f'<div class="ern-sp"><span>營收年增 {len(r.get("rev8") or []) or 8} 季</span>{_spark([x[1] for x in r.get("rev8") or []])}</div>'
                  + (f'<div class="ern-ln">財報後股價（{_md(rx["f"])} 收盤 → {_md(rx["t"])} 收盤）<b class="{_cls(rx["p"])}">{_p(rx["p"])}</b>；'
                     if rx else '<div class="ern-ln">財報後股價：隔天還沒收盤；')
                  + f'近 1 個月股價 <b class="{_cls(px)}">{_p(px)}</b></div>')

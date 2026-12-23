@@ -342,3 +342,11 @@ def test_page_us_pane_and_switch():
     only = P.block(tw)                                                    # 沒有美股：只有台股、沒有切換
     assert 'class="ern-mkt"' not in only and 'data-m="tw"' in only
     assert "querySelectorAll('.ern-pane')" in P.JS and "ernMk" in P.JS
+
+
+def test_new_listing_has_no_empty_quarters_in_front():
+    X = "Revenues"
+    raw = {"q": {"2026-06-30": {"rt": "2026-08-01T16:05", "rev": 12}, "2026-09-30": {"rt": "2026-11-01T16:05", "rev": 15}},
+           "sec": {"rev": {X: {"2025-09-30": 9, "2025-12-31": 9, "2026-06-30": 12, "2026-09-30": 15}}, "ni": {}, "ly": {X: {"2026-06-30": 8, "2026-09-30": 9}}}}
+    r = E.company("NEW", raw, {}, "2026-09-30", "2026-11-19T20:00")
+    assert r["rev8"] == [["2026-06-30", 50.0], ["2026-09-30", 66.7]]
