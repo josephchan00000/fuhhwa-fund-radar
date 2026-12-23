@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-23 15:40",
+ "as_of": "2026-12-24 01:05",
  "source": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule；https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=20270101&response=json",
  "years": {
   "2026": {
@@ -24,7 +24,6 @@
   },
   "2027": {
    "2027-01-01": "中華民國開國紀念日",
-   "2027-02-01": "農曆春節前最後交易日",
    "2027-02-02": "市場無交易，僅辦理結算交割作業。",
    "2027-02-03": "市場無交易，僅辦理結算交割作業。",
    "2027-02-04": "農曆除夕及春節",
