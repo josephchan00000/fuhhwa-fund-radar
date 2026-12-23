@@ -224,6 +224,10 @@ def levels(raw: dict, end: str, key: str, srcs: list | None = None, n: int = 12)
     main = next((d for s, d, ly in srcs if s == src and _at(d, end) == a and (b is None or (_at(d, _ago(end)) if ly is None else _at(ly, end)) == b)), None)
     if a is None or main is None:
         return []
+    if key == "ni" and src != "sec":                           # Yahoo 分析師口徑的淨利有時是調整後的（AVAV 2026-04 +0.63 億，財報是 −0.24 億）：財報口徑優先，
+        # 另一個數字給個股卡用 EPS × 股數挑（card_q 的「另一個淨利」；AVAV 2026-01 反過來是分析師口徑對）
+        yts, ych = srcs[1][1], srcs[2][1]
+        return [(k, v if (v := _at(yts, k)) is not None else _at(ych, k)) for k in quarters(raw, end, n)]
 
     def same(s: str, d: dict, k: str) -> bool:
         r = sorted((e, v, x) for e, v in d.items() if v is not None and (x := _at(main, e)) is not None)
@@ -240,17 +244,20 @@ def levels(raw: dict, end: str, key: str, srcs: list | None = None, n: int = 12)
 
 
 def card_q(raw: dict, end: str, srcs: list) -> list[list]:
-    """給個股卡的近 12 季（uscardpage.align；財報分頁不用）：[期末日, 營收, 營收年增 %, 淨利, 去年同季淨利, 公布日, 重編]。
+    """給個股卡的近 12 季（uscardpage.align；財報分頁不用）：[期末日, 營收, 營收年增 %, 淨利, 去年同季淨利, 公布日, 重編, 另一個淨利]。
+    另一個淨利＝證監會沒有、Yahoo 兩種口徑又差 2% 以上的那一季，分析師口徑的那個（沒有這種情況＝None）。
     重編＝1：證監會那一條前後季都有、只少這一季＝那一年的全年在年報裡重編過、減出來的第四季不可靠（_own 不收；BAC 2025、CRWD 2026-01），
     季報摘要存的第一次公布的那個數字不能用。"""
     ni, sec = dict(levels(raw, end, "ni")), (raw.get("sec") or {}).get("ni") or {}
     lyn = ((raw.get("sec") or {}).get("ly") or {}).get("ni") or {}
+    ych = _main_q(raw, "ni")
     out = []
     ks = quarters(raw, end, 12)
     for i, (k, rev) in enumerate(levels(raw, end, "rev", srcs)):
         redo = 0 < i < len(ks) - 1 and _at(sec, k) is None and _at(sec, ks[i - 1]) is not None and _at(sec, ks[i + 1]) is not None
         rt = _at({e: v.get("rt") for e, v in (raw.get("q") or {}).items()}, k)
-        out.append([k, rev, rev_yoy(*pair(raw, k, "rev", srcs)[:2]), _at(ni, k), _at(lyn, k), str(rt)[:10] if rt else None, int(redo)])
+        out.append([k, rev, rev_yoy(*pair(raw, k, "rev", srcs)[:2]), _at(ni, k), _at(lyn, k), str(rt)[:10] if rt else None, int(redo),
+                    n2 if _at(sec, k) is None and (n1 := _at(ni, k)) and (n2 := _at(ych, k)) and abs(n2 / n1 - 1) > 0.02 else None])
     return out
 
 

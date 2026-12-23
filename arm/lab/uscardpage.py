@@ -529,7 +529,7 @@ def align(F: dict | None, er: dict | None) -> dict | None:
     q12 = er.get("q12") or []
     ov = [(x[1] / 1e6, t[2]) for x in q12 if x[1] and (t := at(_d(x[0]))) and t[2]]          # 摘要的營收和這一條重疊的幾季都差不多＝同一個口徑
     same = bool(ov) and all(abs(b / a - 1) <= EU.LV_TOL["rev"] for a, b in ov if a)
-    for e, rev, y, ni, nly, rt, redo in q12:
+    for e, rev, y, ni, nly, rt, redo, *n2 in q12:
         t = at(_d(e))
         if t is None:
             if rev is None and ni is None:
@@ -540,6 +540,9 @@ def align(F: dict | None, er: dict | None) -> dict | None:
         if redo:
             _restated(q, q.index(t), ni, {x[0]: x[4] for x in q12})
         elif t[5] is None:
+            n = min((x for x in F.get("sh") or [] if abs((_d(x[0]) - _d(t[0])).days) <= 75), key=lambda x: abs((_d(x[0]) - _d(t[0])).days), default=None)
+            if n2 and n2[0] and t[6] and n:                    # Yahoo 兩種口徑不一樣（AVAV）：挑和申報的 EPS × 封面股數比較合的那個
+                ni = min((ni, n2[0]), key=lambda v: abs(v / 1e6 - t[6] * n[2]))
             t[5] = m(ni)
         t[9] = m(nly) if t[9] is None and nly is not None else t[9]
         chg = redo or rev is None or not t[2] or abs(rev / 1e6 / t[2] - 1) > 0.005

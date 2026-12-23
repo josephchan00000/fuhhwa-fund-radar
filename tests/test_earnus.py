@@ -382,3 +382,10 @@ def test_currency_of_companies_not_in_dollars(tmp_path):
     assert E.currencies(tmp_path) == {"SPOT": "EUR"}
     from arm.lab import earnpage as EP
     assert EP._usd(4969e6, "EUR") == "49.7 億歐元" and EP._usd(4969e6) == "49.7 億美元"
+
+
+def test_card_net_income_prefers_reported_over_adjusted():
+    """證監會那邊沒有淨利的公司（AVAV）：Yahoo 財報口徑優先，分析師口徑（調整後）只補財報口徑沒有的那一季。"""
+    raw = {"q": {"2026-04-30": {"rt": "2026-06-24T16:05", "ea": 1, "ni": 63e6}, "2026-10-31": {"rt": "2026-12-08T16:05", "ea": 1, "ni": 12.8e6}},
+           "ts": {"2026-01-31": {"ni": -243.8e6}, "2026-04-30": {"ni": -24.1e6}}}
+    assert [v for _, v in E.levels(raw, "2026-10-31", "ni")] == [-243.8e6, -24.1e6, 12.8e6]

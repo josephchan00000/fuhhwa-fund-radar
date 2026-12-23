@@ -587,3 +587,11 @@ def test_same_company_same_numbers_in_every_peer_table():
 
 def test_high_date_shows_year_when_not_this_year():
     assert UCP._ymd("2025-12-23", "2026-12-23") == "2025/12/23" and UCP._ymd("2026-07-28", "2026-12-23") == "7/28"
+
+
+def test_net_income_source_is_checked_against_eps():
+    """AVAV：Yahoo 兩種口徑各錯一季，用申報的 EPS × 封面股數挑。"""
+    F = {"q": [_q("2026-01-31", 408.0, None, -3.15), _q("2026-04-30", 641.6, None, -0.46), _q("2026-07-31", 480.0, None, -0.1)], "sh": [["2026-03-04", "2026-03-11", 50.0], ["2026-06-20", "2026-06-29", 50.8]]}
+    q12 = [["2026-01-31", 408e6, None, -243.8e6, None, None, 0, -156.6e6], ["2026-04-30", 641.6e6, None, -24.1e6, None, None, 0, 63.2e6], ["2026-07-31", 480e6, 1.0, -5.1e6, None, None, 0, None]]
+    A = UCP.align(F, {"in": True, "end": "2026-07-31", "rt": "2026-09-09", "rev": 480e6, "rev_yoy": 1.0, "q12": q12})
+    assert [r[5] for r in A["q"]] == [-156.6, -24.1, -5.1]
