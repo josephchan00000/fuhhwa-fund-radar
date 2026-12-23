@@ -105,6 +105,9 @@ def plan_rows(bundle: dict | None) -> list[dict]:
             row.update({"perf": f"年化 {_pc((s['plan'].get('cagr') or 0) * 100)}", "ref": f"一直抱著 {_pc((s['hold'].get('cagr') or 0) * 100)}",
                         "mdd": _pc(s["plan"]["mdd"] * 100, 0), "mddr": _pc(s["hold"]["mdd"] * 100, 0),
                         "sub": f"{s['a'][:4]} 年起 100 萬變 {_wan(s['plan']['m'])}（一直抱著 {_wan(s['hold']['m'])}）"})
+            G = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
+            if G:                                         # 新飆股那一半運氣影響大：寫範圍（boomrange）
+                row.update({"perf": f"年化 {G['yr']}", "mdd": f"約 {G['mdd']}", "sub": f"{s['a'][:4]} 年起，中間 {G['mid']}；" + row["sub"].split(" 年起 ", 1)[1]})
         N = nows.get(mk)
         if N:
             sw = CPG.stock_w(mk, N, stk if mk == "tw" else None, qm if mk != "tw" else None)[1]

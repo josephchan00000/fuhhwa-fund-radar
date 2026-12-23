@@ -274,7 +274,8 @@ def core_data(dirpath: Path | None = None, record: bool = True) -> dict:
         fw = {mk: CO.forward(mk, L) for mk in CO.S.MARKETS}
     except Exception as e:                                # noqa: BLE001
         print(f"[交易計畫] 前瞻紀錄算不出來：{type(e).__name__}: {e}")
-    return {"R": CO.load(), "now": now, "stk": stk, "fw": fw, "qm": qm}
+    from . import boomrange as BR                         # 台股計畫的數字用 100 次裡排中間的那一次
+    return {"R": BR.mid(CO.load()), "now": now, "stk": stk, "fw": fw, "qm": qm}
 
 
 def practice() -> dict:

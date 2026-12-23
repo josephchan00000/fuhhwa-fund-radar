@@ -390,7 +390,10 @@ def past_cmp_adv(b: dict, held: list[dict]) -> tuple[str, bool]:
     return f'這一次平均 {_pc(a)}；過去最差一次 {_pp(e["lo"])}（{e["n"]} 次）', a * 100 < e["lo"]
 
 
-def past_cmp_curve(live: dict | None, bt_mdd, y0) -> tuple[str, bool]:
+def past_cmp_curve(live: dict | None, bt_mdd, y0, rng: dict | None = None) -> tuple[str, bool]:
+    """rng＝boomrange.txt()：過去算很多次的，寫範圍；「比過去最差還差」跟十次裡最慘的那次比，不是跟中間比。"""
+    if live and rng:
+        return (f'這次最深跌 {live["mdd"] * 100:.1f}%；過去（{y0} 年起，算 {rng["n"]} 次）最深多半跌 {rng["mr"]}', live["mdd"] > rng["deep"])
     if not live or not bt_mdd:
         return "", False
     return (f'這次最深跌 {live["mdd"] * 100:.1f}%；過去最深跌 {bt_mdd * 100:.0f}%' + (f'（{y0} 年起）' if y0 else ""), live["mdd"] > bt_mdd)
@@ -607,9 +610,9 @@ def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, 
     G = BR.txt()
     if G:
         t = (((((bundle or {}).get("R") or {}).get("mk") or {}).get("tw") or {}).get("sc") or {}).get("plan", {}).get("boom", {}).get("hold") or {}
-        past = (f'2019 年起照做一年大約 <b>{G["yr"]}</b>（中間 {G["mid"]}）、最慘時大約跌 {G["mdd"]}'
+        past = (f'2019 年起照做一年大約 <b>{G["yr"]}</b>（中間 {G["mid"]}）、最慘時跌 {G["mr"]}'
                 + (f'（同一段大盤一年 {_pc(t["cagr"]).lstrip("+")}、最慘時跌 {t["mdd"] * 100:.0f}%）' if t.get("cagr") is not None else "")
-                + f'。只抱 8 檔，名單差一點成績就差很多，所以寫範圍：找條件的資料換一份、名單隨機少一成，算 {G["n"]} 次，{G["beat"]} 次贏大盤。每一年只用之前幾年的資料找條件。')
+                + f'。只抱 8 檔，名單差一點成績就差很多，所以寫範圍：找條件的資料換一份、名單隨機少一成，算 {G["n"]} 次、寫中間八成，{G["beat"]} 次贏大盤。每一年只用之前幾年的資料找條件。')
         notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；和原本每檔 12.5%、最多 20 檔的買法差不多，差距在上面的範圍以內。",
                  "最多 8 檔：每年漲最多的股票買到的次數比原本少一半，但每一檔都放到一格的錢。",
                  "為什麼抱 60 天：條件是用「買進後 60 個交易日」的漲幅找出來的；到期還在名單上就續抱，試過多半比較差。",
@@ -863,7 +866,7 @@ def tw_view(data: dict, bundle: dict, today: str | None = None) -> dict:
             held, todo = boom_rows(P, B)
             cv = P.get("curve") or {}
             sc = score_of(held, curve_stat(cv.get("d"), cv.get("nav"), cv.get("tr")))
-            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], (BR.txt() or {}).get("m"), 2019)
+            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], None, 2019, BR.txt())
             cards.append(boom_card(P, evs, bundle, X, col[k], held, todo, sc))
             name = NAMES["boom"]
         elif k in book:

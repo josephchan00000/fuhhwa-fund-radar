@@ -127,9 +127,9 @@ def perf_line(mk: str, bundle: dict) -> str:
            f'（{CPG._ab(h["mdd"])}）・年化 {_pc((p.get("cagr") or 0), 1).lstrip("+")}（{_pc((h.get("cagr") or 0), 1).lstrip("+")}）')
     out = f'<div class="cfperf">{txt}</div>'
     rg = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
-    if rg:                                                 # 新飆股那一半：回測那一次剛好比較好（boomrange）
-        out += (f'<div class="cfperf cfq">上面用的是新飆股回測那一次的帳，剛好比較好看。同一個計畫算 {rg["n"]} 次，一年大約 {rg["yr"]}（中間 {rg["mid"]}）、'
-                f'最慘大約跌 {rg["mdd"]}（{etf} 抱著 {CPG._ab(h["mdd"])}）</div>')
+    if rg:                                                 # 新飆股那一半：名單差一點成績就差很多（boomrange）
+        out += (f'<div class="cfperf cfq">新飆股只抱 8 檔，名單差一點成績就差很多。上面是同一個計畫算 {rg["n"]} 次、報酬排中間的那一次；'
+                f'十次裡有八次一年在 {rg["yr"]}、最慘跌 {rg["mr"]}</div>')
     b = (CPG._qm_plan("spx", bundle.get("qm")).get("base")) if mk == "us" and CPG.qm_on("spx", bundle.get("qm")) else None
     if b and S.core_of("spx") <= 0:                       # ussxspec VER 5：判定跟原本在用的計畫比
         out += (f'<div class="cfperf cfq">原本的計畫（七成長抱 S&amp;P 500＋三成強勢品質股）同一段：100 萬變 {CPG._wan(b["plan"]["m"])}'
@@ -697,7 +697,7 @@ def past_note(mk: str, data: dict, bundle: dict) -> str:
         hs = "，".join(f"{'、'.join(ns)}看過{' ' if per[:1].isdigit() else ''}{per}的資料" for per, ns in grp.items())
         t1 = ("這些數字會比以後真的照做好看：三個警訊、警訊解除滿兩週才買回、0050 留兩成，是看過包含 2026 年的資料才挑的"
               + (f"；個股策略的主要設定也一樣（{hs}）" if hs else "")
-              + "。新飆股每年只用以前的資料找規則，比較接近真的照做（找規則的方法是 2026 年才定的）。")
+              + "。新飆股每年只用以前的資料找規則，沒有這個問題（找規則的方法是 2026 年才定的），但運氣的影響很大，所以寫範圍。")
         starts = []
         tk = (stk.get("boom") or {}).get("take")
         if tk:
