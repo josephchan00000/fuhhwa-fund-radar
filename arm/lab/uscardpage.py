@@ -169,7 +169,8 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
             ma, pct = _num((W0 or {}).get("ma")), _num((W0 or {}).get("pct"))
             if ma is None:
                 ma, pct = _num((h0 or {}).get("ma")), r.get("pct")
-            t = "收盤跌破 50 日線，就在下一個交易日開盤賣"
+            t = "收盤跌破 50 日線，就在下一個交易日開盤賣" if r.get("ab", True) else \
+                "買進後還沒站上 50 日線：先站上、之後收盤再跌破，才在下一個交易日開盤賣"
             if ma is not None:
                 t += f"：50 日線現在 <b>{_px(ma)}</b>"
                 if pct is not None:

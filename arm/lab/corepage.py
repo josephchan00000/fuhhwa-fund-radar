@@ -273,7 +273,9 @@ def _qm_hold(mk: str, qm: dict | None, cash: bool) -> str:
         elif h.get("sell"):
             bits.append(f'{_md(n["d"])} 收盤跌破 50 日線，{_md(n.get("next"))} 開盤賣')
         elif pct is not None:
-            bits.append(f'比 50 日線{"高" if pct >= 0 else "低"} {abs(pct) * 100:.1f}%')
+            x = wl.get(h["c"]) or {}
+            ab = x["above"] if x.get("above") is not None else h.get("above", True)
+            bits.append(f'比 50 日線{"高" if pct >= 0 else "低"} {abs(pct) * 100:.1f}%' + ("" if ab else "（買進後還沒站上過，先站上再跌破才賣）"))
         rows += (f'<div class="plnsn">{_e(h["c"])} {_wp((h.get("w") or 0) * sat_w(mk))}</div>'
                  f'<div class="plnsv">{_e("；".join(bits))}</div>')
     split, idle = qm_buy_split(n, W)

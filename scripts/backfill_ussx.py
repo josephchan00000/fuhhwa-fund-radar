@@ -39,7 +39,7 @@ def weekly(budget: float) -> None:
     t0 = time.time()
     left = lambda: budget - (time.time() - t0)
     UD.update_screen()
-    usstk.backfill_earn(budget_s=min(900.0, max(60.0, left() / 4)))
+    usstk.backfill_earn(budget_s=min(900.0, max(60.0, left() / 4)), newest=True, stop=8)   # 網站連不上：第一批 8 天都失敗就停
     UD.backfill_px(budget_s=max(60.0, min(1200.0, left() / 3)))
     UD.update_recent(budget_s=max(60.0, left() - SEC_MIN * 60))
     if left() >= SEC_MIN * 60:

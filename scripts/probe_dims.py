@@ -463,6 +463,34 @@ def ptt() -> None:
             show(f"{b} 搜尋 {q}", f"{N.PTT_BASE}/bbs/{b}/search?q={urllib.parse.quote(q)}")
 
 
+def usgap() -> None:
+    """2026-12-24 美股資料盤查：美元指數少一天的原因、那斯達克篩選器（市值）還連不連得上、市值的備援。只印不存。"""
+    import time
+    from datetime import datetime, timezone
+    head("美元指數：Yahoo 最後幾根")
+    for sym in ("DX-Y.NYB", "^VXN", "HYG", "SPY"):
+        b = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?period1={int(time.time()) - 12 * 86400}&period2={int(time.time())}&interval=1d", timeout=30)[1]
+        try:
+            r = json.loads(b)["chart"]["result"][0]
+            m = r["meta"]
+            reg = m["currentTradingPeriod"]["regular"]
+            f = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%m-%d %H:%M")   # noqa: E731
+            print("   ", sym, m.get("exchangeTimezoneName"), "交易時段", f(reg["start"]), "~", f(reg["end"]), "現在", f(time.time()), "最新價", m.get("regularMarketPrice"), f(m.get("regularMarketTime") or 0))
+            print("      ", [(f(t), c) for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"])][-7:], flush=True)
+        except Exception as e:                                # noqa: BLE001
+            print("   ", sym, type(e).__name__, b[:200])
+    head("那斯達克篩選器（市值）")
+    from arm.lab.fwdfetch import NASDAQ_HDR
+    from arm.lab import ussxdata as UD
+    for ex in ("NASDAQ", "NYSE"):
+        t0 = time.time()
+        st, b = get(UD.SCREEN_URL.format(ex=ex), timeout=45, headers=NASDAQ_HDR)
+        print("   ", ex, st, f"{time.time() - t0:.0f}s", len(b), b[:120], flush=True)
+    head("市值備援：Yahoo quote")
+    from arm.lab import fwdfetch as F
+    print("   fwdfetch 裡 Yahoo 的入口：", [x for x in dir(F) if "ahoo" in x or x == "Y"][:10], flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -477,6 +505,8 @@ def main(argv: list[str]) -> int:
         nasdaq()
     if "blocked" in groups:
         blocked()
+    if "usgap" in groups:
+        usgap()
     if "small" in groups:
         small_check()
     if "h41c" in groups:

@@ -271,6 +271,8 @@ def us_rows(G: dict, B: Bench | None = None) -> tuple[list[dict], list[dict], li
         it = {"c": c, "n": CFP._uname(c, nms), "att": CFP._ua(c, G)}
         if r.get("sell"):
             sell = f'{_mdw(r["sell"])}開盤賣（{_md(r.get("trig"))} 收盤跌破 50 日線）'
+        elif r.get("pct") is not None and not r.get("ab", True):    # 買在線下、還沒站上過：規則是先站上、之後跌破才賣（ussxbook.run）
+            sell = f'買進後還沒站上 50 日線（現在低 {abs(r["pct"]) * 100:.1f}%）；先站上、之後收盤再跌破才賣'
         elif r.get("pct") is not None:
             sell = f'收盤跌破 50 日線才賣（現在比 50 日線{"高" if r["pct"] >= 0 else "低"} {abs(r["pct"]) * 100:.1f}%）'
         else:

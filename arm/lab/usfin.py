@@ -15,7 +15,7 @@
 data/lab/ussx_gics.json：{"d": 抓的日期, "s": {代號: [指數（500／400／600）, GICS 大類, GICS 細產業, 公司名]}}（某一頁抓不到就沿用那一頁舊的）
 
 data/lab/ussx_fin.json：
-  {"ver", "made": 台北日期, "sec": 資料分支 SEC 財報抓的日期, "scr": 篩選器的日期, "gics": GICS 的日期, "codes": [這一批], "names": {代號: 公司名},
+  {"ver", "made": 台北日期, "sec": 資料分支 SEC 財報抓的日期, "scr": 市值算到哪天（篩選器推到最近收盤）, "gics": GICS 的日期, "codes": [這一批], "names": {代號: 公司名},
    "s": {代號: {"q": [[季底, 營收公布日, 營收, 毛利, 營業利益, 淨利, EPS, 股東權益]]（金額單位百萬美元；沒有＝null；依季底排）,
                "sh": [[日期, 公布日, 流通股數（百萬股）]],
                "peer": {"ind": GICS 細產業, "sec": GICS 大類, "n": 同細產業的家數（S&P 1500 裡）, "rk": 這一檔的市值名次,
@@ -154,8 +154,26 @@ def peer_row(code: str, F: dict | None, cap: float | None, px: dict | None) -> l
     return [code, None if cap is None else round(cap / 1e8, 1), rd(g), rd(om), rd(r), rd(pe, 1), rd(r1)]
 
 
+def fresh_caps(scr: dict, day: str | None, keys, px_of) -> tuple[dict, str | None]:
+    """篩選器的市值推到最近的收盤：市值 × 最近收盤 ÷ 篩選器那天的收盤（日線已還原分割，股數變動在一兩週內可以不計）。
+    那斯達克網站會好幾天連不上（2026-12-17 起），不推的話同業比較的市值就停在上一次。回（新的 scr, 市值算到哪天）。"""
+    if not day:
+        return scr, day
+    out, last = dict(scr), day
+    for k in keys:
+        r = scr.get(k) or []
+        s = px_of(k) if len(r) > 5 and r[5] else None
+        ds, cs = (s or {}).get("d") or [], (s or {}).get("c") or []
+        i = max((j for j, d in enumerate(ds) if d <= day), default=None)
+        if i is None or not cs[i] or not cs[-1] or (_d(day) - _d(ds[i])).days > 7:
+            continue
+        out[k] = list(r[:5]) + [r[5] * cs[-1] / cs[i]] + list(r[6:])
+        last = max(last, ds[-1])
+    return out, last
+
+
 def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
-    """同 GICS 細產業裡市值最接近的幾家（含這一檔；市值＝篩選器）。sec_of(代號) → summary；px_of(代號) → 日線。"""
+    """同 GICS 細產業裡市值最接近的幾家（含這一檔；市值＝篩選器，推到最近收盤，見 fresh_caps）。sec_of(代號) → summary；px_of(代號) → 日線。"""
     import math
     g = gics.get(code)
     me = scr.get(code) or []
@@ -288,6 +306,8 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
         scr = {}
     G = load_gics()
     gics = G.get("s") or {}
+    subs = {gics[c][2] for c in codes_for(L) if c in gics}
+    scr, day = fresh_caps(scr, (UD.load_meta() or {}).get("screen"), [k for k, v in gics.items() if v[2] in subs], px_of)
     out = {}
     for c in codes_for(L):
         x = sec_of(c)
@@ -305,7 +325,7 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     miss = [k for k in pc if k not in names]
     if miss:
         names.update(UD.names_for(miss, old=(load() or {}).get("names") or {}, fetch=name_fetch))
-    return {"ver": VER, "made": made, "sec": (SF.load_meta() or {}).get("asof"), "scr": (UD.load_meta() or {}).get("screen"),
+    return {"ver": VER, "made": made, "sec": (SF.load_meta() or {}).get("asof"), "scr": day,
             "gics": G.get("d"), "codes": codes_for(L), "names": names, "s": out}
 
 

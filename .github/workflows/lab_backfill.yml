@@ -164,7 +164,7 @@ jobs:
             timeout 900 python3 scripts/probe_earnus.py $(echo "${MODE#earnusprobe}" | tr ":," "  ")
           elif [ "$MODE" = "earnus" ]; then
             # 美股財報季的資料現在就抓一次（Yahoo＋證監會季報＋那斯達克；同 afterhours_refresh.yml 那一步）→ data/lab/earn_us_raw.json
-            timeout 900 python3 scripts/fetch_earn_us.py
+            pip install --quiet numpy && timeout 900 python3 scripts/fetch_earn_us.py
           elif [ "${MODE#twearly}" != "$MODE" ]; then
             # 台股早年官方每日行情回補（docs/lab_earnings_plan.md 第 14 節第 1 段）：證交所 2004～2012、櫃買 2008～2012；可重跑續補
             #   twearly＝兩個市場；twearly:tw／twearly:tp＝只補一個

@@ -638,7 +638,7 @@ def watch_one(h: dict, base: str, s: dict | None) -> dict:
 def watch(L: dict | None = None, fetch=None, made: str | None = None, prev: dict | None = None) -> dict:
     """最新一週紀錄的持股，逐檔抓 Yahoo 日線（ussxdata.fetch_since，從買進前約 150 天起）檢查。只是頁面提醒，帳以每週重跑為準。
     prev＝上一次的檢查（load_watch）：同一週紀錄、這一檔這次抓不到 → 沿用上一次那一檔（含已經觸發的賣出），標 carried；
-    日期 d 留上一次的（過期標記）。docs/code_ponytail_audit.md 第 2 條。"""
+    日期 d 留上一次的（過期標記）。docs/code_ponytail_audit.md 第 2 條。這次的日線比上一次還早（Yahoo 偶爾少給一根）→ 也沿用上一次的。"""
     from datetime import timedelta
     from . import ussxdata as UD
     L = L if L is not None else load_live()
@@ -658,6 +658,8 @@ def watch(L: dict | None = None, fetch=None, made: str | None = None, prev: dict
             out["err"].append({"c": h["c"], "msg": msg if msg != "ok" else w["err"]})
             if h["c"] in last:
                 w = {**last[h["c"]], "carried": True}
+        elif h["c"] in last and (last[h["c"]].get("d") or "") > w["d"]:
+            w = last[h["c"]]
         out["hold"].append(w)
         if w.get("trig"):
             out["sell"].append({"c": h["c"], "trig": w["trig"], "on": w["on"]})

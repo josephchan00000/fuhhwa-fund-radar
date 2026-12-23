@@ -76,7 +76,8 @@ def _merge(name: str, src: str, new: dict) -> int:
 
 
 def _replace(name: str, src: str, new: dict) -> int:
-    """整段換掉（給會改寫歷史的資料，例如含息還原收盤）；這次拿到的筆數少於原有 9 成就只補不換，免得半份回應洗掉歷史。"""
+    """整段換掉（給會改寫歷史的資料，例如含息還原收盤）；這次拿到的筆數少於原有 9 成就只補不換，免得半份回應洗掉歷史；
+    最後一天比原有的還早＝來源這次少給（Yahoo 偶爾少一根，2026-12-23 HYG、IEF 從 12/22 退回 12/21），整份不換。"""
     new = {k: v for k, v in new.items() if v is not None}
     if not new:
         return 0
@@ -84,6 +85,9 @@ def _replace(name: str, src: str, new: dict) -> int:
     if len(new) < 0.9 * len(old):
         log(f"[heat] {name} 這次只拿到 {len(new)} 筆（原有 {len(old)} 筆），只補不換")
         return _merge(name, src, new)
+    if old and max(new) < max(old):
+        log(f"[heat] {name} 這次只到 {max(new)}（原有到 {max(old)}），不換")
+        return 0
     n = sum(1 for k, v in new.items() if old.get(k) != v) + sum(1 for k in old if k not in new)
     if n:
         HD.save(name, src, new)
