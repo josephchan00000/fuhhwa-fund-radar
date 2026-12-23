@@ -1,0 +1,80 @@
+"""剛收盤那一天的日線收盤是空值（2026-12-22 SPY、HYG、^VXN、美元指數）→ 用 meta 的收盤補；盤中不補。"""
+import copy
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from arm import yahoobar as Y
+from arm.lab import crashfetch, heatfetch as HF, heatfetch_us as HU, usbreadth, ussxdata, usstk
+
+NY = ZoneInfo("America/New_York")
+
+
+def ts(d, h, m=0):
+    return int(datetime(2026, 12, d, h, m, tzinfo=NY).timestamp())
+
+
+def doc(closes, live, at, px, days=(18, 21, 22), extra=None):
+    q = {k: [None if c is None else c for c in closes] for k in ("open", "high", "low", "close")}
+    q["volume"] = [None if c is None else 1000 for c in closes]
+    return {"chart": {"result": [{"meta": {"exchangeTimezoneName": "America/New_York", "gmtoffset": -18000, "regularMarketPrice": px, "regularMarketTime": at,
+                                           "regularMarketVolume": 777, "regularMarketDayHigh": px + 1, "regularMarketDayLow": px - 1,
+                                           "currentTradingPeriod": {"regular": {"start": ts(live, 9, 30), "end": ts(live, 16)}}},
+                                  "timestamp": [ts(d, 9, 30) for d in days],
+                                  "indicators": {"quote": [q], "adjclose": [{"adjclose": list(closes)}]}}]}}
+
+
+def test_fills_the_empty_close_after_the_session_ends():
+    D = doc([700.0, 731.48, None], 22, ts(22, 16), 728.7)
+    now = ts(22, 17)
+    assert HU.parse_yahoo(copy.deepcopy(D), now)["2026-12-22"] == 728.7
+    assert HU.parse_yahoo(copy.deepcopy(D), now, adj=True)["2026-12-22"] == 728.7
+    assert crashfetch.parse_yahoo_volume(copy.deepcopy(D), now)["2026-12-22"] == 777
+    assert HU.parse_yahoo_dv(copy.deepcopy(D), now)["2026-12-22"] == round(728.7 * 777)
+    p = ussxdata.parse_chart(copy.deepcopy(D), now)
+    assert p["d"][-1] == "2026-12-22" and p["c"][-1] == 728.7 and p["h"][-1] == 729.7 and p["l"][-1] == 727.7
+    assert usstk.parse_chart_adj(copy.deepcopy(D), now)["2026-12-22"] == 728.7
+    assert usbreadth.parse_chart(copy.deepcopy(D))["2026-12-22"][0] == 728.7
+
+
+def test_previous_close_fills_the_hole_while_the_next_session_trades(monkeypatch):
+    """美元指數幾乎整天都在交易，昨天那根一直是空值：range=1d 的 chartPreviousClose 就是昨天的收盤（實測 S&P 500 12/22＝7,318.07 和官方一樣）。"""
+    import json
+    D = doc([731.48, None, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))
+    assert HU.hole_day(copy.deepcopy(D), ts(23, 12)) == "2026-12-22"
+    assert HU.hole_day(doc([731.48, 728.7, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23)), ts(23, 12)) is None
+    one = doc([729.5], 23, ts(23, 12), 729.5, days=(23,))
+    one["chart"]["result"][0]["meta"]["chartPreviousClose"] = 728.7
+    got = {}
+    monkeypatch.setattr(HU, "_get", lambda u, timeout=60: json.dumps(one if "range=1d" in u else D).encode())
+    monkeypatch.setattr(HU.time, "time", lambda: ts(23, 12))
+    monkeypatch.setattr(HU, "_merge", lambda n, s, new: got.update(new) or len(new))
+    HU.yahoo_us("us_dxy", "DX-Y.NYB")
+    assert got == {"2026-12-21": 731.48, "2026-12-22": 728.7}
+    got.clear()
+    one["chart"]["result"][0]["timestamp"] = [ts(22, 9, 30)]              # 這次拿到的還是昨天的：前收是前天的，不能用
+    HU.yahoo_us("us_dxy", "DX-Y.NYB")
+    assert got == {"2026-12-21": 731.48}
+
+
+def test_missing_bar_is_appended():
+    D = doc([700.0, 731.48], 22, ts(22, 16), 728.7, days=(18, 21))
+    assert HU.parse_yahoo(D, ts(22, 17)) == {"2026-12-18": 700.0, "2026-12-21": 731.48, "2026-12-22": 728.7}
+
+
+def test_never_fills_while_trading_or_overwrites():
+    for now in (ts(22, 12), ts(22, 16, 5)):                          # 盤中、剛收盤 15 分鐘內
+        D = doc([700.0, 731.48, None], 22, ts(22, 12), 728.7)
+        assert "2026-12-22" not in HU.parse_yahoo(D, now)
+    D = doc([700.0, 731.48, 728.7], 22, ts(22, 16), 999.0)
+    assert HU.parse_yahoo(D, ts(22, 17))["2026-12-22"] == 728.7      # 日線本來就有的不動
+    D = doc([731.48, None, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))
+    assert HU.parse_yahoo(D, ts(23, 12)) == {"2026-12-21": 731.48}   # 隔天盤中：最新價是今天的，不能拿來補昨天
+    assert Y.fill_last(None) is None and Y.fill_last({"meta": {}}) == {"meta": {}}
+
+
+def test_holes_keep_the_old_value_scaled():
+    old = {"2026-12-18": 100.0, "2026-12-21": 102.0, "2026-12-22": 101.0}
+    new = {"2026-12-18": 99.0, "2026-12-21": 100.98, "2026-12-23": 103.0}      # 12/23 除息 1%：整段改寫、12/22 是空值
+    got = HF.fill_holes(old, new)
+    assert list(got) == ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"] and abs(got["2026-12-22"] - 101 * 0.99) < 1e-6
+    assert HF.fill_holes({}, new) == new and HF.fill_holes(old, {"2026-12-23": 1.0}) == {"2026-12-23": 1.0}

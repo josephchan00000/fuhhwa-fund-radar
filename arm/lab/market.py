@@ -882,6 +882,7 @@ def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, lis
     from datetime import datetime, timezone
 
     from .. import clock
+    from ..yahoobar import fill_last
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     p2 = int(datetime.now(timezone.utc).timestamp())
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
@@ -891,7 +892,7 @@ def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, lis
     except Exception as e:                                # noqa: BLE001
         log(f"Yahoo {sym} ✗ {str(e)[:80]}")
         return {}
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], p2)
     if not res:
         return {}
     ts = res.get("timestamp") or []

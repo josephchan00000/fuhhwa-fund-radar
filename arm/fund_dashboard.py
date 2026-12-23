@@ -1574,6 +1574,8 @@ def _eh_payload(detail: dict | None, name: str = "") -> dict | None:
                    r.get("shares"), r.get("close") if ok else None,
                    r.get("chg_pct") if ok else None, r.get("contrib") if ok else None,
                    1 if (r.get("pend") and not ok) else 0])
+        if al[-1][7] and r.get("lp"):                 # 待收盤的列：前一個交易日的 [日期, 漲跌%]
+            al[-1] += [r["lp"][0], r["lp"][1]]
     out = {
         "nm": name, "d": detail.get("date"), "p": detail.get("prev_date"),
         "pd": pd, "np": sum(1 for a in al if a[7]),
@@ -1591,7 +1593,7 @@ def _eh_payload(detail: dict | None, name: str = "") -> dict | None:
         # MV：[代號, 名稱, 異動股數, 金額, 類型]
         "mv": [[m["stock_id"], m.get("name") or m["stock_id"], m.get("m_shares"),
                 m.get("amount"), m.get("kind")] for m in (detail.get("moves") or [])],
-        # AL：[代號, 名稱, 權重, 股數, 收盤價, 漲跌%（報價日 pd）, 貢獻pp, 待收盤(1/0)]
+        # AL：[代號, 名稱, 權重, 股數, 收盤價, 漲跌%（報價日 pd）, 貢獻pp, 待收盤(1/0), 前一個交易日, 那天漲跌%]（後兩欄待收盤才有）
         # 標的簡介**不放在列裡**：同一檔股票會出現在多檔 ETF，逐檔各存一份會讓內嵌 JSON
         # 多出約 200KB（實測 494→695KB）。改成全體共用 {代號: 簡介} 一份，前端依代號查。
         "al": al,
@@ -3226,6 +3228,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
     var c=v>0?'gain':(v<0?'loss':'flat');
     return '<span class="'+c+'">'+(v>0?'+':(v<0?'-':''))+Math.abs(v).toFixed(d)+(u||'')+'</span>'}
   function num(v,d){return v==null?'—':grp(v.toFixed(d==null?2:d))}
+  function mdOf(d){var a=String(d).split('-');return a.length<3?'':(+a[1])+'/'+(+a[2])}
   function st(c){return ST[c]||(ST[c]={msk:'lots',msd:-1,hsk:'w',hsd:-1,pg:1,q:'',mvall:false})}
   // 漲跌的報價日（2026-10-21 使用者決定：一律用最新交易日；與持股快照日不同時兩個日期都標）
   function pdTag(e){
@@ -3372,7 +3375,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
         +'<td class="num"><span class="edmain">'+(r[7]
           ?'<span class="hpend" title="當地市場這一天還沒收盤（美股約台北隔天清晨收盤），下一班自動補上">待收盤</span>'
           :pct(r[5],2,'%'))+'</span>'
-        +'<span class="edsub2">'+num(r[4],2)+'</span></td>'
+        +'<span class="edsub2">'+(r[7]&&r[8]?mdOf(r[8])+' '+pct(r[9],2,'%'):num(r[4],2))+'</span></td>'
         +'<td class="num"><span class="edmain">'+num(r[2],2)+'%</span>'
         +'<span class="edsub2">'+(r[3]==null?'—':grp(r[3]))+'</span></td>'
         +'<td class="num"><span class="edmain">'+pct(r[6],2)+'</span></td></tr>'
@@ -3397,7 +3400,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
       +'收盤的時間差都落在差額裡，此處不作湊平調整。'
       +(e.pd?'台股漲跌取證交所／櫃買 '+esc(e.pd)+' 官方收盤（除權息日對參考價）；'
         +'海外持股取當地市場 '+esc(e.pd)+' <b>已收盤</b>的價格（Yahoo Finance，原幣別），'
-        +'當地還沒收盤的標「待收盤」，下一班自動補上'+(e.np?'（目前 '+e.np+' 檔）':'')+'。'
+        +'當地還沒收盤的標「待收盤」，下一班自動補上'+(e.np?'（目前 '+e.np+' 檔）；下面的小字是前一個交易日的漲跌，不算進貢獻':'')+'。'
        :'漲跌資料更新中，下一班 ETF 持股更新後顯示。')
       +(e.src==='fhtrust'?'資料來源：復華官網 assetsExcel（發行投信第一手揭露）。'
         :'資料來源：'+esc(e.src||'投信每日揭露')+'（Tier B 彙整站，取自投信每日揭露；'

@@ -193,6 +193,23 @@ def close_on(res: dict, day: str, now_ts: float) -> tuple[str, float | None, flo
     return "ok", float(c), prev_of(day)
 
 
+def last_done(res: dict, day: str, now_ts: float) -> list | None:
+    """當地 day 還沒收盤時，最近一個**已收盤**交易日的 [日期, 漲跌%]（那天或前一天的收盤是空值＝None，不拿更早的充數）。"""
+    from ..yahoobar import fill_last
+    fill_last(res, now_ts)
+    meta = res.get("meta") or {}
+    gmt = int(meta.get("gmtoffset") or 0)
+    cl = (((res.get("indicators") or {}).get("quote") or [{}])[0] or {}).get("close") or []
+    bars = {_local_date(t, gmt): c for t, c in zip(res.get("timestamp") or [], cl) if t is not None}
+    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+    st, en = reg.get("start"), reg.get("end")
+    live = _local_date(st, gmt) if isinstance(st, (int, float)) and isinstance(en, (int, float)) and now_ts < en else None
+    order = sorted(d for d in bars if d < day and (live is None or d < live))
+    if len(order) < 2 or bars[order[-1]] is None or not bars[order[-2]]:
+        return None
+    return [order[-1], round((bars[order[-1]] / bars[order[-2]] - 1) * 100, 2)]
+
+
 def _chart(sym: str) -> dict | None:
     try:
         doc = get_json("https://query1.finance.yahoo.com/v8/finance/chart/"
@@ -203,15 +220,15 @@ def _chart(sym: str) -> dict | None:
 
 
 def fetch_foreign_on(sids: set[str], day: str, now_ts: float | None = None
-                     ) -> tuple[dict[str, dict], set[str], dict[str, int]]:
-    """海外持股在**當地 day 那天、已收盤**的報價 → ({代號: {close, change, ccy, date, …}}, 待收盤代號, 統計)。
+                     ) -> tuple[dict[str, dict], dict[str, list | None], dict[str, int]]:
+    """海外持股在**當地 day 那天、已收盤**的報價 → ({代號: {close, change, ccy, date, …}}, {待收盤代號: 前一個交易日的 [日期, 漲跌%]}, 統計)。
 
     與 fetch_today_all 同構（多帶 ccy 幣別與 date）；前收缺時 change 為 None（只給收盤）。
     統計 {ok, pend, none, fail}：fail＝Yahoo 抓不到（KS 抓不到補試 .KQ）。"""
     import time
     now_ts = time.time() if now_ts is None else now_ts
     out: dict[str, dict] = {}
-    pend: set[str] = set()
+    pend: dict[str, list | None] = {}
     stat = {"ok": 0, "pend": 0, "none": 0, "fail": 0}
     for sid in sorted(sids):
         sym = to_yahoo(sid)
@@ -226,7 +243,7 @@ def fetch_foreign_on(sids: set[str], day: str, now_ts: float | None = None
         state, c, p = close_on(res, day, now_ts)
         stat[state] += 1
         if state == "pend":
-            pend.add(sid)
+            pend[sid] = last_done(res, day, now_ts)
         elif state == "ok":
             ccy = (res.get("meta") or {}).get("currency")
             out[sid] = {"close": round(c, 4), "change": (round(c - p, 4) if p is not None else None),

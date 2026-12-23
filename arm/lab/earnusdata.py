@@ -36,11 +36,12 @@ VER = 1
 MODS = "earnings,earningsHistory,earningsTrend,calendarEvents,incomeStatementHistoryQuarterly"
 QS_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}?modules={mods}&crumb={crumb}"
 TS_URL = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{sym}"
-          "?type=quarterlyTotalRevenue,quarterlyNetIncome&period1={p1}&period2={p2}")
+          "?type=quarterlyTotalRevenue,quarterlyOperatingRevenue,quarterlyNetIncome&period1={p1}&period2={p2}")
 KEEP_Q = 12            # 每家留幾季
 KEEP_SEC = 14          # 證監會季報留幾季（營收年增 8 季要 12 季，多留兩季）
 SEC_BUDGET_S = 90.0    # 證監會這一段最多跑多久（第一次 80 家；沒跑完的下一班接著）
 SEC_WAIT = 0.15        # 每個請求隔多久（證監會上限每秒 10 次）
+SEC_OLD_D = 1300       # 比最新一季早這麼多天以上的舊季不要（KEEP_SEC 季約 1,280 天）
 SEC_NO_DAYS = 7        # 查不到編號、或沒有季報的（外國公司）隔幾天再看一次
 TS_DAYS = 800          # 季資料往回抓幾個日曆天（含去年同季）
 PX_DAYS = 150          # 日線往回抓幾個日曆天
@@ -133,15 +134,17 @@ def parse_qs(o: dict) -> dict:
 
 
 def parse_ts(o: dict) -> dict:
-    """fundamentals-timeseries → {期末日: {"rev", "ni"}}（只收三個月的）。"""
+    """fundamentals-timeseries → {期末日: {"rev", "ni"}}（只收三個月的）。營收先用 TotalRevenue、沒有才用 OperatingRevenue：
+    2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的（連年報也空），同樣的數字改放在 quarterlyOperatingRevenue。"""
     out: dict[str, dict] = {}
+    op: dict[str, float] = {}
     try:
         rs = ((o.get("timeseries") or {}).get("result")) or []
     except Exception:                                        # noqa: BLE001
         return {}
     for r in rs:
         k = ((r.get("meta") or {}).get("type") or [None])[0]
-        key = {"quarterlyTotalRevenue": "rev", "quarterlyNetIncome": "ni"}.get(k)
+        key = {"quarterlyTotalRevenue": "rev", "quarterlyOperatingRevenue": "op", "quarterlyNetIncome": "ni"}.get(k)
         if not key:
             continue
         for x in r.get(k) or []:
@@ -150,7 +153,12 @@ def parse_ts(o: dict) -> dict:
             v = _rv((x.get("reportedValue") or {}))
             d = str(x.get("asOfDate") or "")[:10]
             if v is not None and len(d) == 10:
-                out.setdefault(d, {})[key] = v
+                if key == "op":
+                    op[d] = v
+                else:
+                    out.setdefault(d, {})[key] = v
+    for d, v in op.items():
+        out.setdefault(d, {}).setdefault("rev", v)
     return out
 
 
@@ -173,17 +181,18 @@ def sec_tags() -> dict:
 
 
 def parse_sec(doc: dict) -> dict | None:
-    """companyfacts → {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}}（最新一次寫的數字、單季）；沒有任何一季的淨利＝None。"""
+    """companyfacts → {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}}（最新一次寫的數字、單季）；營收、淨利都沒有＝None。
+    公司換過項目名稱的（萬事達卡的淨利 2014 起改用 ProfitLoss、博通的營收 2018 起改名）會留著很久以前的舊季：比最新一季早 SEC_OLD_D 天以上的不要。"""
     from . import secfin as SF
     from . import ussxfeat as F
     Q = F.sec_quarters(SF.extract(doc, "2018-01-01", tags=sec_tags(), latest=True))
     cut = lambda d: {e: d[e][0] for e in sorted(d)[-KEEP_SEC:]}                # noqa: E731
-    ni = Q.get("NetIncomeLoss") or {}
-    if not ni:
+    ends = [e for d in Q.values() for e in d]
+    if not ends:
         return None
-    lo = min(sorted(ni)[-KEEP_SEC:])
-    rev = {t: {e: v for e, v in cut(Q[t]).items() if e >= lo} for t in S.SEC_REV if Q.get(t)}
-    return {"rev": {t: v for t, v in rev.items() if v}, "ni": cut(ni)}
+    lo = (date.fromisoformat(max(ends)) - timedelta(days=SEC_OLD_D)).isoformat()
+    new = {t: {e: v for e, v in cut(d).items() if e >= lo} for t, d in Q.items()}
+    return {"rev": {t: new[t] for t in S.SEC_REV if new.get(t)}, "ni": new.get("NetIncomeLoss") or {}}
 
 
 def sec_need(r: dict, now_et: str) -> bool:
@@ -199,7 +208,8 @@ def sec_need(r: dict, now_et: str) -> bool:
     if not done:
         return False
     e = date.fromisoformat(max(done))
-    return not any(abs((date.fromisoformat(k) - e).days) <= S.SEC_END_D for k in r["sec"].get("ni") or {})
+    have = [k for d in (r["sec"].get("ni") or {}, *(r["sec"].get("rev") or {}).values()) for k in d]
+    return not any(abs((date.fromisoformat(k) - e).days) <= S.SEC_END_D for k in have)
 
 
 def sec_update(S_: dict, now_et: str, *, email: str | None = None, budget_s: float = SEC_BUDGET_S,

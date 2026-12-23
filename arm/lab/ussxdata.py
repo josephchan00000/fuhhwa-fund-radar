@@ -27,6 +27,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from ..clock import today_tw
+from ..yahoobar import fill_last
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -132,7 +133,7 @@ def _local_date(ts, off: int) -> date:
 def parse_chart(doc: dict, now: float | None = None) -> dict | None:
     """Yahoo chart（日線、events=div,split）→ {"d","o","h","l","c","v","div","spl"}；週末、還在交易中的那一天不收；
     收盤沒有的那天不收（開高低沒有的那天用收盤代替）。回應裡沒有 result＝None（查不到）。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return None
     meta = res.get("meta") or {}

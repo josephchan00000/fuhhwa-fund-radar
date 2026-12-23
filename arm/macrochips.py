@@ -169,6 +169,7 @@ def _yahoo_series(sym: str, norm=None, close_only: bool = False) -> dict[str, fl
 
     close_only＝美股時段標的：現在若仍在交易時段，丟掉時戳 ≥ 本時段開盤的 bar（盤中值），
     並把該日記進 _OPEN_BAR 供上層剔除先前誤收的同日值。"""
+    from .yahoobar import fill_last
     _OPEN_BAR.pop(sym, None)
     try:
         url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
@@ -176,7 +177,7 @@ def _yahoo_series(sym: str, norm=None, close_only: bool = False) -> dict[str, fl
         req = urllib.request.Request(url, headers=_UA)
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
             doc = json.loads(r.read().decode("utf-8"))
-        res = doc["chart"]["result"][0]
+        res = fill_last(doc["chart"]["result"][0])
         ts = res["timestamp"]
         closes = res["indicators"]["quote"][0]["close"]
     except Exception:

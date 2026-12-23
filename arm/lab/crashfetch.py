@@ -89,8 +89,9 @@ def cbc_margin() -> int:
 
 def parse_yahoo_volume(doc: dict, now: float) -> dict:
     """chart API → {日期: 成交量}：和 heatfetch_us.parse_yahoo 同一套日期規則（還沒收盤的當天、週末不收），0 不收。"""
+    from ..yahoobar import fill_last
     from .heatfetch_us import CLOSE_MARGIN_S, bar_day
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return {}
     meta = res.get("meta") or {}

@@ -671,7 +671,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                   top_n: int = _TOP_N,
                   names: dict[str, str] | None = None,
                   pd: str | None = None,
-                  pending: set[str] | None = None,
+                  pending: dict | set[str] | None = None,
                   prior: dict | None = None) -> dict | None:
     """單檔 ETF 的展開明細資料。
 
@@ -679,7 +679,9 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
     quotes  ＝ {stock_id: {"close","change","name","date"}}——**全部是報價日 pd 那一天**
                （台股 arm/dayquotes.latest、海外 yahooq.fetch_foreign_on；date≠pd 的報價一律不用）
     pd      ＝ 報價日＝最新交易日（2026-10-21 使用者決定：漲跌一律用最新交易日，搭配各 ETF 最新揭露的持股）
-    pending ＝ 海外當地 pd 那天還沒收盤的代號（列上標 pend，網頁顯示「待收盤」）
+    pending ＝ 海外當地 pd 那天還沒收盤的代號（列上標 pend，網頁顯示「待收盤」）→ 前一個交易日的 [日期, 漲跌%]
+               （列上放 lp，網頁在「待收盤」下面標日期小字列出；不算貢獻、不進合計）。只給集合＝沒有 lp；
+               這班沒拿到的沿用上一班的 lp，或上一班那一列當時的漲跌與日期
     prior   ＝ 上一班的 detail：這班沒拿到報價的列，沿用其中**同一報價日**（列的 qd＝pd）的值；
                日期不同一律不沿用（寧缺勿錯）
 
@@ -740,6 +742,13 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
             if (o.get("qd") == pd and o.get("chg_pct") is not None   # 上一班同一報價日已抓到
                     and not _tw_clash(sid, o)):
                 chg, close, ccy = o["chg_pct"], o.get("close"), o.get("ccy")
+        pend = bool(chg is None and _qk(sid) in (pending or ()))
+        lp = None
+        if pend and pd:
+            o = prior_rows.get(sid) or {}
+            was = [o["qd"], o["chg_pct"]] if o.get("qd") and o.get("chg_pct") is not None and not _tw_clash(sid, o) else None
+            cand = [x for x in ((pending.get(_qk(sid)) if isinstance(pending, dict) else None), o.get("lp"), was) if x and x[0] < pd]
+            lp = max(cand, key=lambda x: x[0]) if cand else None
         contrib = round(w * chg / 100, 3) if (w is not None and chg is not None) else None
         if contrib is not None:
             total += contrib
@@ -749,7 +758,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
                      "chg_pct": chg, "contrib": contrib,
                      # qd＝這列漲跌的報價日（網頁只顯示 qd＝pd 的列）；pend＝海外當地還沒收盤
                      "qd": pd if chg is not None else None,
-                     "pend": bool(chg is None and _qk(sid) in (pending or ())),
+                     "pend": pend, **({"lp": lp} if lp else {}),
                      # 收盤價（金額 ＝ Δ股數 × 收盤）與產業別（方塊圖外層分組）——
                      # 兩者只有 CI 端取得到（容器 proxy 擋 twse/tpex），存進落檔供渲染。
                      # ccy＝海外報價幣別（Yahoo 補源）——_moves 據此不把外幣收盤算成金額
@@ -821,7 +830,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
 
 def annotate(doc: dict, quotes: dict[str, dict] | None,
              ind: dict[str, str] | None = None, top_n: int = _TOP_N,
-             pd: str | None = None, pending: set[str] | None = None,
+             pd: str | None = None, pending: dict | set[str] | None = None,
              prior_doc: dict | None = None) -> dict:
     """在**抓取端**（CI，連得到報價）把展開明細算好存進落檔的 `detail`。
 
@@ -883,6 +892,8 @@ def view(doc: dict | None, code: str) -> dict | None:
         if o:
             r["close"], r["chg_pct"], r["contrib"] = o.get("close"), o.get("chg_pct"), o.get("contrib")
             r["qd"], r["pend"] = o.get("qd"), bool(o.get("pend"))
+            if o.get("lp"):
+                r["lp"] = o["lp"]
     for k in ("total_contrib", "covered_weight", "verify", "src", "pd", "n_pend"):
         if (det or {}).get(k) is not None:
             fresh[k] = det[k]

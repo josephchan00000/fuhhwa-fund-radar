@@ -325,7 +325,7 @@ def main() -> int:
     _refresh_exright()
     pd, quotes, qinfo = dayquotes.latest()
     print(f"  · {dayquotes.describe(qinfo)}")
-    pending: set[str] = set()
+    pending: dict = {}
     # 海外持股報價 ← Yahoo（2026-08-05 使用者：「海外的也幫我補」）：補當日漲跌／貢獻；
     # 帶 ccy 幣別、_moves 不把外幣算成金額（跨幣別面積不可比）。
     # 2026-10-21 起只收**當地 pd 那天已收盤**的價格（盤中價不用）；還沒收盤＝待收盤，下一班補。

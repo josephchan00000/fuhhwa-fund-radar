@@ -1568,6 +1568,22 @@ def test_pending_foreign_rows_are_flagged():
     assert by["2330"]["pend"] is False and d["n_pend"] == 1
 
 
+def test_pending_rows_carry_the_last_completed_session():
+    """待收盤的列另帶前一個交易日的漲跌與日期（2026-12-24：台北 18:58 到隔天 05:13 美股持股整欄空白）；不算貢獻、不進合計。"""
+    r1 = [_h("NVDA US", "NVIDIA", 10000, 8.0), _h("AMD US", "AMD", 1000, 4.0), _h("ORCL US", "Oracle", 1000, 3.0), _h("2330", "台積電", 1000, 20.0)]
+    e = eh.merge_one({"date": "d1", "src": "etfinfo", "holdings": r1}, {"date": "2026-07-28", "src": "etfinfo", "holdings": r1})
+    old = {"pd": "2026-07-27", "all": [{"stock_id": "AMD US", "qd": "2026-07-27", "chg_pct": 2.5, "ccy": "USD"},
+                                       {"stock_id": "ORCL US", "qd": None, "chg_pct": None, "lp": ["2026-07-24", -1.0]}]}
+    d = eh.contributions(e, {"2330": QD["2330"]}, pd=PD, pending={"NVDA US": ["2026-07-27", -1.25], "AMD US": None, "ORCL US": ["2026-07-27", 0.5]}, prior=old)
+    by = {r["stock_id"]: r for r in d["all"]}
+    assert by["NVDA US"]["lp"] == ["2026-07-27", -1.25] and by["AMD US"]["lp"] == ["2026-07-27", 2.5] and by["ORCL US"]["lp"] == ["2026-07-27", 0.5]
+    assert by["NVDA US"]["chg_pct"] is None and by["NVDA US"]["contrib"] is None and "lp" not in by["2330"]
+    assert d["total_contrib"] == by["2330"]["contrib"] and d["n_pend"] == 3
+    from arm import fund_dashboard as fd
+    al = {r[0]: r for r in fd._eh_payload(d)["al"]}
+    assert al["NVDA US"][5] is None and al["NVDA US"][7:] == [1, "2026-07-27", -1.25] and len(al["2330"]) == 8
+
+
 def test_annotate_without_quotes_keeps_prior_quote_date_but_recomputes_holdings():
     """這班完全拿不到台股報價：持股與異動照最新揭露重算，漲跌沿用上一班的報價日（整張表同一天）。"""
     old = {"etfs": {"X": eh.merge_one(DAY1, DAY2)}}

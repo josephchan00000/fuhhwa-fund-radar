@@ -1,0 +1,60 @@
+"""Yahoo 日線：剛收盤那一天的收盤常常是空值（價格其實在 meta 裡），補回去。
+
+2026-12-24 CI 探針：SPY、HYG、^VXN、美元指數的 12/22 那根全部是空值，直到隔天開盤都沒有補——只看日線的程式會少一天，
+每次整段換掉的還會從 12/22 退回 12/21（美股強勢品質股的「跌破 50 日線」檢查因此慢一天，隔天開盤該賣的提醒會漏掉）。
+`meta.regularMarketPrice` 是正規時段的最後成交價＝收盤價（盤後交易另有欄位），`regularMarketTime` 是那一筆的時間。
+ETF 持股明細的 yahooq.close_on 早就這樣補（2026-10-21），這支給其他讀 Yahoo 日線的程式共用。
+"""
+from __future__ import annotations
+
+import time
+
+from .clock import bar_day
+
+MARGIN_S = 900          # 收盤後再等 15 分鐘（收盤競價的價格才定案）
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x
+
+
+def fill_last(res: dict | None, now: float | None = None) -> dict | None:
+    """chart API 的 result[0]：最後成交那一天已經收盤、那根日線的收盤卻是空值（或整根沒有）→ 用 meta 的收盤補上，直接改 res 並回傳。
+    還在交易的那一天不補；日線本來就有收盤的不動。高低量也是空值就一起補，開盤沒有來源、留空。"""
+    if not res:
+        return res
+    meta = res.get("meta") or {}
+    px, at = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    ts = res.get("timestamp")
+    q = (((res.get("indicators") or {}).get("quote")) or [None])[0]
+    if not (_num(px) and px > 0 and _num(at)) or not ts or not isinstance(q, dict) or not isinstance(q.get("close"), list):
+        return res
+    now = time.time() if now is None else now
+    day = bar_day(meta)
+    d = day(at)
+    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+    st, en = reg.get("start"), reg.get("end")
+    if _num(st) and _num(en) and now < en + MARGIN_S and day(st) <= d:         # 那一天還在交易（或剛收）：不是收盤價
+        return res
+    adj = (((res.get("indicators") or {}).get("adjclose")) or [None])[0]
+    cols = [v for v in q.values() if isinstance(v, list)]
+    if isinstance(adj, dict) and isinstance(adj.get("adjclose"), list):
+        cols.append(adj["adjclose"])
+    i = next((k for k in range(len(ts) - 1, -1, -1) if ts[k] is not None and day(ts[k]) == d), None)
+    if i is None:
+        if ts[-1] is None or day(ts[-1]) >= d:
+            return res
+        for v in cols:
+            v.extend([None] * (len(ts) + 1 - len(v)))
+        ts.append(int(at))
+        i = len(ts) - 1
+    if i >= len(q["close"]) or q["close"][i] is not None:
+        return res
+    q["close"][i] = float(px)
+    for k, m in (("high", "regularMarketDayHigh"), ("low", "regularMarketDayLow"), ("volume", "regularMarketVolume")):
+        v = q.get(k)
+        if isinstance(v, list) and i < len(v) and v[i] is None and _num(meta.get(m)):
+            v[i] = meta[m]
+    if isinstance(adj, dict) and isinstance(adj.get("adjclose"), list) and i < len(adj["adjclose"]) and adj["adjclose"][i] is None:
+        adj["adjclose"][i] = float(px)                                     # 最後一天的還原收盤＝收盤
+    return res

@@ -75,9 +75,26 @@ def _merge(name: str, src: str, new: dict) -> int:
     return n
 
 
+HOLE_N = 15
+
+
+def fill_holes(old: dict, new: dict) -> dict:
+    """new 最近 HOLE_N 筆裡，原有的有、這次沒有的那幾天 → 原有的值 ×（前一天 新÷舊）補進 new（含息還原會改寫歷史，不能直接搬）。"""
+    if len(new) < 2:
+        return new
+    lo, hi = sorted(new)[-HOLE_N:][0], max(new)
+    out = dict(new)
+    for d in sorted(k for k in old if lo < k < hi and k not in new):
+        p = max(k for k in out if k < d)
+        if old.get(p) and isinstance(out[p], (int, float)) and isinstance(old[d], (int, float)):
+            out[d] = round(old[d] * out[p] / old[p], 6)
+    return dict(sorted(out.items()))
+
+
 def _replace(name: str, src: str, new: dict) -> int:
     """整段換掉（給會改寫歷史的資料，例如含息還原收盤）；這次拿到的筆數少於原有 9 成就只補不換，免得半份回應洗掉歷史；
-    最後一天比原有的還早＝來源這次少給（Yahoo 偶爾少一根，2026-12-23 HYG、IEF 從 12/22 退回 12/21），整份不換。"""
+    最後一天比原有的還早＝來源這次少給（Yahoo 偶爾少一根，2026-12-23 HYG、IEF 從 12/22 退回 12/21），整份不換；
+    src＝yahoo 的近 HOLE_N 筆中間少一天、原有的卻有（那一根收盤是空值）→ 照前一天的比例換算補回去，不留洞。"""
     new = {k: v for k, v in new.items() if v is not None}
     if not new:
         return 0
@@ -88,6 +105,8 @@ def _replace(name: str, src: str, new: dict) -> int:
     if old and max(new) < max(old):
         log(f"[heat] {name} 這次只到 {max(new)}（原有到 {max(old)}），不換")
         return 0
+    if src == "yahoo":
+        new = fill_holes(old, new)
     n = sum(1 for k, v in new.items() if old.get(k) != v) + sum(1 for k in old if k not in new)
     if n:
         HD.save(name, src, new)

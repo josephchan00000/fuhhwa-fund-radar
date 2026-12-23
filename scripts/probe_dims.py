@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import ssl
 import sys
@@ -490,6 +491,16 @@ def usgap() -> None:
                       [x for x in r["indicators"]["quote"][0].get("close", [])][-3:], flush=True)
             except Exception as e:                            # noqa: BLE001
                 print("   ", sym, q, type(e).__name__, b[:120])
+    head("新寫法實跑：待收盤的前一個交易日、昨天空值用前收補")
+    from arm.connectors import yahooq
+    from arm.lab import heatfetch_us as HU
+    from arm.clock import today_tw as tt
+    print("   ", yahooq.fetch_foreign_on({"NVDA US", "AAPL US", "MU US", "8306 JP", "SAP GY", "ASML NA", "700 HK"}, os.environ.get("PDAY") or tt().isoformat()))
+    got = {}
+    HU._merge = HU._replace = lambda n, s_, new: got.__setitem__(n, sorted(new.items())[-4:]) or 0
+    for n, sym, adj in (("us_dxy", "DX-Y.NYB", False), ("us_vxn", "^VXN", False), ("us_spy", "SPY", True)):
+        HU.yahoo_us(n, sym, "2026-12-01", adj)
+        print("   ", n, got.get(n))
     head("那斯達克篩選器（市值）")
     from arm.lab.fwdfetch import NASDAQ_HDR
     from arm.lab import ussxdata as UD

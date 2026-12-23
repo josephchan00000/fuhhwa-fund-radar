@@ -32,6 +32,27 @@ def _qs():
             {"endDate": {"fmt": "2026-06-30"}, "totalRevenue": {"raw": 1179468000}, "grossProfit": {"raw": 0}}]}}]}}
 
 
+def test_revenue_moves_to_operating_revenue_when_total_is_empty():
+    """2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的，同樣的數字在 quarterlyOperatingRevenue。"""
+    pt = lambda d, v: {"asOfDate": d, "periodType": "3M", "reportedValue": {"raw": v}}      # noqa: E731
+    o = {"timeseries": {"result": [{"meta": {"type": ["quarterlyTotalRevenue"]}, "quarterlyTotalRevenue": [pt("2026-06-30", 11)]},
+                                   {"meta": {"type": ["quarterlyOperatingRevenue"]}, "quarterlyOperatingRevenue": [pt("2026-06-30", 9), pt("2026-09-30", 12)]},
+                                   {"meta": {"type": ["quarterlyNetIncome"]}, "quarterlyNetIncome": [pt("2026-09-30", 3)]}]}}
+    assert D.parse_ts(o) == {"2026-06-30": {"rev": 11}, "2026-09-30": {"ni": 3, "rev": 12}}
+
+
+def test_sec_revenue_survives_a_renamed_profit_tag():
+    """萬事達卡的淨利 2014 起不用 NetIncomeLoss：營收照收，舊的淨利不要；最新一季有營收就不再每天重抓。"""
+    row = lambda a, z, v, f: {"start": a, "end": z, "val": v, "filed": f, "form": "10-Q"}      # noqa: E731
+    doc = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [row("2025-07-01", "2025-09-30", 8602, "2025-10-30"), row("2026-07-01", "2026-09-30", 9807, "2026-10-29")]}},
+                                 "NetIncomeLoss": {"units": {"USD": [row("2018-01-01", "2018-03-31", 5, "2018-05-01")]}}}}}
+    x = D.parse_sec(doc)
+    assert x == {"rev": {"Revenues": {"2025-09-30": 8602, "2026-09-30": 9807}}, "ni": {}}
+    q = {"2026-09-30": {"rt": "2026-10-29T08:04", "rev": 9807, "ni": 4628}}
+    assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")
+    assert E.pair({"q": q, "sec": x}, "2026-09-30", "rev") == (9807, 8602, "sec")
+
+
 def test_parse_quote_summary():
     o = D.parse_qs(_qs())
     q = o["q"]

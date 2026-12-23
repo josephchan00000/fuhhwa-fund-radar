@@ -26,6 +26,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from ..clock import today_tw
+from ..yahoobar import fill_last
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "data" / "lab" / "usstk"
@@ -153,7 +154,7 @@ def wanted(spans: list[list]) -> list[str]:
 
 def parse_chart_adj(doc: dict, now: float | None = None) -> dict[str, float]:
     """Yahoo chart（日線）→ {美東日期: 還原收盤}。週末、還在交易中的那一天不收。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return {}
     meta = res.get("meta") or {}

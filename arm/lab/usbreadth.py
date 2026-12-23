@@ -21,6 +21,7 @@ from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
+from ..yahoobar import fill_last
 from . import heatdata as HD
 from .market import log
 
@@ -49,7 +50,7 @@ def parse_spans(text: str) -> list[tuple[str, str, str | None]]:
 def parse_chart(doc: dict) -> dict[str, tuple[float, float, float]]:
     """chart API（含 events=split）→ {美東日期: (收盤, 成交量, 分割倍數)}；分割倍數＝這一天之後所有分割的乘積
     （當時的價格＝收盤 × 倍數）。只收收盤有值的日子。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0])
     if not res:
         return {}
     off = int((res.get("meta") or {}).get("gmtoffset") or -18000)
