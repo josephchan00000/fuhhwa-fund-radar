@@ -357,3 +357,14 @@ def test_analyst_record_carries_extra_modules():
     for m in ("earningsHistory", "upgradeDowngradeHistory", "defaultKeyStatistics", "majorHoldersBreakdown",
               "netSharePurchaseActivity", "insiderTransactions"):
         assert m in UC.MODS
+
+
+def test_held_codes_are_the_funds_and_etfs_list_without_the_strategy_batch(tmp_path):
+    """基金與 ETF 拿著的那一批：強勢品質股已經有的不重抓（BRK.B 與 BRK-B 算同一家）；另存一檔、不動原本那一檔。"""
+    M = {"NVDA": {}, "BRK.B": {}, "MPC": {}, "AAPL": {}}
+    assert UC.held_codes(["MPC", "BRK-B"], M) == ["AAPL", "NVDA"]
+    from arm.lab import usfin as UF
+    L = {"now": {"hold": [{"c": "MPC"}], "buy": [], "list": [{"c": "ZZZ"}]}}
+    assert UF.codes_for(L, held=["AAPL", "MPC"]) == ["MPC", "ZZZ", "AAPL"]
+    assert UC.HELD != UC.CARD
+    assert UC.update_held(L, members={"MPC": {}}, path=tmp_path / "h.json") == {"skip": "讀不到基金與 ETF 的持股"}

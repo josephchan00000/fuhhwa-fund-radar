@@ -1,6 +1,8 @@
 """美股個股卡要的每天資料（docs/lab_cfg_v2_plan.md 第 3.3、4 節；VER 2＝docs/lab_review_plan.md 第 4 節 (a)）：配置頁美股列的股票
 （手上的、要買的、名單前 5 名裡手上沒有的；fund_intro.qm_codes 同一批，約 15 檔）——近 5 年走勢（近一年每天的收盤、50 日線、成交量，
 更早的每週一點）、配息、分割、52 週高點＋ Yahoo 的分析師預估、目標價、下次財報日。
+2026-12-24 起多一份 data/lab/ussx_card_held.json（格式一樣）：復華基金前十大與自家 ETF 拿著、不在上面那一批裡的美股（held_codes，約 68 家；
+docs/lab_uscard80_plan.md）。強勢品質股那一批先抓、各自的時間上限，持有的抓不到不影響它。
 
 每天盤後那一支（scripts/fetch_ussx_watch.py）在 50 日線檢查之後跑，日線和檢查共用同一次抓取（cached）。
 同一個美股收盤只抓一次：日線已經到最近收盤那天、分析師資料這個收盤抓過＝不再抓。抓不到的那一檔沿用舊的。
@@ -33,6 +35,7 @@ from . import ussxspec as X
 
 ROOT = Path(__file__).resolve().parents[2]
 CARD = ROOT / "data" / "lab" / "ussx_card.json"
+HELD = ROOT / "data" / "lab" / "ussx_card_held.json"          # 基金與 ETF 拿著的（不在強勢品質股那一批裡的）
 VER = 2
 VERS_OK = (1, 2)             # 讀得到的版本（VER 1 的檔沒有 wk、v、div、hi，下一輪重抓日線補上）
 YEARS = 5
@@ -334,15 +337,41 @@ LONG_KEYS = ("wk", "div", "hi")                               # VER 2 才有的�
 
 # ── 每天 ─────────────────────────────────────────────────────────────────────
 
-def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: float = BUDGET_S, now: datetime | None = None,
-           Y=None, path: Path | None = None, today: date | None = None, made: str | None = None) -> dict:
-    """抓這一批還沒有最近收盤的日線與分析師資料、寫 data/lab/ussx_card.json；回統計。force＝全部重抓（CI 探針）。
-    L＝每週紀錄（預設讀 data/lab/ussx_qm_live.json）；fetch＝cached() 回的函式（和 50 日線檢查共用）；Y＝fcst._Yahoo（測試用）。"""
-    t0 = _time.time()
+def held_codes(qm: list[str] | None = None, members: dict | None = None) -> list[str]:
+    """基金與 ETF 拿著、不在強勢品質股那一批（qm）裡的美股代號（美股財報季同一份名單，earnus.members）；依代號排。"""
+    if members is None:
+        from . import earnus as EU
+        members = EU.members()
+    skip = {ysym(c) for c in qm or []}
+    return sorted(c for c in members if ysym(c) not in skip)
+
+
+def ysym(c: str) -> str:
+    from . import ussxdata as UD
+    return UD.ysym(c)
+
+
+def update_held(L: dict | None = None, *, path: Path | None = None, members: dict | None = None, **kw) -> dict:
+    """基金與 ETF 拿著的那一批（ussx_card_held.json）；其他參數同 update。"""
     if L is None:
         from . import ussxqm as QM
         L = QM.load_live()
-    codes, _ = FI.qm_codes(L)
+    codes = held_codes(FI.qm_codes(L)[0], members)
+    if not codes:
+        return {"skip": "讀不到基金與 ETF 的持股"}
+    return update(L, codes=codes, path=path or HELD, **kw)
+
+
+def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: float = BUDGET_S, now: datetime | None = None,
+           Y=None, path: Path | None = None, today: date | None = None, made: str | None = None, codes: list[str] | None = None) -> dict:
+    """抓這一批還沒有最近收盤的日線與分析師資料、寫 data/lab/ussx_card.json；回統計。force＝全部重抓（CI 探針）。
+    L＝每週紀錄（預設讀 data/lab/ussx_qm_live.json）；codes＝指定這一批（update_held 用；不給＝每週紀錄的那一批）；fetch＝cached() 回的函式（和 50 日線檢查共用）；Y＝fcst._Yahoo（測試用）。"""
+    t0 = _time.time()
+    if codes is None:
+        if L is None:
+            from . import ussxqm as QM
+            L = QM.load_live()
+        codes, _ = FI.qm_codes(L)
     if not codes:
         return {"skip": "還沒有每週紀錄"}
     want = last_close(now)
@@ -442,12 +471,12 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
     return stat
 
 
-def summary(st: dict) -> str:
+def summary(st: dict, tag: str = "美股個股卡") -> str:
     if st.get("skip") and "chart" not in st:
-        return f"[美股個股卡] {st['skip']}"
+        return f"[{tag}] {st['skip']}"
     if st.get("skip"):
-        return f"[美股個股卡] {st['skip']}（{st['codes']} 檔）"
-    s = (f"[美股個股卡] {st['want']} 收盤：{st['codes']} 檔、日線 {st['chart']} 檔、分析師 {st['an']} 檔"
+        return f"[{tag}] {st['skip']}（{st['codes']} 檔）"
+    s = (f"[{tag}] {st['want']} 收盤：{st['codes']} 檔、日線 {st['chart']} 檔、分析師 {st['an']} 檔"
          f"（{'有更新' if st.get('saved') else '沒有變'}，{st.get('s')} 秒）")
     if st.get("skip_n"):
         s += f"；時間到沒抓 {st['skip_n']} 項，下一輪再抓"

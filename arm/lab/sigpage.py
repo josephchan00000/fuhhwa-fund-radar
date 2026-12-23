@@ -263,7 +263,8 @@ def core_data(dirpath: Path | None = None, record: bool = True) -> dict:
             from . import uscard as UC
             from . import usfin as UF
             qm = {"R": QR, "L": QM.load_live(), "W": QM.load_watch(), "C": UC.load(),   # C＝美股個股卡的每天資料（配置頁用）
-                  "F": UF.load()}                                                        # F＝美股個股卡的季報（每週六）
+                  "F": UF.load(),                                                        # F＝美股個股卡的季報（每週六）
+                  **_held_us()}                                                          # 基金與 ETF 拿著的美股（docs/lab_uscard80_plan.md）
     except Exception as e:                                # noqa: BLE001
         print(f"[交易計畫] 美股三成的研究檔讀不到：{type(e).__name__}: {e}")
     fw = {}
@@ -276,6 +277,18 @@ def core_data(dirpath: Path | None = None, record: bool = True) -> dict:
         print(f"[交易計畫] 前瞻紀錄算不出來：{type(e).__name__}: {e}")
     from . import boomrange as BR                         # 台股計畫的數字用 100 次裡排中間的那一次
     return {"R": BR.mid(CO.load()), "now": now, "stk": stk, "fw": fw, "qm": qm}
+
+
+def _held_us() -> dict:
+    """美股個股卡的「基金與 ETF 拿著的美股」：H＝每天資料（uscard.HELD）、M＝誰持有（earnus.members）、E＝財報分頁的一列列。讀不到＝少這一批。"""
+    try:
+        from . import earnus as EU
+        from . import uscard as UC
+        E = json.loads(EU.OUT.read_text(encoding="utf-8")) if EU.OUT.exists() else {}
+        return {"H": UC.load(UC.HELD), "M": EU.members(), "E": E.get("rows") or {}}
+    except Exception as e:                                # noqa: BLE001
+        print(f"[美股個股卡] 基金與 ETF 持有的那一批讀不到：{type(e).__name__}: {e}")
+        return {}
 
 
 def practice() -> dict:

@@ -872,13 +872,16 @@ def test_ser_key_same_in_page_js():
 
 
 def test_us_card_data_split_into_side_file():
-    """美股個股卡資料另存 x9uc.json：頁面只留順序、日期、版本號；資料不動（finish() 還要用）。"""
+    """美股個股卡資料照代號分成十六份 x9uc-{0..f}.json（和走勢序列同一個分法）：頁面只留順序、日期、版本號；資料不動（finish() 還要用）。"""
     import json as _json
     uc = {"o": ["AAA", "BBB"], "cal": ["2026-11-10"], "d": "2026-11-10", "s": {"AAA": {"nm": "A"}, "BBB": {"nm": "B"}}}
     data = {"pick": {"us": {"uc": uc, "cards": []}, "tw": {}}, "dates": []}
-    slim, text = page.uc_split(data)
-    assert slim == {"o": ["AAA", "BBB"], "cal": ["2026-11-10"], "d": "2026-11-10", "v": page._ver(text)}
-    assert _json.loads(text) == {"s": uc["s"]} and "s" in data["pick"]["us"]["uc"]
+    slim, files = page.uc_split(data)
+    assert slim == {"o": ["AAA", "BBB"], "cal": ["2026-11-10"], "d": "2026-11-10", "v": page.ser_ver(files)}
+    assert sorted(files) == [format(i, "x") for i in range(page.SER_N)]
+    for c in uc["s"]:
+        assert _json.loads(files[page.ser_key(c)])["s"][c] == uc["s"][c]
+    assert sum(len(_json.loads(t)["s"]) for t in files.values()) == 2 and "s" in data["pick"]["us"]["uc"]
     html = page.render(data, ser_v="x")
     blob = _json.loads(html.split('id="labdata">', 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
     assert blob["pick"]["us"]["uc"] == slim and blob["pick"]["us"]["cards"] == []
@@ -897,8 +900,9 @@ def test_workflows_commit_series_file_on_its_own_line():
         for i in page_lines:
             assert "x9s" not in lines[i], name
             assert lines[i + 1].strip().startswith("git add -f dashboard/x9s-*.json"), (name, i)
-            assert lines[i + 2].strip().startswith("git add -f dashboard/x9uc.json"), (name, i)
-            assert lines[i + 3].strip().startswith("git add -A dashboard/x9s.json"), (name, i)
+            assert lines[i + 2].strip().startswith("git add -f dashboard/x9uc-*.json"), (name, i)
+            assert lines[i + 3].strip().startswith("git add -A dashboard/x9uc.json"), (name, i)
+            assert lines[i + 4].strip().startswith("git add -A dashboard/x9s.json"), (name, i)
 
 
 def test_workflows_that_build_pages_install_numpy():

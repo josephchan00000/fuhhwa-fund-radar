@@ -186,6 +186,44 @@ def test_phone_no_sideways_scroll_with_everything_open(labsite, w):
         pg.close()
 
 
+def test_us_held_table_search_and_card_download(labsite):
+    """基金與 ETF 拿著的美股（docs/lab_uscard80_plan.md）：選股・美股最下面有表、手機不用左右捲；點公司開卡片，只下載那一檔所在的那一份；
+    這批卡片寫「誰持有」「體質檢查」；查公司打代號、中文名都找得到美股。"""
+    b, base, _ = labsite
+    from arm.lab import page
+    pg, errs = _open(b, f"{base}/x9.html?v=us", wait=1000)
+    try:
+        pg.set_viewport_size({"width": 390, "height": 800})
+        rows = pg.evaluate("() => (UCD && UCD.h || []).map(r => [r[0], r[1]])")
+        if not rows:
+            pytest.skip("還沒有持有那一批的股價（ussx_card_held.json）")
+        got = []
+        pg.on("request", lambda r: got.append(r.url) if "x9uc" in r.url else None)
+        t = pg.evaluate("() => {const w=document.querySelector('#pk-us-h .tw');return [w.scrollWidth-w.clientWidth, document.querySelectorAll('#pk-us-h tbody tr:not([hidden])').length]}")
+        assert t[0] <= 1 and t[1] == min(12, len(rows)), t
+        if len(rows) > 12:
+            pg.click("#ucha")
+            assert pg.evaluate("() => document.querySelectorAll('#pk-us-h tbody tr:not([hidden])').length") == len(rows)
+        hd = pg.evaluate("() => UCD.h.map(r => r[0])")[0]
+        pg.click(f'#pk-us-h a[data-us="{hd}"]')
+        pg.wait_for_selector("#uc-co", timeout=5000)
+        assert pg.evaluate("() => location.hash") == f"#us={hd}" and len(got) == 1 and f"x9uc-{page.ser_key(hd)}.json" in got[0]
+        if pg.evaluate("c => !!UCD.s[c].hd", hd):
+            tabs = pg.evaluate("() => document.querySelector('#dv').innerText")
+            assert "誰持有" in tabs and "體質檢查" in tabs and "為什麼選它" not in tabs
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        for q in (hd.lower(), rows[0][1][:3]):
+            pg.evaluate("() => {if(document.getElementById('cos').hidden)document.querySelector('.coqb').click()}")
+            pg.wait_for_timeout(200)
+            pg.fill("#coq", q)
+            pg.wait_for_timeout(300)
+            assert hd in pg.evaluate("() => document.querySelector('#cos').innerText"), q
+        assert not errs, errs
+    finally:
+        pg.close()
+
+
 def test_us_card_clicks_and_direct_link(labsite):
     """美股個股卡（配置頁 v2 第 4 步；2026-10-28 起在選股・美股）：美股列點了打開卡片（#us=代號）、‹ › 與左右鍵照頁面上的順序換檔、
     Esc 關掉回到原頁；直接打開 x9.html#us=代號 落在選股・美股並打開卡片；手機 320～414px 卡片不左右捲。"""

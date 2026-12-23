@@ -46,6 +46,10 @@ def main() -> None:
         print(UC.summary(UC.update(L, fetch=fetch, force=a.card_force)))
     except Exception as e:                                   # noqa: BLE001 —— 個股卡的資料抓不到不影響上面的檢查
         print(f"[美股個股卡] 失敗（{type(e).__name__}: {e}），沿用既有落檔")
+    try:                                                     # 基金與 ETF 拿著的美股（docs/lab_uscard80_plan.md）：最後才抓，失敗不影響上面兩件
+        print(UC.summary(UC.update_held(L, force=a.card_force, budget_s=90), "美股個股卡・基金與 ETF 持有"))
+    except Exception as e:                                   # noqa: BLE001
+        print(f"[美股個股卡・基金與 ETF 持有] 失敗（{type(e).__name__}: {e}），沿用既有落檔")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ FYW = {"lo": "全年預估看起來偏低", "ok": "全年預估看起來合理",
 
 CSS = (
     ".ern-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:4px 0 10px}.ern-h h2{margin:0;font-size:20px}"
-    ".ern-h small{color:var(--mut);font-size:12.5px}"
+    ".ern-h small{color:var(--mut);font-size:12.5px}.ern-go{color:var(--acc)}"
     ".ern-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);"
     "border-radius:12px;padding:12px 14px;margin-bottom:12px}"
     ".ern-k{font-size:12px;color:var(--mut)}.ern-big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}"
@@ -286,12 +286,17 @@ def _wd(d: str) -> str:
     return f"{_md(d)}（{WD[date.fromisoformat(d).weekday()]}）"
 
 
-def _usd(x) -> str:
-    """營收、淨利：美元 → 億美元。"""
+def _usd(x, cur: str | None = None) -> str:
+    """營收、淨利 → 億美元；cur＝公司記帳的幣別（Spotify＝EUR，earnus.currencies），沒有＝美元。"""
     if x is None:
         return "—"
-    v = x / 1e8
-    return f"{v:,.0f} 億美元" if abs(v) >= 100 else f"{v:.1f} 億美元" if abs(v) >= 1 else f"{x / 1e6:,.0f} 百萬美元"
+    v, u = x / 1e8, _cu(cur)
+    return f"{v:,.0f} 億{u}" if abs(v) >= 100 else f"{v:.1f} 億{u}" if abs(v) >= 1 else f"{x / 1e6:,.0f} 百萬{u}"
+
+
+def _cu(cur: str | None) -> str:
+    from .uscardpage import CUR
+    return CUR.get(cur or "USD", cur or "美元")
 
 
 def _e2(x) -> str:
@@ -320,7 +325,10 @@ def _when(rt: str | None) -> str:
 def us_card(c: str, r: dict) -> str:
     e = html.escape
     who, nw = _who(r.get("who") or [])
-    head = (f'<header><b>{e(r.get("n") or c)}</b><small>{c}</small>'
+    nm = f'<b>{e(r.get("n") or c)}</b>'
+    if not r.get("nodata"):                                    # 有財報資料的都有個股卡（uscardpage）：點公司名過去看
+        nm = f'<a class="ern-go" href="x9.html#us={e(c)}">{nm}</a>'
+    head = (f'<header>{nm}<small>{c}</small>'
             f'<button type="button" class="ern-my" aria-label="加入我的清單" title="我的清單">☆</button></header>'
             f'<div class="ern-who">{e(r.get("ind") or "")}{"・" if r.get("ind") and who else ""}{e(who)}</div>')
     rt = r.get("rt") or ""
@@ -364,18 +372,18 @@ def us_card(c: str, r: dict) -> str:
     lines = [f'<div class="ern-ln">{_when(rt)}公布・{QN.get(r["q"][5:], "")}（期末 {_md(end)}）</div>']
     y, n = ep.get("y") or [None] * 3, ep.get("n") or [None] * 4
     if ep.get("k") == "mix":
-        lines.append(f'<div class="ern-ln">EPS：Yahoo 實際 <b>{_e2(y[0])}</b>、預估 {_e2(y[1])}；那斯達克實際 <b>{_e2(n[0])}</b>、預估 {_e2(n[1])}（美元）</div>')
+        lines.append(f'<div class="ern-ln">EPS：Yahoo 實際 <b>{_e2(y[0])}</b>、預估 {_e2(y[1])}；那斯達克實際 <b>{_e2(n[0])}</b>、預估 {_e2(n[1])}（{_cu(r.get("cur"))}）</div>')
     elif y[0] is not None or n[0] is not None:
         a = y[0] if y[0] is not None else n[0]
         est = [f"{_e2(y[1])}（Yahoo）" if y[1] is not None else "", f"{_e2(n[1])}（那斯達克{'，' + str(n[3]) + ' 家' if n[3] else ''}）" if n[1] is not None else ""]
-        lines.append(f'<div class="ern-ln">EPS 實際 <b>{_e2(a)}</b> 美元；預估 {"／".join(x for x in est if x) or "—"}</div>')
-    rv = f'營收 <b>{_usd(r.get("rev"))}</b>，比去年同季 <b class="{_cls(r.get("rev_yoy"))}">{_p(r.get("rev_yoy"))}</b>'
+        lines.append(f'<div class="ern-ln">EPS 實際 <b>{_e2(a)}</b> {_cu(r.get("cur"))}；預估 {"／".join(x for x in est if x) or "—"}</div>')
+    rv = f'營收 <b>{_usd(r.get("rev"), r.get("cur"))}</b>，比去年同季 <b class="{_cls(r.get("rev_yoy"))}">{_p(r.get("rev_yoy"))}</b>'
     if rb.get("k") in REVW:
-        rv += f'；公布前預估 {_usd(rb.get("est"))}（Yahoo，{_md(rb["d"])} 記）' if rb.get("d") else ""
+        rv += f'；公布前預估 {_usd(rb.get("est"), r.get("cur"))}（Yahoo，{_md(rb["d"])} 記）' if rb.get("d") else ""
     else:
         rv += "；沒有公布前的營收預估紀錄"
     if r.get("rev_a"):
-        rv += f'；分析師看的營收口徑不同，是 {_usd(r["rev_a"])}'
+        rv += f'；分析師看的營收口徑不同，是 {_usd(r["rev_a"], r.get("cur"))}'
     lines.append(f'<div class="ern-ln">{rv}</div>')
     px = r.get("px1m")
     lines.append(f'<div class="ern-sp"><span>營收年增 {len(r.get("rev8") or []) or 8} 季</span>{_spark([x[1] for x in r.get("rev8") or []])}</div>'
