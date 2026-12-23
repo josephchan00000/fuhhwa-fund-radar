@@ -69,11 +69,10 @@ def units() -> None:
 def probe_mops() -> None:
     """試公開資訊觀測站「除權息公告」彙總表（t108sb27，一年一張）：只印表頭與樣本列，不寫檔。"""
     import re
-    from arm.http import post_bytes
     for mk, extra in (("sii", {}), ("sii", {"month": "", "b_date": "", "e_date": "", "type": "1"}), ("otc", {})):
         t0 = time.time()
         try:
-            b = post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
+            b = market.post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
                            {"encodeURIComponent": 1, "step": 1, "firstin": 1, "off": 1, "TYPEK": mk, "year": 107, **extra}, retries=1, timeout=240)
         except Exception as e:                                           # noqa: BLE001
             print(f"[試] {mk} {extra} ✗ {time.time() - t0:.0f}s {str(e)[:150]}", flush=True)
