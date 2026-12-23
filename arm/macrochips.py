@@ -97,14 +97,16 @@ _UNSETTLED = {"brent", "gold"}
 
 # 換月（2026-12-09 使用者回「好」）：Yahoo 的 BZ=F／GC=F 是把近月、次月接起來的連續價格，近月快到期那幾天
 # 會在兩個合約之間跳——11/26～11/30 布蘭特 91.73、95.44、90.63、95.66 來回（路透 11/26 結算 96.57、+1.96），
-# 差的 4～5 美元是兩個合約的價差、不是油價漲跌。換月期間＝到期日前 3 個交易日到到期日；
+# 差的 4～5 美元是兩個合約的價差、不是油價漲跌。換月期間＝到期日前幾個平日（_ROLL_PRE）到到期日；
 # 只要比較的兩天碰到換月期間（或跨過它），漲跌就不算（寧缺勿錯）——所以到期後第 1 個交易日也不算。
-# 到期日（交易所規則，只算平日、不扣假日；差一天由前 3 天的緩衝吸收）：
+# 到期日（交易所規則，只算平日、不扣假日；差一天由前幾天的緩衝吸收）：
 # · 布蘭特：每個月的最後一個營業日（ICE Brent／NYMEX BZ：交割月前第二個月的最後一個營業日，每個月都有合約到期）。
 #   https://www.ice.com/products/219/Brent-Crude-Futures
 # · 黃金：2、4、6、8、10、12 月合約的第一通知日＝交割月前一個月的最後一個營業日（1、3、5、7、9、11 月底）。
 #   https://www.cmegroup.com/markets/metals/precious/gold.contractSpecs.html
-_ROLL_PRE = 3
+# 布蘭特放寬到前 6 個平日（2026-12-24）：12 月到期 12/31，12/23 就換成 3 月合約——落檔 93.90 → 88.25 看起來 −6.0%，
+# 同一張 2 月合約 93.90 → 90.65（−3.5%）；聖誕節前後大家提早換，前 3 天擋不到。
+_ROLL_PRE = {"brent": 6, "gold": 3}
 _ROLL_MONTHS = {"brent": frozenset(range(1, 13)), "gold": frozenset({1, 3, 5, 7, 9, 11})}
 
 
@@ -126,7 +128,7 @@ def roll_windows(key: str, d0: date, d1: date) -> list[tuple[date, date]]:
         if m in months:
             end = _last_weekday(y, m)
             st, n = end, 0
-            while n < _ROLL_PRE:
+            while n < _ROLL_PRE[key]:
                 st -= timedelta(days=1)
                 if st.weekday() < 5:
                     n += 1

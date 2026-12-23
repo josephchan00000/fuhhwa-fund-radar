@@ -504,12 +504,13 @@ _ROLL_BRENT = {"2026-11-23": 89.37, "2026-11-24": 91.4, "2026-11-25": 94.61, "20
 
 
 def test_roll_windows_follow_exchange_expiry():
-    """換月期間＝到期日前 3 個交易日到到期日（2026-12-09 使用者回「好」）：布蘭特每月最後一個營業日、
+    """換月期間＝到期日前幾個平日到到期日（2026-12-09 使用者回「好」；布蘭特 2026-12-24 由 3 個放寬到 6 個）：布蘭特每月最後一個營業日、
     黃金 1、3、5、7、9、11 月底（偶數月合約的第一通知日）；其他指標不換月。"""
     from datetime import date
     from arm import macrochips as mc
     assert mc.roll_windows("brent", date(2026, 11, 20), date(2026, 12, 31)) == [
-        (date(2026, 11, 25), date(2026, 11, 30)), (date(2026, 12, 28), date(2026, 12, 31))]
+        (date(2026, 11, 20), date(2026, 11, 30)), (date(2026, 12, 23), date(2026, 12, 31))]
+    assert mc.roll_dirty("brent", "2026-12-22", "2026-12-23") and not mc.roll_dirty("brent", "2026-12-21", "2026-12-22")   # 93.90 → 88.25 是換合約
     assert mc.roll_windows("gold", date(2026, 11, 1), date(2027, 2, 10)) == [
         (date(2026, 11, 25), date(2026, 11, 30)), (date(2027, 1, 26), date(2027, 1, 29))]
     assert mc.roll_windows("gold", date(2026, 12, 1), date(2026, 12, 31)) == []   # 12 月底黃金不換
@@ -522,7 +523,7 @@ def test_roll_dirty_blanks_changes_around_expiry():
     from arm import macrochips as mc
     ks = sorted(_ROLL_BRENT)
     dirty = [b for a, b in zip(ks, ks[1:]) if mc.roll_dirty("brent", a, b)]
-    assert dirty == ["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-29", "2026-11-30", "2026-12-01"]
+    assert dirty == ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-29", "2026-11-30", "2026-12-01"]
     assert not mc.roll_dirty("vix", "2026-11-26", "2026-11-27")
     assert mc.roll_dirty("brent", "2026-11-20", "2026-12-02")              # 跨過整個換月期間也不算
     doc = {"series": {"brent": {k: v for k, v in _ROLL_BRENT.items() if k <= "2026-11-26"}}}
