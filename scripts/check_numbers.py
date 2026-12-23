@@ -46,7 +46,7 @@ def run(day: str | None = None, strict: bool = False) -> int:
         if not fp.exists():
             continue
         text = fp.read_text(encoding="utf-8")
-        claims = factcheck.extract_claims(text, year)
+        claims = factcheck.extract_claims(text, year, _date.fromisoformat(d))
         # 美股指數（費半等）句內常無日期——以報告頭部「對應(昨夜美股)?交易日：YYYY/MM/DD」為錨
         m = _re.search(r"對應(?:昨夜美股)?交易日：(\d{4})/(\d{2})/(\d{2})", text[:600])
         if m:
@@ -56,14 +56,15 @@ def run(day: str | None = None, strict: bool = False) -> int:
             c = r.claim
             items.append({"status": r.status, "file": fp.name, "kind": c.kind,
                           "claimed": c.value, "official": r.official,
-                          "day": f"{c.day:%m/%d}", "sentence": c.sentence[:160]})
+                          "day": f"{c.day:%m/%d}", "sentence": c.sentence[:160], **({"note": r.note} if r.note else {})})
     green = sum(1 for i in items if i["status"] == "🟢")
     red = sum(1 for i in items if i["status"] == "🔴")
     skipped = sum(1 for i in items if i["status"] == "⚪")
     # 落檔防呆（2026-07-29 踩坑）：本 Claude 容器 proxy 擋 twse/taifex，在此跑會**全數 ⚪**；
     # 若照樣覆寫，就會把 CI 的權威結果（10 🟢）洗成「什麼都沒核對到」並隨 commit 上板。
     # 規則同專案慣例「絕不把有內容的落檔洗成空」：本次一項都沒核到、而既有落檔核到過 → 不覆寫。
-    if green == 0 and red == 0 and items and _prev_verified():
+    # 當天還沒有報告（items 空的）也一樣不覆寫（2026-12-23）。
+    if green == 0 and red == 0 and _prev_verified():
         print(f"[數字核對] ⚪ {skipped} 項官方全數不可得（本機 proxy 擋 twse/taifex 屬正常）"
               "——保留既有落檔不覆寫（真正的核對在 CI）")
         return 0
@@ -74,7 +75,7 @@ def run(day: str | None = None, strict: bool = False) -> int:
     for i in items:
         if i["status"] == "🔴":
             print(f"🔴 {i['file']}｜{i['kind']}｜報告值 {i['claimed']:,.2f} vs 官方 "
-                  f"{i['official']:,.2f}（{i['day']}）\n   ↳ {i['sentence'][:120]}")
+                  f"{i['official']:,.2f}（{i['day']}{'・' + i['note'] if i.get('note') else ''}）\n   ↳ {i['sentence'][:120]}")
     if red:
         print(f"[數字核對] 🔴 {red} 項與官方不符（另 {green} 🟢、{skipped} ⚪）——"
               "照常發佈但儀表板已標警示，請立即修正該數字後重推")

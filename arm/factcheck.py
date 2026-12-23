@@ -155,6 +155,7 @@ class Claim:
                                                       # 任一與官方相符即 🟢（CI 首輪實測：
                                                       # 「再增 1,736 口、升至 86,189 口」抓到
                                                       # 增量誤判 🔴，防同型誤殺）
+    sign: int = 0                                     # 報告寫的方向：1＝買超／漲、−1＝賣超／跌／淨空、0＝看不出來
 
 
 @dataclass
@@ -168,14 +169,18 @@ class Finding:
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})")
 
 
-def _sent_date(sent: str, year: int) -> date | None:
-    m = _DATE.search(sent)
-    if not m:
-        return None
-    try:
-        return date(year, int(m.group(1)), int(m.group(2)))
-    except ValueError:
-        return None
+def _sent_date(sent: str, year: int, upto: date | None = None) -> date | None:
+    """句子裡第一個日期；upto＝報告那天，比它晚的是預告（「…11/18 結算（經濟日報，11/16」拿 11/18 的官方值對，2026-11-17 假 🔴），看下一個；
+    一月的報告寫 12/31＝去年。"""
+    for m in _DATE.finditer(sent):
+        for y in (year, year - 1) if upto else (year,):
+            try:
+                d = date(y, int(m.group(1)), int(m.group(2)))
+            except ValueError:
+                continue
+            if not upto or 0 <= (upto - d).days <= 90:
+                return d
+    return None
 
 
 def _num(s: str) -> float:
@@ -218,18 +223,18 @@ def extract_us_index_claims(text: str, session_day: date) -> list[Claim]:
         for i, (pos, key) in enumerate(occs):
             end = occs[i + 1][0] - 8 if i + 1 < len(occs) else pos + 60
             win = sent[pos:max(pos, end)][:60]
-            m = re.search(r"^[^%]{0,25}?(?:大漲|上漲|收漲|漲|反彈|重挫|大跌|下跌|收跌|跌|挫)"
+            m = re.search(r"^[^%]{0,25}?(?:(大漲|上漲|收漲|漲|反彈)|重挫|大跌|下跌|收跌|跌|挫)"
                           r"\s*(逾|近|約)?\s*([\d.]+)\s*%", win)
             # 盤中/個股口徑非收盤指數漲跌，不可拿日線驗（07-23/24 誤殺修正）：
             # ①盤中詞（盤初/盤中/早盤/日盤/殺盤/一度/最高低）②視窗內先出現個股名（英特爾/AMD…）
             # ③期貨／夜盤等非現貨口徑（07-27 誤殺：「那指 100 期貨漲 1.2%」被當那指現貨日變動）
             intraday = re.search(rf"{_INTRADAY}|{_NON_SPOT}",
-                                 win[:m.end(2)]) if m else None
+                                 win[:m.end(3)]) if m else None
             stock = re.search(r"英特爾|Intel|AMD|超微|輝達|NVIDIA|美光|Micron|台積|蘋果|Apple|"
-                              r"特斯拉|Tesla|Alphabet|Meta|微軟", win[:m.end(2)]) if m else None
+                              r"特斯拉|Tesla|Alphabet|Meta|微軟", win[:m.end(3)]) if m else None
             if m and not drawdown and not intraday and not stock:
-                claims.append(Claim(f"us_{key}_chg", float(m.group(2)), session_day,
-                                    sent.strip()[:160], qual=m.group(1) or ""))
+                claims.append(Claim(f"us_{key}_chg", float(m.group(3)), session_day,
+                                    sent.strip()[:160], qual=m.group(2) or "", sign=1 if m.group(1) else -1))
             m = re.search(r"(?<!前)收[^0-9%]{0,10}([\d,]{5,}(?:\.\d+)?)", win)
             # 「收盤高點／低點」是歷史高低點、不是本日收盤（2026-07-31 誤殺：SOX
             # 「自 6 月 22 日歷史收盤高點 14,634.72 回落逾 20%」被當成 07/31 收盤，
@@ -247,7 +252,19 @@ def extract_us_index_claims(text: str, session_day: date) -> list[Claim]:
     return claims
 
 
-def extract_claims(text: str, year: int | None = None) -> list[Claim]:
+def _flow(who: str, gap: int, sent: str):
+    """「誰 買超／賣超 X 億」→ match（1＝買超或賣超、2＝數字）。「能否降至 500 億以下」這種門檻、條件句不是聲明，不抽。"""
+    m = re.search(who + rf"[^0-9]{{0,{gap}}}(買賣超|買超|賣超)([^0-9]{{0,8}})([\d,]+\.?\d*)\s*億元?(以下|以上|以內|之內)?", sent)
+    if not m or m.group(4) or re.search(r"能否|是否|若|一旦|如果", m.group(0)):
+        return None
+    return re.search(r"(買賣超|買超|賣超)[^0-9]{0,8}([\d,]+\.?\d*)\s*億", m.group(0)[m.start(1) - m.start():])
+
+
+def _side(m) -> int:
+    return {"買超": 1, "賣超": -1}.get(m.group(1), 0)              # 「買賣超 X 億」看不出方向
+
+
+def extract_claims(text: str, year: int | None = None, upto: date | None = None) -> list[Claim]:
     """逐句抽高風險數字；只收「句內有日期」者（跨日引用防誤殺）。"""
     year = year or clock.today_tw().year
     claims: list[Claim] = []
@@ -257,7 +274,7 @@ def extract_claims(text: str, year: int | None = None) -> list[Claim]:
         # URL 片段誤配（newtalk.tw/…/2026-08-04/1051304 被 _sent_date 撈成「04/10」），
         # 拿 4/10 的官方值對 8/4 的媒體標題 → 假 🔴。連結標題是引用、URL 是雜訊，都不是聲明。
         sent = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", sent)
-        d = _sent_date(sent, year)
+        d = _sent_date(sent, year, upto)
         if not d:
             continue
         # 期貨／夜盤句（台指期夜盤收 X、期指盤前）非加權現貨收盤，整句不抽點位與漲跌點
@@ -270,28 +287,28 @@ def extract_claims(text: str, year: int | None = None) -> list[Claim]:
         us_ctx = re.search(r"道瓊|那斯達克|那指|標普|費半|S&P|Nasdaq|Dow", sent)
         # 同句可能先寫盤中、後寫終場（「盤中一度重挫 881 點，終場下跌 202.98 點」），
         # 故逐個匹配、跳過盤中口徑者，取第一個真正的收盤漲跌點。
-        for m in re.finditer(r"(?:加權|台股|大盤)?[^0-9%]{0,6}(?:下跌|大跌|漲|上漲)\s*([\d,]+\.?\d*)\s*點", sent):
-            if _num(m.group(1)) < 100 or us_ctx or non_spot:  # 小波動不核對（口語四捨五入多）
+        for m in re.finditer(r"(?:加權|台股|大盤)?[^0-9%]{0,6}(?:下跌|大跌|(漲|上漲))\s*([\d,]+\.?\d*)\s*點", sent):
+            if _num(m.group(2)) < 100 or us_ctx or non_spot:  # 小波動不核對（口語四捨五入多）
                 continue
             # 判定窗口延到數字前（含匹配自身的「終場下跌」前置字），否則「，終場」
             # 會被 regex 的前置 [^0-9%]{0,6} 吃進 m.group(0)，豁免詞就看不到了。
-            near = sent[max(0, m.start() - 16):m.start(1)]
+            near = sent[max(0, m.start() - 16):m.start(2)]
             if re.search(_INTRADAY, near) and not re.search(r"終場|收盤|收紅|收黑", near):
                 continue
-            claims.append(Claim("index_chg", _num(m.group(1)), d, sent.strip()))
+            claims.append(Claim("index_chg", _num(m.group(2)), d, sent.strip(), sign=1 if m.group(1) else -1))
             break
-        m = re.search(r"三大法人[^0-9]{0,15}[買賣]超[^0-9]{0,8}([\d,]+\.?\d*)\s*億", sent)
+        m = _flow(r"三大法人", 15, sent)
         if m:
-            claims.append(Claim("inst_total", _num(m.group(1)), d, sent.strip()))
+            claims.append(Claim("inst_total", _num(m.group(2)), d, sent.strip(), sign=_side(m)))
         # 「外資自營商」是 BFI82U 另一個獨立列——比對基準是「外資及陸資(不含外資自營商)」，
         # 把「外資自營商買超 X 億」抽成 inst_foreign 必然對不上（2026-08-05 差點踩到）
-        m = re.search(r"外資(?!自營商)[^0-9]{0,20}[買賣]超[^0-9]{0,8}([\d,]+\.?\d*)\s*億", sent)
+        m = _flow(r"外資(?!自營商)", 20, sent)
         if m and "累計" not in sent and "單週" not in sent and "上週" not in sent:
-            claims.append(Claim("inst_foreign", _num(m.group(1)), d, sent.strip()))
+            claims.append(Claim("inst_foreign", _num(m.group(2)), d, sent.strip(), sign=_side(m)))
         if "淨空單" in sent:
             vals = [_num(v) for v in re.findall(r"([\d,]{4,})\s*口", sent)]
             if vals:
-                claims.append(Claim("tx_net", max(vals), d, sent.strip(), alts=vals))
+                claims.append(Claim("tx_net", max(vals), d, sent.strip(), alts=vals, sign=-1))
     return claims
 
 
@@ -314,10 +331,25 @@ def _tol_ok(kind: str, claimed: float, official: float) -> bool:
     return True
 
 
+_FLAT = {"index_chg": 5, "inst_total": 3, "inst_foreign": 3, "tx_net": 200}      # 官方值這麼小：方向不核對
+
+
+def _wrong_way(c: Claim, official: float) -> bool:
+    """數字對、方向反了：官方賣超寫成買超、跌寫成漲（2026-12-23 以前只比大小，都會判 🟢）。"""
+    return bool(c.sign) and abs(official) > _FLAT.get(c.kind, 0.15) and c.sign * official < 0
+
+
 def _best(c: Claim, official: float) -> float:
     """同句多候選值取「最接近官方」者比對——任一相符即算相符（防增量/前日值誤殺）。"""
     cands = c.alts or [c.value]
     return min(cands, key=lambda v: abs(abs(v) - abs(official)))
+
+
+def _judge(c: Claim, official: float, ok: bool | None = None) -> Finding:
+    ok = _tol_ok(c.kind, _best(c, official), official) if ok is None else ok
+    if ok and _wrong_way(c, official):
+        return Finding("🔴", c, official, note="數字對、方向相反")
+    return Finding("🟢" if ok else "🔴", c, official)
 
 
 def check_claims(claims: list[Claim], fetchers: dict | None = None) -> list[Finding]:
@@ -338,7 +370,7 @@ def check_claims(claims: list[Claim], fetchers: dict | None = None) -> list[Find
                 out.append(Finding("⚪", c, note="官方指數不可得"))
                 continue
             val = off[0] if c.kind == "index_close" else off[1]
-            out.append(Finding("🟢" if _tol_ok(c.kind, _best(c, val), val) else "🔴", c, val))
+            out.append(_judge(c, val))
         elif c.kind in ("inst_total", "inst_foreign"):
             if c.day not in flow_cache:
                 flow_cache[c.day] = f["flows"](c.day)
@@ -347,8 +379,7 @@ def check_claims(claims: list[Claim], fetchers: dict | None = None) -> list[Find
             if not off or key not in off:
                 out.append(Finding("⚪", c, note="官方法人金額不可得"))
                 continue
-            out.append(Finding("🟢" if _tol_ok(c.kind, _best(c, off[key]), off[key]) else "🔴",
-                               c, off[key]))
+            out.append(_judge(c, off[key]))
         elif c.kind == "tx_net":
             if c.day not in tx_cache:
                 tx_cache[c.day] = f["tx"](c.day)
@@ -356,7 +387,7 @@ def check_claims(claims: list[Claim], fetchers: dict | None = None) -> list[Find
             if off2 is None:
                 out.append(Finding("⚪", c, note="期交所淨額不可得"))
                 continue
-            out.append(Finding("🟢" if _tol_ok(c.kind, _best(c, off2), off2) else "🔴", c, off2))
+            out.append(_judge(c, off2))
         elif c.kind.startswith("us_"):
             key = c.kind.split("_")[1]
             if key not in us_cache:
@@ -381,5 +412,5 @@ def check_claims(claims: list[Claim], fetchers: dict | None = None) -> list[Find
                     ok = abs(a - b) <= 0.6
                 else:
                     ok = _tol_ok(c.kind, a, b)
-                out.append(Finding("🟢" if ok else "🔴", c, chg))
+                out.append(_judge(c, chg, ok))
     return out

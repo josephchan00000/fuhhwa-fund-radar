@@ -289,3 +289,24 @@ def test_index_chg_skips_intraday_context():
     # 回歸保護：純收盤句、盤中詞在數字之後，照抽
     assert chg("台股 8/31 終場下跌 202.98 點，收 46,021.00 點") == [202.98]
     assert chg("台股 8/31 終場下跌 202.98 點，盤中最低下探 45,450.21 點") == [202.98]
+
+
+def test_right_number_wrong_direction_is_red():
+    """2026-12-23：官方賣超 178.6 億寫成買超、費半跌寫成漲，以前只比大小都判 🟢。"""
+    D = date(2026, 12, 22)
+    f = {"flows": lambda d: {"total": -178.6, "foreign": -120.0}, "index": lambda d: (43000.0, -500.0),
+         "tx": lambda d: -96000.0, "us": lambda k: {"2026-12-22": (9662.6, -4.57)}}
+    run = lambda t: [x.status for x in factcheck.check_claims(factcheck.extract_claims(t, 2026, D), f)]
+    assert run("12/22 三大法人合計買超 178.6 億元") == ["🔴"] and run("12/22 三大法人合計賣超 178.6 億元") == ["🟢"]
+    assert run("12/22 三大法人買賣超 178.6 億元") == ["🟢"]                                  # 看不出方向：只比大小
+    assert run("12/22 加權指數上漲 500 點") == ["🔴"] and run("12/22 外資台指期淨空單 96,000 口") == ["🟢"]
+    us = lambda t: [x.status for x in factcheck.check_claims(factcheck.extract_us_index_claims(t, D), f)]
+    assert us("費半漲 4.57%") == ["🔴"] and us("費半重挫 4.57%") == ["🟢"]
+
+
+def test_thresholds_and_previews_are_not_claims():
+    D = date(2026, 11, 17)
+    assert factcheck.extract_claims("11/16 觀察三大法人賣超能否降至 500 億元以下", 2026, D) == []
+    c = factcheck.extract_claims("三大法人合計賣超1,143.9億元、11/18結算（經濟日報，11/16｜重要度8/10）", 2026, D)
+    assert [(x.day, x.value, x.sign) for x in c] == [(date(2026, 11, 16), 1143.9, -1)]
+    assert factcheck._sent_date("12/31 收 40,000.1", 2027, date(2027, 1, 4)) == date(2026, 12, 31)

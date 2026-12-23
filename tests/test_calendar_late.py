@@ -3,7 +3,7 @@
 10/30 那份有 6 列日期已過、狀態仍「未公布」（9 月景氣燈號 41 分紅燈 CI 凌晨就從國發會抓進專案了）；
 週末版只寫下一週，10/17、10/24 兩份都沒有上週五的列（非農、日本 CPI 的結果從沒上過網頁）。
 這裡守：結束日早於今天＝待更新（多日會議看結束日、跨年推對年份）、週末版的上週列收合在最下面、
-上週列不算進列數上限、週末版沒帶齊上週列要擋、提示包週末才帶上週最後一版。"""
+上週列不算進列數上限、週末版沒帶齊上週列要擋、提示包新一週第一份才帶上週最後一版。"""
 import importlib
 import sys
 from datetime import date
@@ -120,7 +120,9 @@ def test_weekend_gate_requires_last_week_rows(tmp_path, monkeypatch):
     assert len(errs) == 1 and "9月景氣對策信號" in errs[0]
     full = sat.replace("| 10/30 | 日：", "| 10/28 | 台：9月景氣對策信號 | — | 41分（紅燈） | — | 已公布 |\n| 10/30 | 日：")
     assert check._check_calendar_lastweek(full, "c.md", "2026-10-31") == []
-    assert check._check_calendar_lastweek(sat, "c.md", "2026-10-30") == []   # 平日不查
+    assert len(check._check_calendar_lastweek(sat, "c.md", "2026-11-02")) == 1      # 週末沒跑：週一那份也要帶（11/30 漏 5 列）
+    (mc / "2026-11-02.md").write_text(full, encoding="utf-8")
+    assert check._check_calendar_lastweek(sat, "c.md", "2026-11-03") == []          # 同週已有前一份：不查
 
 
 def test_weekend_prompt_brings_last_week(monkeypatch):
@@ -129,12 +131,15 @@ def test_weekend_prompt_brings_last_week(monkeypatch):
     monkeypatch.setattr(macronews, "last_week_cal", lambda *a, **k: (date(2026, 10, 30), last))
     monkeypatch.setattr(macronews, "prior_cal", lambda *a, **k: None)
     p = gen_macronews.build_cal_prompt(date(2026, 10, 31))
-    assert "週末版：保留上週結果" in p and "【上週最後一版（2026/10/30）" in p and "LASTWEEK" in p
+    assert "新一週的第一份：保留上週結果" in p and "【上週最後一版（2026/10/30）" in p and "LASTWEEK" in p
     # 週日：底稿（週六版）已帶上週列，只附規則、不再附上週全文
     monkeypatch.setattr(macronews, "prior_cal", lambda *a, **k: (date(2026, 10, 31), "# 本週重點財經行事曆（11/02–11/06）\nSAT"))
     p = gen_macronews.build_cal_prompt(date(2026, 11, 1))
-    assert "週末版：保留上週結果" in p and "LASTWEEK" not in p
-    assert "週末版：保留上週結果" not in gen_macronews.build_cal_prompt(date(2026, 10, 30))
+    assert "新一週的第一份：保留上週結果" in p and "LASTWEEK" not in p
+    assert "新一週的第一份：保留上週結果" not in gen_macronews.build_cal_prompt(date(2026, 10, 30))      # 平日、同週已有前一份
+    monkeypatch.setattr(macronews, "prior_cal", lambda *a, **k: None)                                # 週末沒跑：週一那份就是第一份
+    p = gen_macronews.build_cal_prompt(date(2026, 11, 2))
+    assert "新一週的第一份：保留上週結果" in p and "LASTWEEK" in p
 
 
 # ── 第四段：已過公布時間必補（2026-10-31 起；docs/macrocal_fill_plan.md）──

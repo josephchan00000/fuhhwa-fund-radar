@@ -29,8 +29,9 @@ def build_cal_prompt(today: date) -> str:
     carry = (f"{macronews.CAL_CARRY_RULE}\n【同週昨日版（{prior[0]:%Y/%m/%d}）】\n{prior[1].strip()}\n"
              if prior else "")
     last = None
-    if today.weekday() >= 5:                              # 週末版：保留上週結果（2026-10-30 起）
+    if today.weekday() >= 5 or not prior:                 # 新一週的第一份（週末不跑時＝週一）：保留上週結果（2026-10-30 起；週一 2026-12-23 起）
         last = macronews.last_week_cal(today) if not prior else None   # 週日的底稿（週六版）已帶上週列
+    if today.weekday() >= 5 or last:
         carry += (f"{macronews.CAL_LASTWEEK_RULE}"
                   + (f"【上週最後一版（{last[0]:%Y/%m/%d}）——從這裡帶上週列】\n{last[1].strip()}\n" if last else ""))
     carry += macronews.late_block(today, prior or last)   # 已過公布時間還空白的列逐列列出（2026-10-31 起必補）
