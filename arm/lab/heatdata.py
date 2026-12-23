@@ -163,7 +163,6 @@ def extend(P, SP) -> None:
     add = [d for d in SP.cal if d > last]
     if not add:
         return
-    jx = SP.ix.get(last)
     n0 = P.T
     P.cal = list(P.cal) + add
     P.T = len(P.cal)
@@ -179,10 +178,9 @@ def extend(P, SP) -> None:
             vals = [sc[SP.ix[d]] for d in add]
             base = (P.s.get(c) or {}).get("c")
             if base is not None:
-                b0 = next((base[i] for i in range(n0 - 1, -1, -1) if base[i] is not None), None)
-                s0 = sc[jx] if jx is not None else None
-                if b0 and s0:
-                    ext = [None if v is None else v * b0 / s0 for v in vals]
+                i = next((i for i in range(n0 - 1, -1, -1) if base[i] and P.cal[i] in SP.ix and sc[SP.ix[P.cal[i]]]), None)
+                if i is not None:                                        # 最後一天剛好停牌（減資、處置）的看更早一天
+                    ext = [None if v is None else v * base[i] / sc[SP.ix[P.cal[i]]] for v in vals]
             else:
                 ext = vals
         if c in P.s:
