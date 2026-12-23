@@ -78,14 +78,23 @@ def members(root: Path = ROOT) -> dict:
     return out
 
 
+def _due(q: str) -> str:
+    """法定期限；遇假日順延到下一個營業日（2027-05-15 是星期六，不順延會早兩天把整頁切到還沒公布的一季）。"""
+    from .. import twholidays
+    from .packtest import deadline
+    d = date.fromisoformat(deadline(q))
+    while d.weekday() >= 5 or twholidays.is_closed(d):
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
 def target(today: str) -> str:
     """法定期限已過的最新一季的季底。"""
-    from .packtest import deadline
     y = int(today[:4])
     for yy in (y, y - 1):
         for qe in reversed(QEND):
             q = f"{yy}-{qe}"
-            if q < today and deadline(q) <= today:
+            if q < today and _due(q) <= today:
                 return q
     return f"{y - 1}-12-31"
 

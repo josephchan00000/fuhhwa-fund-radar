@@ -39,3 +39,9 @@ def test_every_push_retry_can_rebase_with_a_dirty_tree():
 def test_unknown_backfill_mode_fails():
     s = (WF / "lab_backfill.yml").read_text(encoding="utf-8")
     assert 'elif [ "$MODE" = "full" ]' in s and "沒有這個模式" in s
+
+
+def test_code_merge_rebuilds_pages():
+    """程式併進 main 要自動建頁（2026-12-09 使用者：「我看網頁排版還沒更新」）；已有一輪在排隊就不重複。"""
+    s = (WF / "rebuild_on_merge.yml").read_text(encoding="utf-8")
+    assert "branches: [main]" in s and "'arm/**'" in s and "daily.yml" in s and "status=$s" in s and "actions: write" in s

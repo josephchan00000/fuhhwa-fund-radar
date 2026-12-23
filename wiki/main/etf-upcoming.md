@@ -13,7 +13,7 @@
 ### 條目存在 `data/etf_upcoming.json`（2026-08-10 起，勿再寫回程式碼）
 
 - `etfwatch.UPCOMING` 由 `_load_upcoming()` 讀該檔 items（載入器 fail-open 回空、tests 會紅）。搬出程式碼的原因：週掃 Routine 只推**資料檔**就能經 daily.yml 併檔段自動入 main，不需人工 merge 程式碼分支。
-- 併檔段防呆：JSON 驗證失敗（壞檔）→ 保留 main 現有版；分支 `as_of` 舊於 main → 不倒灌；分支版缺 `not_tracked` 時沿用 main 的（2026-09-23 起）。
+- 併檔段＝`scripts/merge_channel.py`（2026-12-23 起，本檔、持股簡介庫、指數審核時程共用）：共同祖先、main、分支三方逐筆比，只帶分支自己改過的，main 後來改的留著；驗證沒過 → main 那份不動。
 - **改條目＝改 JSON（記得更新頂層 `as_of`＝今日）；改狀態機制／視窗常數才動 etfwatch.py。**
 
 ### 掛牌自動加入追蹤（半自動，2026-08-05）
@@ -105,7 +105,7 @@ graduation／stale guard 只認「已登錄」條目，**一檔從沒登錄過�
   每天判成 🔴「已掛牌未登錄」。009829 大華銀韓國KOSPI50（`track:false`）09-20 週掃依規清理後，隔天起天天誤報——紅章＋**4 個 pytest 連紅**
   （`known_codes`／seminar／upcoming_view／freshness_view）。兩邊都沒錯，缺第三種狀態 → `not_tracked`。
 - **併檔通道把 `not_tracked` 洗掉（2026-09-23）**：09-21 週掃在排程會話的舊分支（分岔自 not_tracked 上線前）改 `data/etf_upcoming.json`，as_of 與 main 同為 09-21，
-  併檔段只擋「較舊」→ 整份覆蓋，009829 又被判漏網、3 個 pytest 紅 → 分支版缺 `not_tracked` 時沿用 main 的；根治仍是排程搬家（[排程](../ops/routines.md)）。
+  併檔段只擋「較舊」→ 整份覆蓋，009829 又被判漏網、3 個 pytest 紅 → 2026-12-23 改三方合併根治（同一天兩邊都改也不會蓋掉一邊）。
 
 ## 歷史
 

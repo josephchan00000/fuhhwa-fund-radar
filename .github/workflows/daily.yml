@@ -59,9 +59,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main            # push 事件預設會 checkout 被推分支——一律固定 main，新聞另行併入
-      # shortcut: 沒指定分支時抓下全部 claude 分支（2026-11-01 有 86 個，含兩三百 MB 的美股資料分支，這步約 25 秒），挑最新、有今天台股報告的那條；合併過 main 的工作分支都可能被挑中，簡介檔只比筆數、即將登場只比日期，同一天改過的內容可能被蓋回去。升級：分支超過 150 個、這步超過 1 分鐘、或挑錯分支 → 只看排程視窗那條分支，或定期刪掉已合併的分支。
+      # shortcut: 沒指定分支時抓下全部 claude 分支（2026-11-01 有 86 個，含兩三百 MB 的美股資料分支，這步約 25 秒），挑最新、有今天台股報告的那條；合併過 main 的工作分支都可能被挑中（資料檔是逐筆合併，挑錯只會少帶、不會蓋掉）。升級：分支超過 150 個、這步超過 1 分鐘、或挑錯分支 → 只看排程視窗那條分支，或定期刪掉已合併的分支。
       - name: 併入今日新聞報告（NEWS_REF 或 cron 兜底自動偵測）——「新聞＋真實資料」一次 commit
         id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}      # 只用來查共同祖先（merge_channel.py）
         run: |
           # Claude 容器只能產新聞（被 proxy 擋、抓不到市場資料）；由此步把來源分支的「今日」
           # reports/*.md 併入，後續再抓真實 NAV／持股／ETF＋重建儀表板，一次 commit 進 main。
@@ -85,6 +87,7 @@ jobs:
             if [ -n "$best" ]; then REF="$best"; echo "cron 兜底：採用含今日報告的最新分支 $best"; fi
           fi
           if [ -z "$REF" ]; then echo "無今日新聞來源（NEWS_REF 空、無分支含今日報告）——僅重刷資料"; exit 0; fi
+          REF=$(git rev-parse "$REF")      # 固定成 commit 編號：後面再抓別的東西會蓋掉 FETCH_HEAD
           # 只取「今日」檔案——整目錄 checkout 會把分支上的舊日期檔倒灌覆蓋 main（審查 #4）
           for f in "reports/usnews/${TODAY}_v1.md" "reports/usnews/${TODAY}_v2.md" \
                    "reports/twnews/${TODAY}.md" "reports/macronews/${TODAY}.md" \
@@ -98,56 +101,10 @@ jobs:
               mkdir -p "$(dirname "$f")" && git show "$REF:$f" > "$f.tmp" && mv "$f.tmp" "$f" && echo "  併入 $f" || rm -f "$f.tmp"
             fi
           done
-          # 「即將登場」條目檔（2026-08-10 起由每週「ETF 募集週掃」Routine 維護）：
-          # 驗證通過且 as_of 不舊於 main 現有版才併入——壞 JSON、舊分支倒灌都擋下（fail-open 保 main 版）。
-          # 「分支資料檔 → main」自動通道僅限：本檔＋下方持股簡介庫（各有防呆）；
-          # 程式碼一律不自動併（注入面，人工 merge）。
-          UPF=data/etf_upcoming.json
-          if git cat-file -e "$REF:$UPF" 2>/dev/null; then
-            git show "$REF:$UPF" > /tmp/etf_up_new.json
-            NEW_AS=$(python3 -c "import json; d=json.load(open('/tmp/etf_up_new.json')); items=d.get('items'); assert isinstance(items,list) and items; assert all(i.get('name') and i.get('issuer') and (i.get('list_date') or i.get('raise_start') or i.get('raise_hint')) for i in items); print(d.get('as_of') or '')" 2>/dev/null) || NEW_AS=""
-            CUR_AS=$(python3 -c "import json; print(json.load(open('$UPF')).get('as_of') or '')" 2>/dev/null || echo "")
-            if [ -z "$NEW_AS" ]; then
-              echo "  ⚠ $UPF 於來源分支驗證失敗——保留 main 現有版（週掃下輪自癒）"
-            elif [ "$NEW_AS" \< "$CUR_AS" ]; then
-              echo "  · $UPF 分支版 as_of=$NEW_AS 舊於 main=$CUR_AS——不倒灌"
-            else
-              # 分支版缺 not_tracked（分岔自 09-21 之前的舊分支）→ 沿用 main 的，不可整段洗掉
-              # （2026-09-23 踩坑：09-21 週掃在舊分支上改檔、as_of 同日，覆蓋後 009829 又被判漏網）
-              python3 -c "import json; n=json.load(open('/tmp/etf_up_new.json')); c=json.load(open('$UPF')); [n.setdefault(k, c[k]) for k in ('not_tracked_note','not_tracked') if k in c]; json.dump(n, open('/tmp/etf_up_new.json','w'), ensure_ascii=False, indent=1)" 2>/dev/null || true
-              cp /tmp/etf_up_new.json "$UPF"; echo "  併入 $UPF（as_of=$NEW_AS）"
-            fi
-          fi
-          # 持股簡介庫（2026-08-12 起）：換月缺簡介的補齊走此自動通道（不需開 PR）。
-          # 防呆＝JSON 驗證＋「有簡介的條目數」不得少於 main 現有版——壞檔、舊分支倒灌、
-          # 誤刪整批都擋下（fail-open 保 main 版）；純刪除性清理走人工 PR。
-          HPF=config/holding_profiles.json
-          if git cat-file -e "$REF:$HPF" 2>/dev/null; then
-            git show "$REF:$HPF" > /tmp/hp_new.json
-            NEW_N=$(python3 -c "import json; p=json.load(open('/tmp/hp_new.json'))['profiles']; assert isinstance(p,dict) and p; print(sum(1 for v in p.values() if isinstance(v,dict) and v.get('intro')))" 2>/dev/null) || NEW_N=""
-            CUR_N=$(python3 -c "import json; p=json.load(open('$HPF'))['profiles']; print(sum(1 for v in p.values() if isinstance(v,dict) and v.get('intro')))" 2>/dev/null || echo 0)
-            if [ -z "$NEW_N" ]; then
-              echo "  ⚠ $HPF 於來源分支驗證失敗——保留 main 現有版"
-            elif [ "$NEW_N" -lt "$CUR_N" ]; then
-              echo "  · $HPF 分支版有簡介 $NEW_N 筆 < main $CUR_N 筆——不倒灌"
-            else
-              cp /tmp/hp_new.json "$HPF"; echo "  併入 $HPF（$NEW_N 筆簡介）"
-            fi
-          fi
-          # 指數審核時程／結果（2026-10-14 起；籌碼雷達「指數調整」資料源，週一 ETF 週掃維護）：
-          # 防呆同 etf_upcoming——JSON 驗證（indexes 非空、每筆有 name/etfs）＋ as_of 不舊於 main。
-          IRF=config/index_reviews.json
-          if git cat-file -e "$REF:$IRF" 2>/dev/null; then
-            git show "$REF:$IRF" > /tmp/idx_new.json
-            NEW_IR=$(python3 -c "import json; d=json.load(open('/tmp/idx_new.json')); ix=d.get('indexes'); assert isinstance(ix,dict) and ix; assert all(v.get('name') and v.get('etfs') for v in ix.values()); print(d.get('as_of') or '')" 2>/dev/null) || NEW_IR=""
-            CUR_IR=$(python3 -c "import json; print(json.load(open('$IRF')).get('as_of') or '')" 2>/dev/null || echo "")
-            if [ -z "$NEW_IR" ]; then
-              echo "  ⚠ $IRF 於來源分支驗證失敗——保留 main 現有版"
-            elif [ "$NEW_IR" \< "$CUR_IR" ]; then
-              echo "  · $IRF 分支版 as_of=$NEW_IR 舊於 main=$CUR_IR——不倒灌"
-            else
-              cp /tmp/idx_new.json "$IRF"; echo "  併入 $IRF（as_of=$NEW_IR）"
-            fi
+          # 三個資料檔的自動通道：即將登場（週掃，2026-08-10 起）、持股簡介庫（2026-08-12 起）、指數審核時程（2026-10-14 起）。
+          # 用 main 的 scripts/merge_channel.py 逐筆合併（只帶分支改過的）＋檢查，沒過就保留 main 現有版；程式碼一律不從這裡進 main。
+          if [ -f scripts/merge_channel.py ]; then
+            python3 scripts/merge_channel.py "$REF" || echo "  ⚠ 資料檔合併失敗——保留 main 現有版"
           fi
           # 個股報告與產業報告（2026-10-29 起；docs/lab_equity_report_plan.md 第 11 節）：只收 main 還沒有的報告
           # （同一天的檔不覆蓋＝舊版留著當評等歷史），每份要有同名資料包、檔名合格，並用 main 的 scripts/check_eq.py 檢查，
