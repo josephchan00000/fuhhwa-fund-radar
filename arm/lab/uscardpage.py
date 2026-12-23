@@ -970,6 +970,7 @@ function ucFinSub(F){return `${F.src.y?'Yahoo Finance':'SEC 季報'}・最新一
 function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1];
   const r4=g.length>=8?[g.slice(-4),g.slice(-8,-4)].map(a=>a.every(r=>r[2]!=null)&&Date.parse(a[3][0])-Date.parse(a[0][0])<300*864e5?a.reduce((t,r)=>t+r[2],0):null):[null,null];
+  const gp=g.filter((r,i)=>i&&Date.parse(r[0])-Date.parse(g[i-1][0])>120*864e5).map(r=>r[0]);   /* 和前一根隔超過一季的 */
   let h=`<h3>成長<span class=sub>${esc(ucFinSub(F))}</span></h3><div class="kpis kps k3">`+
     kp('最新一季營收','',ucYi(l[2]),ucYoY(l[3]),cls(l[3]))+kp('最新一季 EPS','',l[7]==null?'—':f(l[7],2),ucYoY(l[8]),cls(l[8]))+
     kp('近四季營收','',ucYi(r4[0]),r4[0]!=null&&r4[1]?`比前四季 ${pctT((r4[0]/r4[1]-1)*100,0)}`:'',r4[0]!=null&&r4[1]?cls(r4[0]-r4[1]):'')+`</div>`;
@@ -981,13 +982,14 @@ function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
     `${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div></div>`;
   h+=`<details class=mr><summary>近 ${g.length} 季明細</summary><div class=tw><table class=qt><thead><tr><th>季底</th><th>營收（億美元）</th><th>年增</th><th>毛利率</th><th>營益率</th><th>淨利率</th><th>EPS</th><th>EPS 年增</th></tr></thead><tbody>`+
     g.slice().reverse().map(r=>`<tr><td>${ucDt(r[0])}</td><td>${r[2]==null?'—':f(r[2],r[2]>=100?0:2)}</td><td>${r[3]==null?'—':pctT(r[3]*100,1)}</td><td>${ucPc(r[4])}</td><td>${ucPc(r[5])}</td><td>${ucPc(r[6])}</td><td>${r[7]==null?'—':f(r[7],2)}</td><td>${r[8]==null?'—':pctT(r[8]*100,0)}</td></tr>`).join('')+
-    `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。${F.src.ads?`在美國掛牌的一股等於 ${F.src.ads} 股普通股，EPS 已經換算好。`:''}</p>`;
+    `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。${F.src.ads?`在美國掛牌的一股等於 ${F.src.ads} 股普通股，EPS 已經換算好。`:''}${gp.length?`中間少了 ${gp.map(ucDt).join('、')} 之前的季報，圖上那兩根不是連續的兩季。`:''}</p>`;
   return h;}
-function ucPf(S){const F=S.fin;if(!F||F.g.length<2)return ucFinNo('獲利',S);
+function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
+  if(F.g.length<2)return `<h3>獲利</h3><p class=st>只有最近一季的營收與淨利，算不出三率和近四季 ROE。</p>`;
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],lr=[...g].reverse().find(r=>r[9]!=null);
   const ms=[[4,'#a16207','毛利率'],[5,'#2563c9','營益率'],[6,'#d33a34','淨利率']].filter(([k])=>g.some(r=>r[k]!=null));
   let h=`<h3>獲利<span class=sub>三率與近四季 ROE</span></h3><div class="kpis kps${ms.length===3?' k4':''}">`+
-    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),'最新一季')).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—','淨利 ÷ 股東權益')+`</div>`;
+    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),'最新一季')).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—',lr&&lr!==l?`到 ${ucDt(lr[0])} 那一季`:'淨利 ÷ 股東權益')+`</div>`;
   if(ms.length)h+=`<div class=cgrid style="margin-top:10px"><div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`+
     `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div></div>`;
   if(!g.some(r=>r[4]!=null))h+=`<p class=note>這家公司的季報沒有列毛利。</p>`;
