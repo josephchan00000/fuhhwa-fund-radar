@@ -147,7 +147,8 @@ def test_plan_names_follow_core_share_and_boom_row():
     assert b["st"] == "use" and b["type"] == "個股" and b["go"] == {"go": "tw", "at": "pk-boom"}
     assert b["today"] == "持有 1 檔・11/2 買 1 檔" and "分 8 格、新上名單的先買" in b["how"] and b["name"] == "新飆股"
     bm = R["mk"]["tw"]["sc"]["plan"]["boom"]
-    assert b["perf"] == f"年化 {BD._pc(bm['cagr'] * 100)}" and b["ref"] == f"大盤 {BD._pc(bm['hold']['cagr'] * 100)}"
+    G = BD.BR.txt()
+    assert b["perf"] == f"年化 {G['yr']}" and b["mdd"] == f"約 {G['mdd']}" and b["ref"] == f"大盤 {BD._pc(bm['hold']['cagr'] * 100)}"
     nb = {r["id"]: r for r in _build(bundle={"stk": dict(stk, boom={"d": "2026-10-22", "next": "2026-10-27", "next_wk": "2026-10-30"}),
                                               "R": R})["rows"]}
     assert nb["tw:boom"]["today"] == "空手・名單 10/30 收盤產生"

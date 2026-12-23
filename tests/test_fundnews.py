@@ -1,4 +1,7 @@
 """fundnews（基金相關新聞・社群）離線測試：命名合併、PTT 過濾、儀表板區塊渲染。"""
+import re
+import urllib.parse
+
 from arm import fundnews
 from arm.fund_dashboard import _fundnews_view
 
@@ -259,7 +262,11 @@ def test_date_verify_keeps_fresh_and_rewrites_date_url():
     fresh = _gitem("復華投信配息公告出爐", "2026-08-05T09:00:00+08:00")
     out = fundnews.date_verify([fresh], seen, state, now=_NOW, verifier=lambda u: (None, None))
     assert len(out) == 1 and out[0]["datetime"] == fresh["datetime"]
-    assert seen[fresh["title"][:24]]["v"] == ""
+    k = fresh["title"][:24]
+    assert "v" not in seen[k]                      # 連原文網址都沒解到＝沒查成，下一輪再試
+    for _ in range(5):
+        fundnews.date_verify([fresh], seen, state, now=_NOW, verifier=lambda u: (None, None))
+    assert seen[k]["v"] == "" and seen[k]["n"] == fundnews.VERIFY_TRIES and state["budget"] == 2     # 試滿就不再花額度
     # 驗到窗內較早日期 → 改標有效日期＋連結換原文（不繞 Google 轉址）
     it = _gitem("復華發行新基金開募", "2026-08-05T09:00:00+08:00")
     out = fundnews.date_verify([it], seen, state, now=_NOW,
@@ -610,42 +617,39 @@ def test_ptt_relevant_accepts_own_etf_code():
 
 
 def test_fetch_ptt_dual_board(monkeypatch):
-    """雙板抓取（2026-08-07 使用者需求）：Stock＋Fund 都抓、跨板同網址去重、
-    項目帶 board；單板失敗不牽連另一板。"""
-    def _ent(href, title, push, date=" 8/07"):
-        # 尾端 mark div 仿真實 PTT 結構——date 的 </div> 才不會被 _PTT_ENT 的
-        # 「</div></div>」終止樣式吃掉（真實頁 meta 內 date 後還有 mark 等 div）
+    """兩板都用站內搜尋（2026-12-23）：跨查詢同網址去重、帶 board 與完整日期、超過時窗不收；單次查詢失敗不牽連其他。"""
+    now = datetime.now(_TW)
+    at = lambda d: int((now - timedelta(days=d)).timestamp())
+
+    def _ent(href, title, push):
+        # 尾端 mark div 仿真實 PTT 結構——date 的 </div> 才不會被 _PTT_ENT 的「</div></div>」終止樣式吃掉
         return (f'<div class="r-ent"><div class="nrec"><span class="hl">{push}</span></div>'
                 f'<div class="title"><a href="{href}">{title}</a></div>'
-                f'<div class="meta"><div class="date">{date}</div>'
+                f'<div class="meta"><div class="date"> 8/07</div>'
                 f'<div class="mark"></div></div></div>')
+    dup = _ent(f"/bbs/Stock/M.{at(1)}.A.111.html", "[標的] 復華 00929 存股心得", "12")
+    pages = {("Stock", "復華"): dup + _ent(f"/bbs/Stock/M.{at(40)}.A.222.html", "[新聞] 復華投信舊文", "99"),
+             ("Stock", "00929"): dup, ("Fund", "復華"): _ent(f"/bbs/Fund/M.{at(3)}.A.333.html", "[請益] 復華全方位基金", "3")}
+    asked = []
 
-    stock = _ent("/bbs/Stock/M.1.A.html", "[標的] 00929 存股心得", "12")
-    fund = (_ent("/bbs/Fund/M.2.A.html", "[請益] 復華全方位基金", "3")
-            + _ent("/bbs/Stock/M.1.A.html", "[標的] 00929 存股心得", "12"))  # 跨板轉錄同文
+    def fake(url, **kw):
+        m = re.match(r"https://www\.ptt\.cc/bbs/(\w+)/search\?q=(.+)$", url)
+        asked.append((m[1], urllib.parse.unquote(m[2])))
+        return pages.get(asked[-1], "").encode("utf-8")
 
-    def fake_get_bytes(url, **kw):
-        if "/bbs/Stock/" in url:
-            return stock.encode("utf-8")
-        if "/bbs/Fund/" in url:
-            return fund.encode("utf-8")
-        raise AssertionError(url)
+    monkeypatch.setattr(fundnews, "get_bytes", fake)
+    out = fundnews.fetch_ptt()
+    assert [(i["board"], i["title"], i["push"]) for i in out] == [("Stock", "[標的] 復華 00929 存股心得", 12), ("Fund", "[請益] 復華全方位基金", 3)]
+    assert out[0]["date"] == (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    assert ("Stock", "00929") in asked and ("Fund", "00929") not in asked and len(asked) <= 14
 
-    monkeypatch.setattr(fundnews, "get_bytes", fake_get_bytes)
-    out = fundnews.fetch_ptt(pages=1)
-    assert len(out) == 2                                   # 同網址去重
-    assert {(i["board"], i["title"][:4]) for i in out} == {("Stock", "[標的]"), ("Fund", "[請益]")}
-    assert out[0]["push"] >= out[1]["push"]                # 推文數排序
-
-    def broken_stock(url, **kw):
+    def broken(url, **kw):
         if "/bbs/Stock/" in url:
             raise OSError("blocked")
-        return fund.encode("utf-8")
+        return fake(url)
 
-    monkeypatch.setattr(fundnews, "get_bytes", broken_stock)
-    out2 = fundnews.fetch_ptt(pages=1)
-    assert [i["board"] for i in out2] == ["Fund", "Stock"] or len(out2) == 2  # Fund 板照常
-    assert any(i["board"] == "Fund" for i in out2)
+    monkeypatch.setattr(fundnews, "get_bytes", broken)
+    assert [i["board"] for i in fundnews.fetch_ptt()] == ["Fund"]
 
 
 # ── 2026-08-12 品質重規劃（使用者：股感 00409A 漏掉、清單全是基金平台頁／重複比較文）──
@@ -1245,3 +1249,53 @@ def test_save_without_failure_marks_writes_doc_unchanged(tmp_path, monkeypatch):
            "social": [], "highlights": ["x"]}
     fundnews.save(json.loads(json.dumps(doc)))
     assert json.loads(fundnews.OUT.read_text(encoding="utf-8")) == doc
+
+
+# ── 2026-12-23 盤查：知識庫的坑還開著的四處 ─────────────────────────────────
+
+def test_unreachable_article_uses_date_in_url(monkeypatch):
+    """原文頁打不開時看網址裡的日期；台帳裡以前記成「查無日期」的，網址有日期就照網址。"""
+    from arm.connectors import gnews
+    url = "https://www.chinatimes.com/realtimenews/20260601002345-260410"
+    monkeypatch.setattr(gnews, "resolve", lambda u, timeout=12: url)
+
+    def boom(*a, **k):
+        raise RuntimeError("403")
+    monkeypatch.setattr(gnews, "_get_text", boom)
+    real, pub = gnews.verify_published("https://news.google.com/rss/articles/x")
+    assert real == url and pub.strftime("%Y-%m-%d") == "2026-06-01"
+    it = _gitem("復華舊聞又被標成今天", "2026-08-05T09:00:00+08:00")
+    seen = {it["title"][:24]: {"v": "", "u": url, "pub": "2026-08-05T09:00:00+08:00"}}
+    assert fundnews.date_verify([it], seen, {"budget": 0}, now=_NOW) == []
+
+
+def test_quote_page_behind_google_link_is_dropped():
+    """清理時網址還是 Google 轉址、認不出報價頁；換成原文網址後要再認一次。"""
+    it = _gitem("主動復華金融股息 - 績效 - ETF", "2026-08-05T09:00:00+08:00")
+    out = fundnews.date_verify([it], {}, {"budget": 5}, now=_NOW,
+                               verifier=lambda u: ("https://www.moneydj.com/etf/x/basic0004.xdjhtm?etfid=00998a.tw", None))
+    assert out == []
+
+
+def test_simplified_chinese_youtube_filtered():
+    """只要台灣的（使用者 2026-08-17）：簡體標題不收；台灣標題偶爾寫「没、温」照收。"""
+    cn = "2027年千万不要投资！我已经开始大量囤积现金，房地产、股票、黄金、比特币、ETF基金这些所有看似赚钱的项目"
+    tw = "費半狂飆8.6% 台股没力?老魯救美股 清華飆血壓!國安基金喊窮! 朱成志華山論劍_温"
+    assert not fundnews.yt_peer_relevant(cn) and not fundnews.yt_relevant(cn + " 00929")
+    assert not fundnews._is_simplified(tw) and fundnews.yt_peer_relevant(tw)
+    doc = fundnews.sanitize({"social": [{"platform": "youtube", "title": cn, "peer": True, "url": "https://youtu.be/watch?v=aaaaaaa"},
+                                        {"platform": "youtube", "title": tw, "peer": True, "url": "https://youtu.be/watch?v=bbbbbbb"}]})
+    assert [s["title"] for s in doc["social"]] == [tw]
+
+
+def test_youtube_search_quota_keeps_previous_layer():
+    """搜尋配額用完、官方頻道照樣抓得到：清單不是全空，也要沿用搜尋失敗的那一層。"""
+    today = datetime.now(_TW).strftime("%Y-%m-%d")
+    v = lambda i, **k: {"platform": "youtube", "title": f"影片{i}", "date": today, "url": f"https://www.youtube.com/watch?v=vid{i:05d}", **k}
+    prev = {"social": [v(1, official=True), v(2), v(3), v(4, peer=True), v(5, peer=True, date="2020-01-01")]}
+    doc = {"window_days": 7, "social": [v(1, official=True), v(4, peer=True)], "_yfail": ["熱門", "相關"]}
+    fundnews._carry_social(doc, prev)
+    assert [s["title"] for s in doc["social"]] == ["影片1", "影片4", "影片2", "影片3"] and "_yfail" not in doc
+    doc = {"window_days": 7, "social": [v(1, official=True)]}          # 搜尋有成功、真的沒有 → 不沿用
+    fundnews._carry_social(doc, prev)
+    assert len(doc["social"]) == 1

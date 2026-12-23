@@ -31,7 +31,7 @@ SPEC_MACRO = f"""【版型：昨夜美股交易時段・總經／政策面速寫
 
 範圍（只收下列三類，其餘不收）：
   ① 川普主導的美國政府政策（白宮／行政命令／關稅／對中／外交）
-  ② 聯準會重大訊息（主席 Powell／副主席／FOMC 會議與聲明／利率路徑）
+  ② 聯準會重大訊息（主席沃許（Kevin Warsh）／副主席／FOMC 會議與聲明／利率路徑）
   ③ 重大國際政策（戰爭、制裁、能源／出口管制／科技封鎖）
 {usnews.SRC_RULE_GLOBAL}
 （政策面以 Reuters／Bloomberg／WSJ／FT 的 Top News／Most Read／Market Wrap 為主要掃描面；）
@@ -418,7 +418,7 @@ def prior_cal(today: date, week_start: date | None = None, cal_dir: Path | None 
 
 
 def last_week_cal(today: date, cal_dir: Path | None = None) -> tuple[date, str] | None:
-    """週末版用：上一週（本週＝target_week_start）最後一版行事曆 → (檔案日期, md)；找不到回 None。"""
+    """新一週的第一份用（週末版；週末不跑時是週一那份）：上一週（本週＝target_week_start）最後一版行事曆 → (檔案日期, md)；找不到回 None。"""
     ws = target_week_start(today) - timedelta(days=7)
     for f in sorted((cal_dir or CAL_DIR).glob("*.md"), reverse=True):
         m = re.match(r"(\d{4}-\d{2}-\d{2})\.md$", f.name)
@@ -436,7 +436,7 @@ def last_week_cal(today: date, cal_dir: Path | None = None) -> tuple[date, str] 
 
 
 def lastweek_needed(md: str, fdate: date) -> list[dict]:
-    """週末版必帶的上週列：日期在上週五（週一＋4），或狀態仍「未公布」的列（休市列不帶）。"""
+    """新一週第一份必帶的上週列：日期在上週五（週一＋4），或狀態仍「未公布」的列（休市列不帶）。"""
     ws = cal_week_start(md, fdate)
     if not ws:
         return []
@@ -453,8 +453,8 @@ def lastweek_needed(md: str, fdate: date) -> list[dict]:
     return out
 
 
-CAL_LASTWEEK_RULE = """【週末版：保留上週結果（2026-10-30 起；使用者：「上週結果放下面收合」）】
-週末的行事曆寫下一週；另外把上週還沒有結果的列帶過來，**放在表格最後**（網頁會收合在「上週結果」）：
+CAL_LASTWEEK_RULE = """【新一週的第一份：保留上週結果（2026-10-30 起；使用者：「上週結果放下面收合」）】
+週末那份寫下一週，週末沒有出報告時週一那份就是新一週的第一份；另外把上週還沒有結果的列帶過來，**放在表格最後**（網頁會收合在「上週結果」）：
   ① 帶哪些：上週最後一版裡**日期在上週五的列**，以及上週**狀態仍「未公布」的列**；日期、項目文字照抄（不要改寫）；
      上週已公布的其他列不必帶；
   ② 每一列查證後填實際值、狀態改「已公布」（以官方新聞稿為準；談話、會議、法說填一句要點）；

@@ -150,7 +150,7 @@ def test_finer_group_warning_and_no_banned_words(sec):
 
 def test_wired_into_ci_and_research():
     fh = (ROOT / "scripts" / "fetch_heat.py").read_text(encoding="utf-8")
-    assert "icchain.fetch" in fh and fh.index("icchain.fetch") < fh.index('run("台股產業指數", BD.indtw_update)')
+    assert "icchain.fetch" in fh and fh.index("icchain.fetch") < fh.index("BD.indtw_update")
     wf = (ROOT / ".github" / "workflows" / "lab_backfill.yml").read_text(encoding="utf-8")
     assert '"$MODE" = "icfill"' in wf and "--ic-chain" in wf
     R = BD.load_research()

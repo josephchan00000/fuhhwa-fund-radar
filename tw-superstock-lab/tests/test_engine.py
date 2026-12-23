@@ -163,6 +163,9 @@ def test_risk_sizing_and_caps():
     assert shares(99.0) == 20_000                 # 每股風險 1 元 → 10 萬股，被單檔 20% 上限壓成 200 萬元
     assert shares(90.0, volume=100_000) == 5_000  # 20 日均量 10 萬股 → 5% = 5,000 股
     assert shares(90.0, volume=109_000) == 5_000  # 5,450 股取整張 → 5 張
+    m = market({"A": [100.0] * 5}, volume=1_000_000, unit=np.full((5, 1), 0.1))       # 之後一股配九股：現在單位的 100 萬股＝當時的 10 萬股
+    sig = pd.DataFrame({"date": [m.dates[0]], "stock_id": ["A"], "stop": [90.0]})
+    assert run_trades(m, sig, EngineConfig(**base, costs=Costs.zero())).trades.iloc[0]["shares"] == 5_000
 
 
 def test_market_filter_blocks_new_entries():

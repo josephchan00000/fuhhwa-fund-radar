@@ -1,10 +1,10 @@
 """籌碼雷達：資料包策略回測（2026-10-15 使用者：「副檔給你參考，把能用的拿來用就好」）。
 
 主規格見 docs/strategy_pack_plan.md（回測前先 commit；結果出來後不改規格，改規格＝新版本、成績歸零）。
-資料：Yahoo 五年日線（Data(long=True)，yhl 605 檔）＋單季 EPS（fin 469 檔）；短期反轉用兩年日線（yh 1,296 檔）。
+資料：五年日線（Data(long=True)，yhl 605 檔）＋單季 EPS（fin 469 檔）；短期反轉用兩年日線（yh 1,296 檔）。
 
 共同口徑：
-  · 價格口徑連續化（同 hdmodel.HD.ser）：相鄰兩個有價日收盤比 >1.8 倍＝口徑改變，更早的價格換到最新口徑。
+  · 價格口徑連續化（同 hdmodel.HD.ser）：官方表上沒有、相鄰兩個有價日收盤比 >1.8 倍，發行股數也跟著變的，更早的價格換到最新口徑。
   · 進場＝訊號日次一交易日開盤；開盤 ≥ 前收 × 1.095 視為漲停開盤、買不到（D1）。
   · 成本：來回 0.585%；月／週換股依換股比例計（續抱不計）。
   · 超額：x＝對加權指數（進場日開盤 → 出場日收盤）；xe＝對同宇宙等權平均（同一時窗）。
@@ -14,10 +14,12 @@
 """
 from __future__ import annotations
 
+import bisect
 import math
 import statistics
 from collections import deque
 from datetime import date
+from typing import NamedTuple
 
 from . import store, ta
 from .backtest import exit_day
@@ -54,20 +56,269 @@ def deadline(period: str) -> str:
     return f"{y + dy:04d}-{m:02d}-{d:02d}"
 
 
-def _basis(cl: list) -> list[float]:
-    """口徑倍數 F：由新往舊，相鄰有價日收盤比超過 1.8 倍就把更早的價格換算（同 HD.ser）。"""
+GONE = 20           # 最後一個價格之後超過這麼多個交易日都沒有價格＝下市了（停牌減資最多約 10 天）
+
+
+def _basis(cl: list, c: str = "", cal: list | None = None) -> list[float]:
+    """口徑倍數 F：由新往舊，相鄰有價日收盤比超過 1.8 倍就把更早的價格換算（同 HD.ser）；給了代號和日曆就先看發行股數（_moved）。"""
     T = len(cl)
     F = [1.0] * T
     f, later = 1.0, None
+    gone = cal is not None and next((k for k, x in enumerate(reversed(cl)) if x is not None), 0) >= GONE
     for i in range(T - 1, -1, -1):
         if cl[i] is not None:
             if later is not None:
                 r = cl[i] / cl[later]
                 if r > 1.8 or r < 1 / 1.8:
-                    f *= r
+                    f *= _moved(c, cal[i], cal[later], r, gone) if cal else r
             later = i
         F[i] = f
     return F
+
+
+@store.memo("v3me_tw", "v3me_tp")
+def _me_shares() -> dict[str, list[tuple[str, int]]]:
+    """月底快照的發行股數（表上原本的數字）→ {代號: [(月底日, 股數)]}，照日期排。"""
+    out: dict[str, list] = {}
+    for d, c, n in sorted((x.get("d") or "", c, v[1]) for k in ("v3me_tw", "v3me_tp") for _, x in store.load(k) for c, v in (x.get("s") or {}).items() if v[1]):
+        out.setdefault(c, []).append((d, n))
+    return out
+
+
+def _moved(c: str, a: str, b: str, r: float, gone: bool = False) -> float:
+    """官方表上沒有、收盤卻從 a 到 b 差了 1.8 倍以上（r＝a ÷ b）：看月底的發行股數有沒有跟著變。跟著變＝照股數換（華冠 8101 2024 年停牌期間減資，
+    股數少 63%、恢復買賣又漲一倍）；三個月底都沒變＝真的漲跌，不換（鈞泰 6131 停牌 11 個月後從 13.35 掉到 3.42）；還看不出來先照股價換；
+    恢復買賣後沒撐到月底就下市的（gone＝之後再也沒有價格），大跌＝真的跌（聯福生 5467 2013 年下市前 2.94 → 0.75），不能換掉；
+    還在買賣、只是月底股數還沒出來的（那個月底剛好沒成交、另一個市場先出）先照股價換，下個月底會改對。"""
+    h = _me_shares().get(c) or []
+    n0, after = next((n for d, n in reversed(h) if d <= a), None), [n for d, n in h if d >= b][:ME_FAR]
+    if not n0 or not after:
+        return 1.0 if n0 and r > 1 and gone else r
+    q = next((n / n0 for n in after if math.log(n / n0) / math.log(r) >= 0.5), None)
+    return q or (1.0 if len(after) >= 3 else r)
+
+
+@store.memo("unitchg.json")
+def units() -> dict[str, list[tuple]]:
+    """官方減資、變更面額（data/lab/unitchg.json，collect.update_units）→ {代號: [(恢復買賣日, 參考價 ÷ 停牌前收盤, 停牌前收盤)]}。"""
+    out: dict[str, list] = {}
+    for d, c, b, ref, *_ in (store.read_json("unitchg.json", {}) or {}).get("rows") or []:
+        if b and ref:
+            out.setdefault(c, []).append((d, ref / b, b))
+    return {c: sorted(v) for c, v in out.items()}
+
+
+@store.memo("divtw", "v3div", "stkdiv.json")
+def share_events() -> dict[str, list[tuple]]:
+    """有配股或現金增資的除權 → {代號: [(除權日, 參考價 ÷ 前收, 配股倍數)]}；配股倍數＝1 ÷ (1 ＋ 每股配幾股)，只有現金增資＝1，官方明細還沒抓到＝None。
+    上櫃的計算結果表自己就寫每千股配幾股（v3div 第 6 欄）；上市的只有合計，配股在明細那一張（stkdiv.json，collect.update_stkdiv）。"""
+    from . import bt3d
+    stk = {(r[1], r[0]): r[5] for _, doc in store.load("v3div") for r in doc.get("rows") or [] if len(r) > 5 and r[5] is not None}
+    stk.update({(r[1], r[0]): r[2] for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []})
+    out: dict[str, list] = {}
+    for c, x in bt3d.events().items():
+        for d, f, fc in x:
+            n = stk.get((c, d))
+            if n or fc is None or f / fc < 0.997:                                         # 只有現金股利的不列
+                out.setdefault(c, []).append((d, f, None if n is None else 1 / (1 + n / 1000)))
+    return out
+
+
+ISS_LAG = 80        # 往回看幾個交易日的公司行動（2026 年 7 月以後：上市的發行股數，配股多半 10～23 個交易日跟上、最慢 54；減資多半停牌期間就更新，聯昌 12/14 恢復買賣到 12/22 還沒）
+HALT = 9            # 減資、變更面額停牌 7～8 個交易日：再往前一天的股數才是停牌前的
+
+
+def _me_before(c: str, ym: str, xs: dict, n: int = 3) -> list:
+    """ym 之前 n 個月底快照上的發行股數（xs＝讀過的快照）。"""
+    out = []
+    for _ in range(n):
+        ym = last_ym(ym)
+        if ym not in xs:
+            xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
+        out.append((xs[ym].get(c) or [None, None])[1])
+    return out
+
+
+def cut_shares() -> dict[str, list[tuple]]:
+    """減資、變更面額的股數倍數（舊 ÷ 新）→ {代號: [(恢復買賣日, 倍數)]}。退還股款的參考價含退回的錢，股數倍數要另外解（epsunit.cut_ratio）；還解不出來的先用參考價的。"""
+    from . import epsunit
+    k = {(c, d): x for c, v in epsunit.events().items() for d, x, kind in v if kind != "stk"}
+    return {c: [(d, k.get((c, d), f)) for d, f, _ in v] for c, v in units().items()}
+
+
+ME_FAR = 10         # 月底快照：配股、減資之後的股數最慢幾個月底內跟上（一般 1～4 個，鐿鈦 2021 要 8 個；再遠會看到隔年的配股）
+
+
+@store.memo("v3me_tw", "divtw", "v3div", "stkdiv.json", "unitchg.json", "fin")
+def me_fix() -> dict[str, dict[str, float]]:
+    """上市月底快照的發行股數和股價不同單位的 → {月: {代號: 要乘的倍數}}。股價在除權日就換了單位，股數要等變更登記完成（2013 年起 1,300 多次配股，
+    八成在第一個月底還是舊的）→ 市值少算那一次配股的比例（緯穎 2026-09-30 只剩三分之一）；減資有時反過來，停牌以前表就先換了。
+    找表上跳了這個倍數的那個月底，它和除權日之間的都換；ME_FAR 個月底都沒跳＝同時註銷庫藏股抵掉了，不換；還沒滿、也還沒跳的＝還在等，先換。
+    上櫃的股數和行情在同一張表、當天就對。"""
+    docs = [(ym, x.get("d") or "", x.get("s") or {}) for ym, x in store.load("v3me_tw")]
+    dd, out = [d for _, d, _ in docs], {}
+    ev = [(c, ex, k, False) for c, v in share_events().items() for ex, _, k in v] + [(c, ex, k, True) for c, v in cut_shares().items() for ex, k in v]
+    for c, ex, k, cut in ev:
+        i = bisect.bisect_left(dd, ex)
+        if not k or abs(k - 1) < 0.0005 or not 0 < i < len(docs):
+            continue
+        lo, hi, g = max(i - 5, 0), min(i + ME_FAR, len(docs)), -math.log(k)
+        n = [(docs[j][2].get(c) or [None, None])[1] for j in range(lo, hi)]
+        step, last = {}, None                                                                # 第 j 個月底比前一個（有數字的）月底變了幾倍這一件的倍數
+        for j, x in enumerate(n, lo):
+            if x:
+                if last:
+                    step[j] = math.log(x / last) / g
+                last = x
+        hit = [j for j, r in step.items() if r >= 0.5 and (j >= i or cut and abs(g) > 0.03)]
+        z = next((j for j in hit if 0.75 <= step[j] <= 1.25), hit[0] if hit else None)
+        if z is None:
+            if hi - i >= ME_FAR or not any(n[:i - lo]):
+                continue
+            z = hi
+        for j in (j for j in range(min(i, z), max(i, z)) if n[j - lo]):
+            m = out.setdefault(docs[j][0], {})
+            m[c] = m.get(c, 1.0) * (1 / k if j >= i else k)
+    cut = {(c, y) for c, v in units().items() for d, *_ in v for y in (d[:7], last_ym(d[:7]))}
+    ser: dict[str, list] = {}
+    for ym, _, s in docs:
+        for c, x in s.items():
+            if x[1]:
+                ser.setdefault(c, []).append((ym, x[1]))
+    for c, r in ser.items():
+        i = 3
+        while i < len(r):
+            b = r[i - 1][1]
+            if typo(r[i][1], b) and typo(r[i][1], r[i - 3][1]) and (c, r[i][0]) not in cut:
+                z = next((j for j in range(i, len(r)) if not typo(r[j][1], b)), len(r))
+                if z - i <= 12:                                                              # 一年內改回來的（或還沒改回來）才算打錯
+                    for ym, n in r[i:z]:
+                        m = out.setdefault(ym, {})
+                        m[c] = m.get(c, 1.0) * b / n
+                i = z
+            i += 1
+    return out
+
+
+def typo(n: float, b: float | None) -> bool:
+    """官方表的發行股數少打、多打一個零（駐龍 4572 2025-08～12、台產 2832 2023-06…9 次）：和之前差 5～20 倍，又沒有減資、變更面額。"""
+    return bool(b) and 5 < max(n / b, b / n) < 20
+
+
+def last_ym(ym: str) -> str:
+    return f"{int(ym[:4]) - (ym[5:7] == '01')}-{(int(ym[5:7]) - 2) % 12 + 1:02d}"
+
+
+def me_load(kind: str) -> list[tuple[str, dict]]:
+    """月底快照（v3me_tw／v3me_tp），上市的發行股數已照 me_fix 換好。算市值一律讀這個，不要直接讀檔。"""
+    fx = me_fix() if kind == "v3me_tw" else {}
+    return [(ym, {**x, "s": {**x["s"], **{c: [x["s"][c][0], x["s"][c][1] * m] for c, m in fx[ym].items()}}} if ym in fx else x)
+            for ym, x in store.load(kind)]
+
+
+def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) -> dict[str, int]:
+    """上市發行股數 → d 那天的股數單位。xt＝d 或之前最新的外資持股表 {代號: [持股比, 發行股數]}；配股要晚 10～54 個交易日才反映在表上，
+    減資、變更面額多半停牌期間就更新（20 件裡 18 件），股價在除權日、恢復買賣日就換了單位 → 表上還和之前一樣的，照官方倍數換。
+    days＝有分片的交易日；read(日)＝那天的分片；se＝share_events()。"""
+    out = {c: q[1] for c, q in xt.items() if q and len(q) > 1 and q[1]}
+    i = bisect.bisect_right(days, d)
+    near, xs = days[max(0, i - ISS_LAG)] if i else d, {}
+    ev = [(c, ex, k, 0) for c, v in (share_events() if se is None else se).items() for ex, _, k in v]
+    ev += [(c, ex, k, HALT) for c, v in cut_shares().items() for ex, k in v]
+    for c, ex, k, halt in sorted(ev, key=lambda x: x[1]):
+        n0 = (xt.get(c) or [None, None])[1]
+        if not n0 or not k or abs(k - 1) < 0.0005 or not near <= ex <= d:
+            continue
+        b, j = None, max(0, bisect.bisect_left(days, ex) - halt)
+        for x in reversed(days[:j][-10:]):                                                   # 除權、停牌之前最近一天表上的股數
+            if x not in xs:
+                xs[x] = (read(x) or {}).get("x_tw") or {}
+            if (b := (xs[x].get(c) or [None, None])[1]):
+                break
+        if not b:                                                                            # 這張表 2026-09-10 才開始 → 之前最近一次的月底快照
+            e = days[j] if halt and j < len(days) else ex
+            ym = last_ym(e[:7])
+            if ym not in xs:
+                xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
+            b = (xs[ym].get(c) or [None, None])[1]
+        if not b or abs(math.log(n0 / b)) >= 0.5 * abs(math.log(k)):
+            continue
+        if halt and any(-math.log(n0 / q) * math.copysign(1, math.log(k)) >= 0.5 * abs(math.log(k))
+                        for q in _me_before(c, days[min(j, len(days) - 1)][:7], xs) if q):
+            continue                                                                         # 停牌前一兩個月表就先換了（訊映 4155：9/10 就是減資後的股數、10/19 才恢復買賣）
+        out[c] = round(out[c] / k)
+    ym = next((y for y in reversed(store.dates("v3me_tw")) if y < d[:7]), None)              # 表上少打、多打一個零的用上個月底的
+    me, fx = ((store.read("v3me_tw", ym) or {}).get("s") or {}, me_fix().get(ym) or {}) if ym else ({}, {})
+    moved = {c for c, v in units().items() if any(near <= x[0] for x in v)}
+    for c, n in out.items():
+        if typo(n, b := ((me.get(c) or [None, None])[1] or 0) * fx.get(c, 1.0)) and c not in moved:
+            out[c] = round(b)
+    return out
+
+
+def _after(es: list[tuple], T: int) -> list[float]:
+    """第 j 天之後的每一件倍數乘起來＝第 j 天的成交價換成現在單位要乘的倍數。"""
+    return [math.prod(m for i, m in es if i > j) for j in range(T)] if es else [1.0] * T
+
+
+def unit_days(cal: list[str], raw: list, ev: list[tuple]) -> list[tuple]:
+    """減資、變更面額（units()）落在日曆上的第幾天 → [(第幾天, 倍數)]。停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。"""
+    out = []
+    for d, m, b in ev:
+        i = bisect.bisect_left(cal, d)
+        p = next((raw[j] for j in range(i - 1, -1, -1) if raw[j]), None) if 0 < i < len(cal) else None
+        if p and abs(p / b - 1) <= 0.02:
+            out.append((i, m))
+    return out
+
+
+def share_days(cal: list[str], raw: list, sh: list[tuple]) -> list[tuple]:
+    """配股（share_events()）落在日曆上的第幾天 → [(第幾天, 倍數)]；第一筆行情以前的不算。"""
+    return [(i, k) for d, _, k in sh if k and k < 0.9995 and 0 < (i := bisect.bisect_left(cal, d)) < len(cal) and any(raw[:i])]
+
+
+class Unit(NamedTuple):
+    """一檔台股換成現在股數單位的倍數，都對齊交易日曆（_conv）。"""
+    F: list                          # 口徑倍數（_basis：官方表上沒有、相鄰收盤差 1.8 倍以上的）
+    K: list | None                   # 換算後 ÷ 落檔的價格（＝當時的成交價）；整檔都不用換算＝None
+    A: list                          # 同 K，沒有換算也給一整串 1
+    B: list                          # 同 A，只算減資與變更面額（融資融券餘額用：配股當天餘額不變，減資、面額變更會跟著改）
+    shr: dict                        # {除權日: 配股倍數}
+    ev: list                         # [(除權日或恢復買賣日, 倍數, 股數是不是剛好 1 ÷ 倍數)]，照日期排（ETF 帳本認配股入帳用；退還股款的減資不是剛好）
+
+
+def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = None) -> Unit:
+    """一檔（_series 的結果）→ Unit。落檔都是當時的成交價：第 j 天的價格乘上之後每一件減資、變更面額（ev＝units()；退還的股款也含在參考價裡）與
+    配股（sh＝share_events()；現金增資不換算，沒參加的人股數沒變）的倍數，再接相鄰收盤差 1.8 倍以上的（_basis：官方表上沒有的）。
+    官方明細還沒抓到的配股先不換算（下一班就有）。Px 和 analyze.Data 共用。"""
+    raw, T = S["c"], len(S["c"])
+    un = unit_days(D.cal, raw, ev or [])
+    ks = share_days(D.cal, raw, sh or [])
+    M = _after(ks + un, T)
+    F = _basis([x and x * M[i] for i, x in enumerate(raw)], c, D.cal)
+    day = {bisect.bisect_left(D.cal, d): d for d, *_ in list(sh or []) + list(ev or [])}
+    A = [m / f for m, f in zip(M, F)]
+    return Unit(F, A if any(abs(a - 1) > 1e-12 for a in A) else None, A, [a / f for a, f in zip(_after(un, T), F)],
+                {day[i]: k for i, k in ks}, sorted([(day[i], k, True) for i, k in ks] + [(day[i], k, False) for i, k in un]))
+
+
+def _off(D) -> list[tuple]:
+    """官方收盤（上市或上櫃）有落檔的日子：[(第幾天, 日期, 那天的分片)]。"""
+    return [(i, d, D.mkt[d]) for i, d in enumerate(D.cal) if D.mkt.get(d) and (D.mkt[d].get("q_tw") or D.mkt[d].get("q_tp"))]
+
+
+def converted(S: dict, K: list | None) -> dict:
+    """_series 的結果 → 開高低收、量換成現在的股數單位（減資、變更面額、配股），成交值照原本的（analyze.Data.series）。"""
+    if K:
+        S = dict(S)
+        for k in ("o", "h", "l", "c", "v"):
+            S[k] = [None if x is None else x / K[i] if k == "v" else round(x * K[i], 4) for i, x in enumerate(S[k])]
+    return {k: S[k] for k in ("o", "h", "l", "c", "v", "val")}
+
+
+def unit_note(px: float) -> str:
+    """買進之後減資、變更面額或配股：買進價是當時的、現價是現在的單位，兩個不能直接相除 → 寫一句換算後的買進價。"""
+    return f"買進後減資、變更面額或配股：買進價換算成現在的單位是 {px:,.2f} 元"
 
 
 def _roll(xs: list, w: int, fn) -> list:
@@ -103,52 +354,52 @@ def _rmean(xs: list, w: int, k_min: int | None = None) -> list:
 
 
 def _series(D, c: str, off: list) -> dict:
-    """同 analyze.Data.series（官方分片優先、官方兩市齊全卻沒有此檔＝當天沒交易、其餘退回 Yahoo），只是快：
-    先整段填 Yahoo，再用官方分片（只有 off 這些日子）覆蓋。"""
+    """同 analyze.Data.quote 的順序（每日分片優先、兩市齊全卻沒有此檔＝當天沒交易、更早的用長歷史那一份），只是快：
+    先整段填長歷史，再用每日分片（只有 off 這些日子）覆蓋。"""
     T = D.T
-    o, h, l, cl, v, val = ([None] * T for _ in range(6))
-    yq = D.yh.get(c) or {}
-    if yq:
-        for i, d in enumerate(D.cal):
-            y = yq.get(d)
-            if y and y[3]:
-                o[i], h[i], l[i], cl[i], v[i] = y[0], y[1], y[2], y[3], y[4]
+    X = [[None] * T for _ in range(6)]
+    for d, y in (D.yh.get(c) or {}).items():
+        i = D.ix.get(d)
+        if i is not None and y[3]:
+            for k in range(6):
+                X[k][i] = y[k]
     for i, d, doc in off:
-        q = None
-        for part in ("q_tw", "q_tp"):
-            x = (doc.get(part) or {}).get(c)
-            if x and x[3]:
-                q = x
-                break
-        if q:
-            o[i], h[i], l[i], cl[i], v[i], val[i] = q[0], q[1], q[2], q[3], q[4], q[5]
-        elif doc.get("q_tw") and doc.get("q_tp"):
-            o[i] = h[i] = l[i] = cl[i] = v[i] = val[i] = None
-    return {"o": o, "h": h, "l": l, "c": cl, "v": v, "val": val}
+        q = next((x for part in ("q_tw", "q_tp") if (x := (doc.get(part) or {}).get(c)) and x[3]), None)
+        if q or (doc.get("q_tw") and doc.get("q_tp")):
+            for k in range(6):
+                X[k][i] = q[k] if q else None
+    return dict(zip(("o", "h", "l", "c", "v", "val"), X))
 
 
 class Px:
     """宇宙每檔與交易日曆對齊的價量（口徑連續化）＋市值、20 日均成交值。"""
 
-    def __init__(self, D, codes: list[str], iss: dict):
+    def __init__(self, D, codes: list[str], iss: dict, nmin: int = 130):
         self.D, self.T, self.cal = D, D.T, D.cal
         self.s: dict[str, dict] = {}
         self.cap: dict[str, list] = {}
         self.liq: dict[str, list] = {}
-        self.basis: dict[str, list] = {}                 # 每檔的口徑倍數 F（_basis；sxlive.panel 用來認出已經換算過的配股）
-        off = [(i, d, D.mkt[d]) for i, d in enumerate(self.cal)
-               if D.mkt.get(d) and (D.mkt[d].get("q_tw") or D.mkt[d].get("q_tp"))]
+        self.basis: dict[str, list] = {}                 # 每檔的口徑倍數 F（_basis；sxlive.absorbed 用來認出已經換算過的配股）
+        self.mul: dict[str, list] = {}                   # 這裡的價格 ÷ 當時的成交價（減資、變更面額、配股、口徑連續化；沒有換算的不列）
+        self.shr: dict[str, dict] = {}                   # {代號: {除權日: 配股倍數}}：已經換算進價格的配股，含息那一層只再乘剩下的現金部分
+        U, H = units(), share_events()
+        off = _off(D)
         for c in codes:
             if c not in iss:
                 continue
             S = _series(D, c, off)
             raw = S["c"]
-            if sum(1 for x in raw if x) < 130:
+            if sum(1 for x in raw if x) < nmin:
                 continue
-            F = _basis(raw)
-            adj = lambda xs: [None if x is None else x / F[i] for i, x in enumerate(xs)]
+            N = _conv(D, c, S, U.get(c), H.get(c))
+            if N.shr:
+                self.shr[c] = N.shr
+            if any(x != 1.0 for x in N.A):
+                self.mul[c] = N.A
+            F, K = N.F, N.K or [1.0] * len(raw)
+            adj = lambda xs: [None if x is None else x * K[i] for i, x in enumerate(xs)]
             o, h, l, cl = adj(S["o"]), adj(S["h"]), adj(S["l"]), adj(raw)
-            v = [None if x is None else x * F[i] for i, x in enumerate(S["v"])]
+            v = [None if x is None else x / K[i] for i, x in enumerate(S["v"])]
             val = [vl if vl else (vv * cc if vv and cc else None) for vv, cc, vl in zip(S["v"], raw, S["val"])]
             self.s[c] = {"o": o, "h": h, "l": l, "c": cl, "v": v}
             self.basis[c] = F

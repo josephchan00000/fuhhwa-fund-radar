@@ -849,7 +849,7 @@ function ucVal(S){const F=S.fin;if(!F)return ucFinNo('估值');const V=F.v||{},p
       h+=`<div class=cbox style="margin-top:10px"><h4>本益比（每月）</h4>${svgLines([{v:pm.map(x=>x[1]),c:'#2563c9',n:'本益比'},{v:Array(k).fill(ph.p20),c:'#9aa5b1',n:'6 成的日子以內',dash:1,w:1},{v:Array(k).fill(ph.p80),c:'#9aa5b1',n:'6 成的日子以內',dash:1,w:1}],L,{W:w,H:130,fmt:v=>f(v,0)+' 倍'})}${lg([['#2563c9','本益比'],['#9aa5b1','6 成的日子在兩條虛線之間',1]])}</div>`;}}
   else if(V.pe!=null)h+=`<p class=st>本益比和自己的過去比，要至少兩年有獲利的資料。</p>`;
   if(V.pbh&&V.pb!=null)h+=`<p class=ucl>淨值比 ${f(V.pb,1)} 倍，比自己近 5 年 ${V.pbh.pct}% 的日子高（中間 ${f(V.pbh.p50,1)} 倍）。</p>`;
-  if(V.fpe!=null)h+=`<p class=ucl>用分析師${V.fend&&+V.fend.slice(5,7)!==12?`到 ${+V.fend.slice(0,4)} 年 ${+V.fend.slice(5,7)} 月的年度`:'今年'}的 EPS 預估算：本益比 ${f(V.fpe,1)} 倍。</p>`;
+  if(V.fpe!=null)h+=`<p class=ucl>用分析師${V.fend&&+V.fend.slice(5,7)!==12?`到 ${+V.fend.slice(0,4)} 年 ${+V.fend.slice(5,7)} 月的年度`:V.fend?`${+V.fend.slice(0,4)} 年`:'今年'}的 EPS 預估算：本益比 ${f(V.fpe,1)} 倍。</p>`;
   const dy=(V.dy||[]).slice(-6),cy=(UCD.cal||[]).slice(-1)[0];if(dy.some(x=>x[1]>0))h+=`<p class=st>每年配息（美元／股）：${dy.map(([y,v])=>`${y}${cy&&y===cy.slice(0,4)&&V.dym<12?`（到 ${V.dym} 月）`:''} <b>${f(v,2)}</b>`).join('　')}</p>`;
   if(V.short)h+=`<p class=note>更早的股價還沒有（每天美股收盤後更新），本益比先只和近一年比。</p>`;
   return h;}

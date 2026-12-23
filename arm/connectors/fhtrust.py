@@ -69,11 +69,16 @@ def _is_header(row: list[str]) -> str | None:
     head = row[0] or ""
     if head == "期貨代號":
         return "future"
-    if head == "證券代號":
+    if head in ("證券代號", "ETF代號"):     # ETF 持有的 ETF 自成一段（單位數、金額、權重，欄位和股票一樣）：00986D 的 TLTW 漏了五個月（2026-12-23）
         return "equity"
     if head == "證券代碼":     # 債券區段用「證券代碼」+面額/債券市值
         return "bond"
     return None
+
+
+def unknown_sections(rows: list[list[str]]) -> list[list[list[str]]]:
+    """有「權重」、但認不得的表頭，各附後面兩列 → 解析漏了某一段時日誌看得到（00986D 的 TLTW 漏了五個月：表頭不在上面三種就整段靜默跳過）。"""
+    return [rows[i:i + 3] for i, r in enumerate(rows) if len(r) > 2 and any("權重" in (c or "") for c in r) and _is_header(r) is None]
 
 
 def _is_data_row(row: list[str], ncols: int) -> bool:
@@ -176,6 +181,9 @@ def fetch_holdings(fund_id: str, iso_date: str) -> dict:
 
     if not holdings:
         raise NoData(f"{fund_id} {iso_date} 無持股明細")
+    unk = unknown_sections(rows)
+    if unk:
+        print(f"  ⚠ fhtrust {fund_id} 有看不懂的區段（沒收進持股）：{unk}")
 
     return {
         "date": date_src or iso_date,

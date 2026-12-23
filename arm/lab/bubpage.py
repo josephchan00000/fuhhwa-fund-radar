@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import bubble as BU
 from . import bubspec as BS
+from . import fwd as FW
 from .heatpage import _e, _ymd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +29,7 @@ TEST_NAMES = {"P1": "價格爆發（PSY）", "P2": "兩年翻倍而且在高點"
               "PF": "價格過熱，而且漲得比基本面快", "PN": "價格過熱，但基本面有跟上",
               "L2": "等級 ≥ 2（漲勢過熱以上）", "L3": "等級 ≥ 3（泡沫警戒以上）", "L4": "等級 4（嚴重泡沫）",
               "L3v1": "對照：VER 1（只看價格）等級 ≥ 3",
-              "G1": "成長減速（明年預估成長比今年低）", "G2": "預估下修，股價還在漲",
+              "G1": "成長減速（下一年的預估成長比這一年低）", "G2": "預估下修，股價還在漲",
               "G": "未來獲利跟不上（兩個都成立）", "PG": "價格過熱，而且未來獲利跟不上", "PnG": "價格過熱，未來獲利還跟得上",
               "L3v3": "對照：VER 3（沒有未來獲利）等級 ≥ 3", "L3v2": "對照：VER 2 等級 ≥ 3",
               "Gr": "對照：用實際獲利算的未來獲利跟不上", "PGr": "對照：價格過熱，而且實際獲利跟不上"}
@@ -128,7 +129,7 @@ def summary(mk: str, m: dict) -> str:
         if n.get("V"):
             hits.append("估值在歷史前 5%")
         if n.get("G"):
-            hits.append(f'未來獲利跟不上（{_g_short(n)}）')
+            hits.append(f'未來獲利跟不上（{_g_short(n, mk)}）')
         if hits:
             s += "，而且" + "、".join(hits)
         else:
@@ -136,7 +137,7 @@ def summary(mk: str, m: dict) -> str:
             d = _dec_short(n)
             if d:
                 s += f"（{d}）"
-            g = _g_short(n)
+            g = _g_short(n, mk)
             if n.get("G") is False and g:
                 s += f"，未來獲利也還跟得上（{g}）"
     elif n.get("V"):
@@ -165,7 +166,7 @@ def summary(mk: str, m: dict) -> str:
     return s + "。" + ("；".join(tail) + "。" if tail else "")
 
 
-def _g_short(n: dict) -> str:
+def _g_short(n: dict, mk: str = "") -> str:
     """一句話裡的未來獲利：哪一半成立、哪一半沒有（分析師預估；沒有就用專業預測者調查）。"""
     g = n.get("g") or {}
     e = g.get("est") or {}
@@ -176,16 +177,26 @@ def _g_short(n: dict) -> str:
             return ""
         e, src = p, "專業預測者預估"
     a, b = _pct(100 * e["g1"], 0, True), _pct(100 * e["g0"], 0, True)
-    x = f"明年{src}成長 {a}，{'比' if e.get('G1') else '不比'}今年 {b} 低"
+    y0, y1 = _yw(mk, e)
+    x = f"{y1}{src}成長 {a}，{'比' if e.get('G1') else '不比'}{y0} {b} 低"
     r = e.get("rev")
     if e.get("G1") and r is not None:
         if e.get("G2"):
-            x += f"，明年預估近 3 個月下修 {abs(100 * r):.1f}%、股價還在漲"
+            x += f"，{y1}預估近 3 個月下修 {abs(100 * r):.1f}%、股價還在漲"
         elif r < 0:
-            x += f"，明年預估近 3 個月下修 {abs(100 * r):.1f}%，但股價沒有漲"
+            x += f"，{y1}預估近 3 個月下修 {abs(100 * r):.1f}%，但股價沒有漲"
         else:
-            x += f"，但明年預估近 3 個月上修 {100 * r:.1f}%"
+            x += f"，但{y1}預估近 3 個月上修 {100 * r:.1f}%"
     return x
+
+
+def _yw(mk: str, e: dict) -> tuple[str, str]:
+    """（今年、明年）怎麼寫：分析師預估看公司的年度（fwd.year_words）；專業預測者調查看是哪一年的調查。"""
+    from ..clock import today_tw
+    if e.get("src") == "spf":
+        y = int(str(e.get("per") or "0")[:4])
+        return (f"{y} 年", f"{y + 1} 年") if y == today_tw().year - 1 else ("今年", "明年")
+    return FW.year_words(mk.startswith("tw"))
 
 
 def _top(n: dict, mk: str) -> str:
@@ -222,11 +233,12 @@ def _g_text(mk: str, n: dict) -> str:
         if e.get("g0") is None or e.get("g1") is None:
             out.append(f'<span class="rat">{hd}：算不出成長率</span>')
         else:
-            x = (f'{hd}：今年 {_pct(100 * e["g0"], 1, True)}、明年 {_pct(100 * e["g1"], 1, True)}'
+            y0, y1 = _yw(mk, e)
+            x = (f'{hd}：{y0} {_pct(100 * e["g0"], 1, True)}、{y1} {_pct(100 * e["g1"], 1, True)}'
                  f' → {"成長減速" if e.get("G1") else "成長沒有減速"}')
             if e.get("rev") is not None:
                 px = "" if e.get("px3") is None else f'，股價近 3 個月 {_pct(e["px3"], 1, True)}'
-                x += (f'；明年預估近 3 個月{"上修" if e["rev"] >= 0 else "下修"} {abs(100 * e["rev"]):.1f}%{px}'
+                x += (f'；{y1}預估近 3 個月{"上修" if e["rev"] >= 0 else "下修"} {abs(100 * e["rev"]):.1f}%{px}'
                       f' → {"預估下修、股價還在漲" if e.get("G2") else "沒有「下修而股價漲」"}')
             t = _top(n, mk)
             if t:
@@ -236,9 +248,10 @@ def _g_text(mk: str, n: dict) -> str:
     if p:
         nm = BS.PROXY_NAMES.get(p["src"], p["src"])
         if p["src"] == "spf":
-            body = (f'今年 {_pct(None if p.get("g0") is None else 100 * p["g0"], 1, True)}、'
-                    f'明年 {_pct(None if p.get("g1") is None else 100 * p["g1"], 1, True)}、'
-                    f'明年預估比上一季調查 {_pct(None if p.get("rev") is None else 100 * p["rev"], 1, True)}')
+            y0, y1 = _yw(mk, p)
+            body = (f'{y0} {_pct(None if p.get("g0") is None else 100 * p["g0"], 1, True)}、'
+                    f'{y1} {_pct(None if p.get("g1") is None else 100 * p["g1"], 1, True)}、'
+                    f'{y1}預估比上一季調查 {_pct(None if p.get("rev") is None else 100 * p["rev"], 1, True)}')
             per = p["per"].replace("-Q", " 年第 ") + " 季調查"
         else:
             body = f'近 {4 if p["src"] == "tech" else 12} {"季" if p["src"] == "tech" else "個月"}年增率 {_pct(None if p.get("g") is None else 100 * p["g"], 1, True)}'
@@ -374,7 +387,7 @@ def _now_table(mk: str, m: dict) -> str:
             ("P3", "偏離長期趨勢", _p3_text(n), f"≥ {BS.TREND_Z:.0f} 個標準差"),
             ("E", "價格漲得比基本面快", _e_text(n), f"比值超過 95% 臨界值，連續 {BS.E_RUN} 個月"),
             ("V", "估值", _v_text(mk, n, ref), f"至少 {BS.VAL_NEED} 項 ≥ 第 {BS.VAL_PCT:.0f} 百分位"),
-            ("G", "未來獲利跟不上", _g_text(mk, n), "明年預估成長低於今年，而且明年預估比 3 個月前低、股價比 3 個月前高"),
+            ("G", "未來獲利跟不上", _g_text(mk, n), "下一年的預估成長低於這一年，而且下一年的預估比 3 個月前低、股價比 3 個月前高"),
             ("F", "槓桿", _f_text(mk, n), f"≥ 第 {BS.FUEL_PCT:.0f} 百分位")]
     tr = "".join(f'<tr><td class="l" data-h="條件">{_e(nm)}</td><td class="l" data-h="現在">{txt}</td>'
                  f'<td class="l" data-h="門檻">{_e(th)}</td><td data-h="成立">{_mark(n.get(c))}</td></tr>' for c, nm, txt, th in rows)
@@ -595,9 +608,9 @@ TYPES = (
      "CAPE、巴菲特指標、Tobin's Q 和全部歷史比。估值高可以維持很多年，主要影響的是之後 10 年的報酬，不是短期會不會崩，"
      "所以只有估值高只算「偏貴」。台股本益比只有 2013 年起、其他三個美股指數沒有自己的長歷史估值，不判定。"),
     ("G", "未來獲利跟不上",
-     "股價反應的是未來獲利。明年的預估成長比今年低（成長減速），而且明年的預估比 3 個月前低、股價卻比 3 個月前高"
+     "股價反應的是未來獲利。下一年的預估成長比這一年低（成長減速），而且下一年的預估比 3 個月前低、股價卻比 3 個月前高"
      "（估值靠股價撐上去），兩個都成立才算。現在用分析師預估：台股是 Yahoo 有預估的上市櫃公司，美股是各指數的成分股，"
-     "依股數加總成整個市場的今年、明年獲利。過去沒有免費的指數預估歷史，驗證用替代資料：S&P 500 用費城聯準銀行的專業預測者調查"
+     "依股數加總成整個市場這一年與下一年的獲利。過去沒有免費的指數預估歷史，驗證用替代資料：S&P 500 用費城聯準銀行的專業預測者調查"
      "（美國企業獲利預測，1981 年起，真的預估）；那斯達克用美國科技業實際獲利、費半用全球半導體銷售額、台股用外銷訂單"
      "（這三個是實際值：年增率比半年前低＝成長減速，近 12 個月合計比 3 個月前低＝下滑）。實際值下滑比預估下修少見，"
      "所以現在的條件比過去的驗證容易成立。"),
@@ -627,7 +640,7 @@ METHOD = (
     '<p>方向條件（VER 3 起）：價格爆發要近 12 個月實質價格上漲；漲得比基本面快要近 12 個月價格上漲、而且比值上升。</p>'
     '<p>價格 ÷ 基本面：每個月的月平均價格 ÷ 那個月月底拿得到的最新基本面（S&P 500 盈餘晚 6 個月、出口晚 2 個月、'
     '全球半導體銷售額晚 2 個月、美國科技業獲利季底後 3 個月），基本面停更超過 12 個月就不算。</p>'
-    '<p>未來獲利：分析師預估每天加總（每家公司的今年、明年預估與 90 天前的明年預估乘股數；外幣預估換成美元；'
+    '<p>未來獲利：分析師預估每天加總（每家公司這一年、下一年的預估與 90 天前的下一年預估乘股數；外幣預估換成美元；'
     '加總用到的公司要占市值 50% 以上、資料在 7 天內）。有預估的月份用預估，之前用替代資料；'
     '專業預測者調查第 q 季在第 3q−1 個月月底才算拿得到。</p>'
     '<p>價格爆發：實質股價（月平均 ÷ 前一個月 CPI）取對數，算 BSADF（視窗至少 60 個月）。臨界值用「有長期漲勢的隨機漫步」模擬，'

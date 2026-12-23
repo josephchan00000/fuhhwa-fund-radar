@@ -63,7 +63,7 @@ def _flow(D, H, c: str, T0: int, T1: int) -> tuple[float, float | None] | None:
     b = statistics.median(base) if base else 0
     sh = sum(_tr(D, c, i) - b for i in range(T0, T1 + 1))
     s = H.ser(c)
-    pxs = [s["raw"][i] for i in range(T0, T1 + 1) if s["raw"][i]]
+    pxs = [s["raw"][i] for i in range(T0, T1 + 1) if s["raw"][i]]      # 投信買賣超是當時的股數 → 乘當時的成交價
     if not pxs:
         return None
     val = sh * statistics.mean(pxs)
@@ -149,8 +149,8 @@ def realized(D, H, cfg: dict, P=None) -> list[dict]:
                 if rr is not None:                                # 逐筆交易表：實際買賣日與當時價格（原始價，未換口徑）
                     sr = H.ser(c)
                     o0 = sr["o"][A + 1]
-                    row.update({"bd": D.cal[A + 1], "bp": None if o0 is None else round(o0 * sr["F"][A + 1], 2),
-                                "sp": sr["raw"][T1], "held": T1 - A})
+                    row.update({"bd": D.cal[A + 1], "bp": None if o0 is None else round(o0 / sr["A"][A + 1], 2),
+                                "sp": None if sr["raw"][T1] is None else round(sr["raw"][T1], 2), "held": T1 - A})
                 g = _gx(P, c, A + 1, True, T1, False)[1]          # 名單公開後 → 最後一天（不扣成本；刪除股＝先賣掉避開的部分）
                 row["ann"] = None if g is None else round(g, 2)
                 out.append(row)

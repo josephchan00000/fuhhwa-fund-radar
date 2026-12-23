@@ -38,7 +38,7 @@
 3. `TZ=Asia/Taipei python3 scripts/check_holdings_intro.py`（🔴＝有持股缺簡介）：立即 WebSearch 查證，補進 `config/holding_profiles.json`
    （`{name: {intro, ticker, country, verified}}`、純事實非投資建議、避開禁用詞）到 🟢 為止；固定防呆、不可略（2026-07-23 使用者：前十大簡介一再漏掉）。
    隨步驟 6 push 即自動落地（daily.yml 併檔自動通道，不需 PR，見 9⑤）。
-4. `TZ=Asia/Taipei python3 scripts/check_numbers.py`（高風險數字對官方 API）：容器 proxy 擋 twse/taifex 會全 ⚪，屬正常，真正核對在 CI。
+4. `TZ=Asia/Taipei python3 scripts/check_numbers.py`（高風險數字對官方 API，2026-12-23 起連方向一起對；美股三大指數與費半以報告開頭的「對應…交易日」為準，8/3～12/22 因日期行改了寫法沒在核對）：容器 proxy 擋 twse/taifex 會全 ⚪，屬正常，真正核對在 CI。
 
 **發佈策略**（2026-07-20 使用者兩指示並行：數字要對＋防線不可硬到什麼都沒更新）：CI 端 🔴 **不擋發佈**——結果落 `data/factcheck.json` 隨每日 commit 入板、
 「網頁更新時間」區顯示紅色警示章；步驟 9 讀該檔，見 🔴 **立即修正該數字並重推**（分鐘級收斂）。
@@ -57,7 +57,7 @@
   不必再手動呼叫 GitHub API/MCP（排程 Routine 的新會話沒有 MCP 工具，靠這條就夠）。CI：①checkout main、併入該分支今日 `reports/*.md`（只收一般檔、用 `git show` 複製，符號連結不收——2026-10-30 資安檢查） → ②抓**真實** NAV／持股／ETF／基金新聞
   → ③重建儀表板 → ④擁有者身分**一次 commit 進 main（新聞＋真實資料＋建表同一筆）** → ⑤打 Deploy Hook（[部署](deploy.md)）。main 每天只有**一筆權威 commit**。
   push 觸發用**被推分支**上的 workflow 檔，分支太舊時新通道與金鑰不生效（[排程](routines.md)「生效條件」）。
-  備援：push 沒觸發（如只改程式碼未動 reports）→ `mcp__github__actions_run_trigger` 帶 `inputs={"news_ref":"<分支>"}`；留空 `news_ref`＝排程 cron 行為：只用 main 現有新聞重刷資料。
+  備援：push 沒觸發（如只改程式碼未動 reports）→ `mcp__github__actions_run_trigger` 帶 `inputs={"news_ref":"<分支>"}`；留空 `news_ref`＝只用 main 現有新聞重刷資料（「自動挑有今日報告的分支」只給排程 cron；2026-12-23 前手動觸發也會挑，會把 main 修正過的新聞蓋回分支的早上版）。
 
 ### 9. 驗證線上內容
 
@@ -119,7 +119,7 @@
 
 #### 9⑨ 籌碼雷達推播行
 
-使用者 2026-10-15 同意：「06:35 推播多帶兩行」（原本兩行、現在最多十一行；Routine prompt ① 仍叫「兩行」，指的就是 `push` 欄全部）。成功推播的 3 條市場重點之後，
+使用者 2026-10-15 同意：「06:35 推播多帶兩行」（原本兩行、現在最多十二行；Routine prompt ① 仍叫「兩行」，指的就是 `push` 欄全部）。成功推播的 3 條市場重點之後，
 **原文照貼** `git show origin/main:data/lab/val_log.json` 最新資料日（`days` 最後一個鍵）的 `push` 欄：
 
 - 第一行＝下一個交易日開盤／收盤要做的買賣（例「10/16（五）沒有排定的買賣。」）；
@@ -130,6 +130,7 @@
 - 策略候選第一次有結果時多一行（「策略候選：新增…」，[新策略候選](../lab/candidates.md)）；
 - 策略熔斷有暫停、恢復、落後很久的新事件時多一行（「策略熔斷：…」，2026-11-04 起；[策略熔斷與改版觀察期](../lab/killswitch.md)）；
 - 每週計算核對有不一致、或超過兩週沒跑時多一行（「計算核對：…」，2026-10-31 起；[籌碼雷達介面](../lab/chip-ui.md)「後台自我驗證」）；
+- 有資料停住時多一行（「資料停住：…」：剛停住那天、之後每週五，2026-12-22 起；見 [籌碼雷達介面](../lab/chip-ui.md)「資料停住」）：看到就查來源、修好或補替代來源。
 - 每年 1 月新指標重驗名單有變、還沒換上時，重驗後 30 天內多一行（「新指標年度重驗（1/10）：…回「好」才重跑整套研究換上」，2026-11-09 起；[台股景氣頁](../lab/heat-tw.md)「新項目過關」）；
 - 最後一行＝策略驗證事件（有才有）。
 

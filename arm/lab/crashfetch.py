@@ -89,24 +89,24 @@ def cbc_margin() -> int:
 
 def parse_yahoo_volume(doc: dict, now: float) -> dict:
     """chart API → {日期: 成交量}：和 heatfetch_us.parse_yahoo 同一套日期規則（還沒收盤的當天、週末不收），0 不收。"""
-    from .heatfetch_us import CLOSE_MARGIN_S
+    from .heatfetch_us import CLOSE_MARGIN_S, bar_day
     res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
     if not res:
         return {}
     meta = res.get("meta") or {}
-    off = int(meta.get("gmtoffset") or -18000)
+    day = bar_day(meta)
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     open_day = None
     if reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] + CLOSE_MARGIN_S:
-        open_day = datetime.fromtimestamp(int(reg["start"]) + off, timezone.utc).date()
-    today = datetime.fromtimestamp(now + off, timezone.utc).date()
+        open_day = day(reg["start"])
+    today = day(now)
     ts = res.get("timestamp") or []
     vols = ((((res.get("indicators") or {}).get("quote") or [{}])[0]) or {}).get("volume") or []
     out = {}
     for t, v in zip(ts, vols):
         if not v or v <= 0:
             continue
-        d = datetime.fromtimestamp(int(t) + off, timezone.utc).date()
+        d = day(t)
         if d.weekday() >= 5 or d > today or d == open_day:
             continue
         out[d.isoformat()] = float(v)

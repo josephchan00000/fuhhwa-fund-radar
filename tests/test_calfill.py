@@ -207,6 +207,7 @@ def test_run_calfill_fetches_before_filling_and_never_fails(monkeypatch, tmp_pat
     calls = []
     monkeypatch.setattr(calsrc, "fetch", lambda keys, today: calls.append(set(keys)) or ["ecb ✓ 1 筆更新"])
     monkeypatch.setattr(CF.HD, "load", lambda n: {})
+    monkeypatch.setattr(mod.calcons, "run", lambda *k, **kw: {"log": [], "acts": []})      # 市場共識另有測試；這裡不連網
     monkeypatch.setattr("sys.argv", ["run_calfill.py", "--no-fetch"])
     assert mod.main() == 0 and calls == []                                   # 重試那一次不抓
     monkeypatch.setattr("sys.argv", ["run_calfill.py"])

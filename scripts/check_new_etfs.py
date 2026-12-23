@@ -151,7 +151,14 @@ def main() -> int:
         else:
             print("    ⚠ 鉅亨募集表格解析 0 列——版式可能已變，缺口仍以名稱層報（見結構探針）")
         gaps += etfdiscover.attach_offering_meta(name_gaps, table)
-    _fp, saved = etfdiscover.save_gap(gaps, sources_ok=bool(market))
+    offer_at = None
+    if not (dj_codes or dj_names or cn_names):
+        prev = etfdiscover.load_gap()
+        keep = etfdiscover.carry_offering(prev, seen, etfdiscover.known_names(), known)
+        gaps += keep
+        offer_at = prev.get("offer_as_of") or prev.get("as_of")
+        print(f"  ⚠ 兩個募集頁這次都沒讀到名稱——沿用 {offer_at or '（沒有上一次）'} 的 {len(keep)} 檔，不寫成 0 檔")
+    _fp, saved = etfdiscover.save_gap(gaps, sources_ok=bool(market), offer_as_of=offer_at)
     if not saved:
         # 誠實回報「沒檢查」而不是「沒問題」——把未檢查寫成 🟢 0 缺口正是靜默失敗那一型
         print("[新 ETF 發現] ⚪ 市場來源不可達，本輪未檢查（本容器 proxy 擋 twse/tpex 屬正常；"

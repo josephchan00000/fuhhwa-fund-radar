@@ -113,7 +113,7 @@ jobs:
           git commit -m "P1.8: FinMind 實測報告（CI）$(date '+%F %H:%M')" || { echo "無變更"; exit 0; }
           for i in 1 2 3; do
             git push origin HEAD:${{ github.ref_name }} && exit 0
-            git pull --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+            git pull --rebase --autostash origin ${{ github.ref_name }} || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 失敗"; exit 1

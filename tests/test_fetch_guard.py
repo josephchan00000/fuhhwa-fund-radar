@@ -8,8 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _mod():
-    sp = importlib.util.spec_from_file_location("fetch_heat_us", ROOT / "scripts" / "fetch_heat_us.py")
+def _mod(name="fetch_heat_us"):
+    sp = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
     m = importlib.util.module_from_spec(sp)
     sp.loader.exec_module(m)
     return m
@@ -73,8 +73,8 @@ def test_stuck_parallel_requests_are_also_given_up():
     """平行請求卡住：放棄的那一刻會先等還在跑的請求收尾，要再叫一次才出得來。"""
     from concurrent.futures import ThreadPoolExecutor
     m = _mod()
-    real = m.signal.setitimer
-    m.signal.setitimer = lambda w, s, i=0: real(w, s, 0.3 if i else 0)     # 測試不等 10 秒
+    real = m.limits.signal.setitimer
+    m.limits.signal.setitimer = lambda w, s, i=0: real(w, s, 0.3 if i else 0)     # 測試不等 10 秒
 
     def stuck():
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -84,7 +84,7 @@ def test_stuck_parallel_requests_are_also_given_up():
         assert m.run("平行", stuck, limit=0.3) is False
         assert time.time() - t0 < 2
     finally:
-        m.signal.setitimer = real
+        m.limits.signal.setitimer = real
 
 
 def test_treasury_fills_yields_the_mirror_does_not_have_yet(monkeypatch):
@@ -215,7 +215,11 @@ def test_us_earnings_keep_yahoo_rows_when_nasdaq_is_down(tmp_path, monkeypatch):
         n.append(d)
         return d, None, "RuntimeError: GET 失敗 https://api.nasdaq.com: timed out"
     st = D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), nq_fetch=nq, made="2026-12-22")
-    assert n == ["2026-12-15"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+    assert n == ["2026-12-15", "2026-12-16"] and box["codes"] == ["AAA"] and any("下一輪再補" in e for e in st["err"])
+    n.clear()                                             # 只有最早那一天壞（那天的網址固定回錯）：跳過它，後面照補，不能每一輪都卡在同一天
+    D.update(["AAA"], Y=object(), fetch=lambda Y, c, w, now: (c, None, "none"), made="2026-12-22",
+             nq_fetch=lambda d: nq(d) if d == "2026-12-15" else (n.append(d) or (d, [], "")))
+    assert n == ["2026-12-15", "2026-12-16", "2026-12-17"] and box["nq_done"] == ["2026-12-16", "2026-12-17"]
 
 
 # ── 2026-12-22 盤查的小問題 ─────────────────────────────────────────────────────
@@ -283,9 +287,9 @@ def _sat(n, last="2026-12-05"):
 
 def test_claims_due_only_after_the_normal_delay():
     from arm.lab import heatfetch_us as U
-    have = {d: 1.0 for d in _sat(5)}
-    assert not U.claims_due(have, "2026-12-21") and U.claims_due(have, "2026-12-22")
-    assert not U.claims_due({**have, "2026-12-12": 1.0}, "2026-12-22")
+    have = {d: 1.0 for d in _sat(5)}                                                    # 最後一週 12/05
+    assert not U.claims_due(have, "2026-12-24") and U.claims_due(have, "2026-12-25")     # 12/12 那一週的修正值 12/24 才公布
+    assert not U.claims_due({**have, "2026-12-12": 1.0}, "2026-12-25")
 
 
 def test_claims_fred_checks_overlap_and_only_fills_settled_weeks(monkeypatch):
@@ -294,10 +298,12 @@ def test_claims_fred_checks_overlap_and_only_fills_settled_weeks(monkeypatch):
     have = {d: 200000.0 for d in _sat(20)}
     new = {**{d: 200500.0 for d in _sat(12)}, "2026-12-05": 230000.0, "2026-12-12": 208581.0, "2026-12-19": 250000.0}
     got = {}
-    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 24))
     monkeypatch.setattr(U.HD, "load", lambda k: dict(have))
     monkeypatch.setattr(U, "_merge", lambda k, src, d: got.update({k: d}) or len(d))
     monkeypatch.setattr(U, "fred", lambda s, a: dict(new))
+    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 23))
+    assert U.claims_fred() == 0 and got["us_claims"] == {}                              # 12/23：12/12 那一週還是初步數字
+    monkeypatch.setattr(U, "today_tw", lambda: date(2026, 12, 25))
     assert U.claims_fred() == 1 and got["us_claims"] == {"2026-12-12": 208581.0}        # 12/19 還是初步數字，不收；已有的不蓋
     monkeypatch.setattr(U, "fred", lambda s, a: {d: v * 1.05 for d, v in new.items()})
     with pytest.raises(RuntimeError):
@@ -343,3 +349,59 @@ def test_sfb_manual_file_matches_what_the_agency_published():
         assert len(x["src"]) >= 2 and all(u.startswith("https://") for u in x["src"]), ym
         if have.get(ym) and have[ym][0] is not None:
             assert x["v"] == have[ym][0], ym
+
+
+def test_partial_relay_row_keeps_what_the_official_page_filled(monkeypatch):
+    """轉載站只給一列的一部分（例：總資產有、財政部帳戶沒有）：不能把官方網頁補好的整列蓋成有空格。"""
+    from arm.lab import heatfetch_us as U
+    monkeypatch.setattr(U.HD, "load", lambda k: {"2026-12-16": [1.0, 2.0, 3.0]})
+    assert U._fill_none("us_h41", {"2026-12-16": [4.0, None, None], "2026-12-23": [5.0, None, 6.0]}) == \
+        {"2026-12-16": [4.0, 2.0, 3.0], "2026-12-23": [5.0, None, 6.0]}
+
+
+def test_sox_weights_site_down_gives_up_after_two_tries(monkeypatch):
+    """費半權重網站連不上：最多等 2 次 × 30 秒，不把美股預估（上限 300 秒）、內部人（200 秒）的時間用完。"""
+    from arm.lab import fwdfetch as FF
+    waits = []
+
+    def dead(req, timeout=0, **k):
+        waits.append(timeout)
+        raise TimeoutError("x")
+    monkeypatch.setattr(FF.urllib.request, "urlopen", dead)
+    monkeypatch.setattr(FF, "_get", dead, raising=False)
+    monkeypatch.setattr(FF, "_nq_get", dead)
+    waits.clear()
+    monkeypatch.setattr(FF, "log", lambda *a: None)
+    FF.constituents("2026-12-22")
+    sox = [t for t in waits if t == 30]
+    assert len(sox) == 2
+
+
+def test_taiwan_side_has_the_same_guard(monkeypatch, capsys):
+    """台股景氣那支（fetch_heat）以前沒有時間上限：一個站卡住，後面全部沒抓、月資料的紀錄也沒存（2026-12-23）。"""
+    m = _mod("fetch_heat")
+    ran, saved, lim = [], [], {}
+    monkeypatch.setattr(m, "today_tw", lambda: __import__("datetime").date(2026, 12, 22))
+    monkeypatch.setattr(m.HD, "load", lambda k: {} if k == "_state" else {"2026-12-21": 1.0, "2026-09": 1.0})
+    monkeypatch.setattr(m.HD, "save", lambda k, src, d: saved.append((k, dict(d))) or True)
+    monkeypatch.setattr(m.HD, "waiting", lambda *a: False)
+
+    def fake(name, fn, *a, limit=None, **k):
+        ran.append(name)
+        lim[name] = limit
+        return name != "pmi"
+    monkeypatch.setattr(m, "run", fake)
+    m.daily()
+    assert ran[-1] == "寬度與深度" and all(lim.values()) and len(ran) > 25
+    assert {k for k, _ in saved} == {"_state"} and "ndc" in saved[0][1] and "pmi" not in saved[-1][1] and "mmf" in saved[-1][1]
+    assert m.LIMIT_S < m.TOTAL_S < m.HARD_S < 420
+    ran.clear()
+    t = iter([1000.0] + [1000.0 + 370.0] * 500)
+    monkeypatch.setattr(m.time, "time", lambda: next(t))
+    m.daily()
+    assert max(lim.values()) <= m.HARD_S - 370                                 # 快到時限才輪到的，上限跟著縮短
+    ran.clear()
+    monkeypatch.setattr(m, "TOTAL_S", -1)
+    t = iter([1000.0] * 500)
+    m.daily()
+    assert ran == [] and "這一班沒抓" in capsys.readouterr().out

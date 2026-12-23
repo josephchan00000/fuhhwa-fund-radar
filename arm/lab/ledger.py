@@ -19,12 +19,16 @@
    B. **股票股利入帳（2026-10-14 補）**：配股在除權日後數週才撥入，入帳日股價不動——價格檢查必然落空，
       舊規則會把它當成「所有 ETF 一起真加碼」。判準＝1.003≤r≤1.6、≥3 檔 ETF 的 r 相差 <0.003、
       且占當日同時持有該股 ETF 的 ≥70%。
+   C. **官方表上有的（2026-12-23 補，先於 A、B）**：除權日、恢復買賣日與倍數直接用官方明細（build 的 ev）。A、B 要三檔以上 ETF 一致才認得，
+      一兩檔持有的配股都被記成加碼（寶雅 8/10 面額一拆十：五檔主動 ETF 各「加碼 9 倍」）；實測 ETF 除權日當天就入帳，不是數週後。
    → 股數與每股成本一起換算、不記交易。
 """
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass, field
+from datetime import date
 
 NEW, EXIT, ADD, CUT, HOLD = "new", "exit", "add", "cut", "hold"
 
@@ -33,6 +37,7 @@ SIG_ABS_TW = 1000       # 且 ≥1 張（台股）；海外以 1 股計
 FLOW_MIN_COMMON = 5     # 共同持股少於 5 檔時不估申贖倍率（f=1）
 CA_REL = 0.04
 CA_PX_TOL = 0.03
+CA_WAIT = 5             # 官方表上的除權日前後幾個日曆天以內找 ETF 入帳的那一次
 
 
 def is_tw(code: str) -> bool:
@@ -52,6 +57,7 @@ class Pos:
     last_kind: str | None = None
     last_date: str | None = None
     unpriced: int = 0              # 有交易但缺價格的次數（成本不精確）
+    u: int = 0                     # 官方的配股、減資、變更面額（build 的 ev）已經換算到第幾件
     pend: float = 0.0              # 缺價格當天增加、還沒入成本的股數：下一個有價格的日子按當天均價補入
 
     @property
@@ -88,7 +94,12 @@ class Ledger:
     first_obs: dict = field(default_factory=dict)  # etf -> 首次觀測日
     last_obs: dict = field(default_factory=dict)   # etf -> 最新揭露日
     snaps: dict = field(default_factory=dict)      # etf -> [(date, {code: shares})]
-    daily_cost: dict = field(default_factory=dict) # date -> {(etf, code): (已入成本股數, cost, 品質)}（揭露日當下狀態）
+    ev: dict = field(default_factory=dict)         # {代號: [(除權日或恢復買賣日, 價格倍數, 股數是不是剛好 1/倍數)]}（官方表）
+    daily_cost: dict = field(default_factory=dict) # date -> {(etf, code): (已入成本股數, cost, 品質, 換算到第幾件)}（揭露日當下狀態）
+
+    def left(self, code: str, n: int) -> float:
+        """第 n 件以後（還沒換算進帳本的）價格倍數乘起來：每股成本 × 它、股數 ÷ 它＝現在的股數單位。"""
+        return math.prod(k for _, k, _ in self.ev.get(code, ())[n:])
 
 
 def _flow_factor(prev: dict, cur: dict) -> float:
@@ -111,9 +122,10 @@ def _kind(s0: float, s1: float, conv: float, code: str) -> str:
 
 
 def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None = None,
-          cal: dict[str, int] | None = None) -> Ledger:
+          cal: dict[str, int] | None = None, ev=None) -> Ledger:
     """pos_docs＝store.load("pos")；price(code, date)->(均價, 收盤) 或 None；
-    cal＝{交易日: 序號}（判斷相鄰交易日用，可省略）。"""
+    cal＝{交易日: 序號}（判斷相鄰交易日用，可省略）；
+    ev(code)->[(除權日或恢復買賣日, 價格倍數 k, 股數是不是剛好 1/k)]（官方表；analyze.Data.unit，可省略）。"""
     skip_etfs = skip_etfs or set()
     L = Ledger()
     # 每檔 ETF 的揭露序列
@@ -127,6 +139,37 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 L.snaps.setdefault(etf, []).append((d, h))
     for etf in L.snaps:
         L.snaps[etf].sort()
+    if ev:
+        L.ev = {c: e for c in sorted({c for seq in L.snaps.values() for _, h in seq for c in h}) if (e := ev(c))}
+
+    def _seen(c: str, d: str) -> int:
+        """d（含）以前已經除權、恢復買賣的有幾件。"""
+        return sum(1 for x in L.ev.get(c, ()) if x[0] <= d)
+
+    def _credits(etf: str, c: str) -> dict[str, tuple[float, int]]:
+        """官方表上的配股、減資、變更面額在哪一次揭露入帳 → {揭露日: (股數要換算的倍數, 換算到第幾件)}。
+        除權日前後幾天裡，股數剛好變成那個倍數的那一次（多半是除權日當天，少數早一天或晚一天）；都沒有剛好的＝入帳那天也有買賣，
+        算在除權日起第一次股數有動的那一次，換算之後還差的才是真的買賣（元大金 8/19：乘 1.04 再賣剛好 774 張）。
+        剛除權、還看不出來＝先不換算（left）。"""
+        seq = L.snaps[etf]
+        iv = [(a, b, hb[c] / (ha[c] * _flow_factor(ha, hb))) for (a, ha), (b, hb) in zip(seq, seq[1:]) if c in ha and c in hb]
+        out: dict[str, tuple[float, int]] = {}
+        gap = lambda b, d: (date.fromisoformat(b) - date.fromisoformat(d)).days   # noqa: E731
+        # shortcut: 只認已經到的除權日。00410A 固定早一天入帳，除權前一晚會先多記一筆加碼、隔天自己消失。升級：2027 年 6 月除權旺季前，用除權預告表（TWT48U_ALL 的無償配股率）先認
+        # shortcut: 退還股款的減資，每股成本沒扣退回的現金；股價十元上下、退款多的會認不出來。升級：有主動 ETF 持有這種股票時（2026-12 只有 0053），改抓減資明細的退款金額
+        for n, (d, k, exact) in enumerate(L.ev[c], 1):
+            if not any(a < d <= b for a, b, _ in iv):
+                continue                                                             # 除權前沒有持有：買進時已經是新的單位
+            off = lambda r: abs(math.log(r * k))                                     # noqa: E731, B023
+            hit = min((x for x in iv if -CA_WAIT < gap(x[1], d) <= CA_WAIT), key=lambda x: off(x[2]), default=None)
+            if not hit or off(hit[2]) > (0.1 * abs(math.log(k)) if exact else 0.15) or abs(hit[2] - 1) < 0.002:
+                near = [x for x in iv if x[1] >= d and (x[0] < d or gap(x[1], d) <= CA_WAIT)]
+                hit = next((x for x in near if abs(x[2] - 1) >= 0.002), near[0])                       # 那一次股數沒動＝還沒入帳，看下一次
+                if (gap(seq[-1][0], d) <= CA_WAIT and off(hit[2]) > abs(math.log(hit[2]))):
+                    continue
+            q = hit[2] if not exact and off(hit[2]) <= 0.15 else 1 / k               # 退還股款的減資：股數比不等於價格比，用實際的
+            out[hit[1]] = (out.get(hit[1], (1.0, 0))[0] * q, n)
+        return out
 
     # 第一遍：收集各 (code, date) 所有同時持有 ETF 的股數比 r（已扣申贖），供跨 ETF 一致性判斷
     ratios: dict[tuple[str, str], list[float]] = {}
@@ -172,10 +215,11 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
             p = price(c, d0)
             px = (p[0] or p[1]) if p else None
             P = Pos(shares=s, cost=(s * px) if px else 0.0, first=d0, exact=False,
-                    quality="B", last_date=d0, unpriced=0 if px else 1, pend=0.0 if px else s)
+                    quality="B", last_date=d0, unpriced=0 if px else 1, pend=0.0 if px else s, u=_seen(c, d0))
             L.pos[(etf, c)] = P
         L.daily_cost.setdefault(d0, {}).update(
-            {(etf, c): (L.pos[(etf, c)].priced, L.pos[(etf, c)].cost, "B") for c in h0})
+            {(etf, c): (L.pos[(etf, c)].priced, L.pos[(etf, c)].cost, "B", L.pos[(etf, c)].u) for c in h0})
+        got = {c: _credits(etf, c) for c in L.ev if any(c in h for _, h in seq)}
         for (a, ha), (b, hb) in zip(seq, seq[1:]):
             f = _flow_factor(ha, hb)
             L.flows[(etf, b)] = f
@@ -184,19 +228,29 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 P = L.pos.get((etf, c))
                 if P is None:
                     P = L.pos[(etf, c)] = Pos()
+                if s0 <= 0:
+                    P.u = _seen(c, b)
                 if s0 > 0 and s1 > 0:
                     r = s1 / (s0 * f)
-                    if abs(r - 1) >= 0.003 and _is_ca(c, a, b, r):
-                        L.ca.append((b, c, round(r, 4)))
-                        P.shares *= r                        # 股數換算、總成本不變
-                        P.pend *= r
-                        s0 = s0 * r
+                    q, n = got.get(c, {}).get(b, (None, 0))
+                    P.u = max(P.u, n)
+                    if q is None and abs(r - 1) >= 0.003 and _is_ca(c, a, b, r):
+                        q = r
+                    if q is not None:
+                        L.ca.append((b, c, round(q, 4)))
+                        P.shares *= q                        # 股數換算、總成本不變
+                        P.pend *= q
+                        s0 = s0 * q
                 expected = s0 * f
                 conv = s1 - expected
                 raw = s1 - s0
-                kind = _kind(s0, s1, conv, c)
                 p = price(c, b)
                 px = (p[0] or p[1]) if p else None
+                # 已經除權、配股還沒入帳（或早一天入帳）：股數和當天的股價不同單位：
+                # 成交價先換成股數的單位，事件的股數換成當天的單位
+                w = L.left(c, _seen(c, b)) / L.left(c, P.u) if c in L.ev else 1.0
+                kind = _kind(s0 * w, s1 * w, conv * w, c)
+                pday, px = px, px * w if px else px
                 # —— 缺價格待補的股數：今天有價格就按今天均價補入成本
                 #    （2026-10-14 海外持股常缺首日揭露價，舊版把它們當 0 元入帳 → 平均成本被稀釋）
                 if px and P.pend > 0 and P.shares > 0:
@@ -239,9 +293,9 @@ def build(pos_docs: list[tuple[str, dict]], price, *, skip_etfs: set[str] | None
                 if kind != HOLD:
                     P.last_kind, P.last_date = kind, b
                 if kind != HOLD or abs(conv) > 0:
-                    L.events.append(Event(b, etf, c, kind, s0, s1, conv, raw, px, f,
+                    L.events.append(Event(b, etf, c, kind, s0 * w, s1 * w, conv * w, raw * w, pday, f,
                                           P.streak_add if P.streak_add else -P.streak_cut))
             L.daily_cost.setdefault(b, {}).update(
-                {(etf, c): (L.pos[(etf, c)].priced, L.pos[(etf, c)].cost, L.pos[(etf, c)].quality)
+                {(etf, c): (L.pos[(etf, c)].priced, L.pos[(etf, c)].cost, L.pos[(etf, c)].quality, L.pos[(etf, c)].u)
                  for c in set(ha) | set(hb) if (etf, c) in L.pos})
     return L

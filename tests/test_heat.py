@@ -243,3 +243,21 @@ def test_late_info_daily_and_weekly():
     assert H.late_info(cal, old) == (max(old), len(cal) - 1 - cal.index(max(old)))
     assert H.late_info(cal, {}) is None and H.late_info([], day) is None
     assert H.late_info(cal, {**cut, cal[-1]: None}) == (cal[-1 - H.LATE_D], H.LATE_D)        # 空值不算有資料
+
+
+def test_extend_joins_a_stock_halted_on_the_last_day_at_an_earlier_common_day(monkeypatch):
+    """研究檔最後一天剛好停牌（減資）的股票，要用更早一個兩邊都有價的日子接上去；以前只看最後一天，之後就從廣度裡消失。"""
+    from types import SimpleNamespace as NS
+
+    from arm.lab import bt3d
+    from arm.lab import heatdata as HD
+    monkeypatch.setattr(bt3d, "month_end_caps", lambda: [("2026-09-30", {"1111": 50e8, "2222": 60e8, "3333": 70e8})])
+    cal = ["2026-10-12", "2026-10-13", "2026-10-14"]
+    P = NS(cal=cal, T=3, codes=["1111", "2222"], ix={}, s={"1111": {"c": [5.0, 5.5, None]}, "2222": {"c": [10.0, 11.0, 12.0]}},
+           cap={"1111": [50e8] * 3, "2222": [60e8] * 3})
+    scal = ["2026-10-13", "2026-10-14", "2026-10-15"]
+    SP = NS(cal=scal, T=3, ix={d: i for i, d in enumerate(scal)},
+            s={"1111": {"c": [11.0, None, 12.1]}, "2222": {"c": [11.0, 12.0, 12.6]}, "3333": {"c": [7.0, 7.0, 7.7]}})
+    HD.extend(P, SP)
+    assert P.cal[-1] == "2026-10-15" and P.T == 4 and P.codes == ["1111", "2222", "3333"]
+    assert abs(P.s["1111"]["c"][3] - 6.05) < 1e-9 and abs(P.s["2222"]["c"][3] - 12.6) < 1e-9 and P.s["3333"]["c"] == [None, None, None, 7.7]

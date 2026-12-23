@@ -19,6 +19,7 @@ VER 4：多一本 N8（PLAN_BOOK）——買 R60 的每週名單（LIST_BOOK）�
 from __future__ import annotations
 
 import bisect
+import copy
 import hashlib
 import json
 import math
@@ -81,7 +82,7 @@ def complete(DL, d: str) -> bool:
 
 def context(DL) -> dict:
     """頁面每天算飆股候選的同一套物件（company.market_table；那裡也可以用 keep 交出同一份，免得算兩次）。"""
-    from . import bt3d, company, v3data
+    from . import bt3d, company, epsunit, v3data
     from . import packtest as PT
     from . import superx as SX
     lst = company.listed_now()
@@ -92,10 +93,36 @@ def context(DL) -> dict:
         P.cap[c] = [None] * len(cal)
     pxs = {c: SX.Px(P.s[c], cal) for c in P.codes}
     fs, eps, rev = v3data.load_fs(), bt3d.mops_quarterly(), PT.load_rev()
-    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c)), rev.get(c) or {}) for c in P.codes}
+    un = epsunit.table()
+    funds = {c: SX.Fund(company.quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in P.codes}
     qs, rf = SX.avail_index(cal)
     return {"DL": DL, "P": P, "pxs": pxs, "funds": funds, "qitems": sorted((t, q) for q, t in qs.items()), "rf": rf,
             "snaps": bt3d.month_end_caps(), "listed": set(lst)}
+
+
+# 紀錄只增不改，只有這裡列的例外（一次）：記的時候資料沒到齊、下一個交易日開盤前其實已經到齊的那一週，照同一套規則重記，原本那份留在 was。
+#   2026-12-11：15:14 記的時候 11 月營收還沒進來（R60 只有 7 檔、應該 57 檔），營收 12/12 08:55 進來、12/14 才開盤。
+#   不重記的話，12/18 起幾乎每一檔都被當成「新上名單」，N8 先買的順序會錯（到 12/22 為止 N8 八格都滿、沒有買賣受影響）。
+REDO = {"2026-12-11"}
+FULL = 0.95                           # 一個月（季）的公司數到前一期的這個比例＝到齊
+Q_KEYS = ("rev", "op", "nip", "eps", "eqp")   # 季報分三張表抓（每股盈餘、損益、資產負債），每一種欄位都要到齊
+
+
+def lacking(ctx: dict, j: int) -> list[str]:
+    """第 j 天的規則要用的那個月營收、那一季財報，有沒有還沒進來的（或只進來上市、上櫃一邊）→ ["11 月營收", …]；都到齊＝[]。
+    2026-12-11 那週的名單就是營收還沒進來時記的：只剩 7 檔，資料到齊後算是 57 檔。"""
+    from . import superx as SX
+    fs = list(ctx["funds"].values())
+    k = bisect.bisect_right([t for t, _ in ctx["rf"]], j) - 1
+    ym = ctx["rf"][k][1] if k >= 0 else None
+    q = SX.latest_q(ctx["qitems"], j)
+    out = []
+    if ym and k >= 1 and sum(ym in f.rv for f in fs) < FULL * sum(ctx["rf"][k - 1][1] in f.rv for f in fs):
+        out.append(f"{int(ym[5:7])} 月營收")
+    n = lambda q, k: sum((f.fq.get(q) or {}).get(k) is not None for f in fs)   # noqa: E731
+    if q and any(n(q, k) < FULL * n(SX.qprev(q), k) for k in Q_KEYS):
+        out.append(f"第 {int(q[5:7]) // 3} 季財報")
+    return out
 
 
 WHY_MAX = 60                          # 每週每本最多記幾檔「符合哪幾條」（配置頁只列前 20）
@@ -175,6 +202,8 @@ def add_week(weeks: dict, d: str, sig: dict, t: str, r1v: str | None = None, why
     why＝day_signals 記的「符合哪幾條」（只記跟著這一本一起新增的；配置頁顯示用）。"""
     old = weeks.get(d)
     new = dict(old) if old else {"t": t}
+    if set(new) == {"was"}:                                # 重記（REDO）：這一週還沒有任何一本
+        new["t"], old = t, None
     changed = False
     for b in S.BOOKS:
         if b in sig and b not in new:
@@ -217,32 +246,40 @@ def absorbed(cal: list[str], basis: list | None, close: list, d: str) -> bool:
     """除權息日 d 那一跳是不是已經被頁面價格的口徑連續化（packtest._basis：相鄰收盤差 1.8 倍以上就把更早的價格換算）吃掉了。
     大比例配股或分割（例 2026-08-14 世紀 5314、2026-09-02 緯穎 6669）會這樣；再乘一次除權倍數＝還原兩次，
     持有跨過那天的部位會被算成漲好幾倍（2026-10-29 接手 N8B 時發現）。"""
+    return jump_at(cal, basis, close, d) is not None
+
+
+def jump_at(cal: list[str], basis: list | None, close: list, d: str) -> float | None:
+    """absorbed 的那一跳是幾倍（前一個有價日 ÷ 那天，都是當時的價格）；那天沒有被連續化＝None。"""
     if not basis:
-        return False
+        return None
     ie = next((i for i, x in enumerate(cal) if x >= d), None)
     if not ie:
-        return False
+        return None
     jp = next((i for i in range(ie - 1, -1, -1) if close[i] is not None), None)
-    return jp is not None and abs(basis[jp] / basis[ie] - 1) > 1e-9
+    return basis[jp] / basis[ie] if jp is not None and abs(basis[jp] / basis[ie] - 1) > 1e-9 else None
 
 
 def panel(ctx: dict, codes, ev: dict | None = None) -> dict:
-    """codes 的引擎欄位（頁面同一份價量 × 官方除權息還原倍數）。av＝頁面的 20 日均成交值（同 superx 合格判斷）。
-    已經被口徑連續化換算過的除權息（absorbed）不再乘。"""
+    """codes 的引擎欄位：含息價和試用紀錄同一套算法（bt3d.tr_series：除權息、減資、變更面額），f＝含息價 ÷ 當時的成交價
+    （股數、買進價照當時的價格算）。av＝頁面的 20 日均成交值（同 superx 合格判斷）。
+    2026-12-22 以前沒有換算減資：A 帳柏承 12/21 恢復買賣記成 +13.6%，照官方參考價是 −9.8%。"""
     from . import bt3d
     from . import packtest as PT
     P = ctx["P"]
     cal = P.cal
     ev = bt3d.events() if ev is None else ev
-    bas = getattr(P, "basis", {}) or {}
+    offd = bt3d._official(P) if getattr(P, "D", None) is not None else None
     out = {}
     for c in codes:
-        s = P.s.get(c)
-        if not s:
+        if not P.s.get(c):
             continue
-        F = bt3d.factor_events(cal, [(d, f) for d, f, _ in ev.get(c) or [] if not absorbed(cal, bas.get(c), s["c"], d)])
-        adj = [[None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")]
-        out[c] = series(*adj, F, P.liq.get(c) or [None] * len(cal), PT._rmean(s["v"], 20, 1))
+        s, F = bt3d.tr_series(P, c, ev.get(c) or [], offd)
+        K = (getattr(P, "mul", None) or {}).get(c)
+        F = [(F[i] if F else 1.0) * (K[i] if K else 1.0) for i in range(len(cal))]
+        out[c] = series(s["o"], s["h"], s["l"], s["c"], F, P.liq.get(c) or [None] * len(cal), PT._rmean(P.s[c]["v"], 20, 1))
+        if K:
+            out[c]["m"] = {i: x for i, x in enumerate(K) if x != 1.0}     # 這幾天的價格換算過單位
     return out
 
 
@@ -309,7 +346,7 @@ class Book:
         sh = min(tgt, T["max_weight"] * eq) / raw
         adv = self._prev(p["avv"], i)
         if _ok(adv) and T["max_adv"] < math.inf:
-            sh = min(sh, T["max_adv"] * adv)
+            sh = min(sh, T["max_adv"] * adv * (p.get("m") or {}).get(i, 1.0))   # avv 是現在的單位，換回當天的股數
         rate = T["commission"] * T["discount"]
         sh = self._lots(min(sh, self.cash / (raw * (1 + rate))))
         while sh > 0 and sh * raw + self._fee(sh * raw) > self.cash + 1e-6:
@@ -344,6 +381,14 @@ class Book:
                 self.orders.append((c, float(sc), i, i + 1))
                 pend.add(c)
 
+    def units(self, c: str, ei: int, sh: float, epx: float | None) -> float:
+        """別本帳接過來的股數 → 這本帳的還原股數。那一份的股數、買進價可能已經換成分割後的單位（N8B 的緯穎）：看買進價和哪一種對得上。"""
+        q = self.px[c]
+        f, m, o = q["f"][ei], (q.get("m") or {}).get(ei), _raw(q, "o", ei)
+        if m and epx and o and abs(epx - o * m) < abs(epx - o):
+            f /= m
+        return sh / f
+
     def take(self, seed: dict, cal: list[str], i: int) -> float:
         """VER 3：接手——seed 的持股、現金原封不動放進來（股數照那本帳；還原股數用頁面的除權息倍數重算），
         每一檔記下接手那天收盤的市值（v0）。→ 接手那天收盤的總資產。"""
@@ -353,12 +398,18 @@ class Book:
         for p in seed.get("pos") or []:
             c = p["c"]
             ei, si = ix[p["ent"]], ix[p["sig"]]
-            k = p["sh"] / self.px[c]["f"][ei]
+            k = self.units(c, ei, p["sh"], p.get("epx"))
             cl = self.px[c]["c"][i] if _ok(self.px[c]["c"][i]) else self.px[c]["cff"][i]
             self.pos[c] = {"k": k, "sh": p["sh"], "ei": ei, "si": si, "epx": p.get("epx"), "cin": p["cin"],
                            "pend": p.get("pend"), "v0": k * cl}
         self.eq_prev = self.cash + self.value(i)
         return self.eq_prev
+
+    def snap(self) -> "Book":
+        """現在的狀態另存一份（之後再往下走也不會動到它）。"""
+        b = copy.copy(self)
+        b.pos, b.orders, b.trades = {c: dict(q) for c, q in self.pos.items()}, list(self.orders), list(self.trades)
+        return b
 
     def step(self, i: int, today: list | None = None) -> float:
         """第 i 天：下市 → 開盤賣到期的 → 開盤買昨天的訊號 → 收盤標到期 → 收盤後下明天的單。→ 收盤總資產。"""
@@ -426,6 +477,7 @@ def ew_series(ctx: dict, i0: int, i1: int, ev: dict | None = None) -> list:
     cal = P.cal
     sd = [d for d, _ in ctx["snaps"]]
     ev = bt3d.events() if ev is None else ev
+    offd = bt3d._official(P) if getattr(P, "D", None) is not None else None
     adj: dict = {}
     nav, v = [1.0], 1.0
     for t in range(i0 + 1, i1 + 1):
@@ -441,11 +493,10 @@ def ew_series(ctx: dict, i0: int, i1: int, ev: dict | None = None) -> list:
                     and first is not None and t - 1 - first >= SX.AGE_MIN):
                 continue
             if c not in adj:
-                F = bt3d.factor_events(cal, [(d, f) for d, f, _ in ev.get(c) or []])
                 cff, prev = [None] * len(cal), None
-                for i, x in enumerate(s["c"]):
+                for i, x in enumerate(bt3d.tr_series(P, c, ev.get(c) or [], offd)[0]["c"]):
                     if x is not None:
-                        prev = x * F[i]
+                        prev = x
                     cff[i] = prev
                 adj[c] = cff
             a, b = adj[c][t - 1], adj[c][t]
@@ -531,6 +582,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
     seed_bt（VER 5）＝N8B 接手的狀態（N8 做法的回測延續，今年逐月表用）：TAKE 收盤照它記的 N8 順序下單，之後每週照 R60 名單、N8 的順序；
     沒有就不算 N8B。"""
     from . import bt3d
+    from . import ytdspec as YS
     P = ctx["P"]
     cal = P.cal
     ix = {d: i for i, d in enumerate(cal)}
@@ -546,7 +598,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
     dates = cal[i0:i1 + 1]
     cap = float(S.TRADE["capital"])
     nav, trades, opens, stats = {}, {}, {}, {}
-    books, base = {}, {}
+    books, base, ye = {}, {}, None
     hist = load_hist() if hist is None else hist
     for b in S.BOOKS + ((S.BT_BOOK,) if seed_bt else ()):
         if b == S.PLAN_BOOK:                               # VER 4：N8 買 R60 的名單（START4 起），新上名單的先買
@@ -566,7 +618,11 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
         elif b == S.BT_BOOK:
             e0 = bk.take(seed_bt, cal, i0)
             bk.place(i0, (seed_bt.get("orders") or {}).get(S.TAKE))
-            eq = [e0] + [bk.step(i, sig.get(i)) for i in range(i0 + 1, i1 + 1)]
+            eq = [e0]
+            for i in range(i0 + 1, i1 + 1):
+                eq.append(bk.step(i, sig.get(i)))
+                if i < i1 and cal[i][:4] == str(YS.YEAR) < cal[i + 1][:4]:
+                    ye = (bk.snap(), cal[i])               # 今年逐筆表停在年底：明年才賣的、還拿著的都算到這一天
         else:
             e0 = cap
             eq = [bk.step(i, sig.get(i)) for i in range(i0, i1 + 1)]
@@ -600,7 +656,7 @@ def perf(ctx: dict, weeks: dict, last: str, ev: dict | None = None, seed: dict |
             for k, d in enumerate(dates)}                  # 欄位：R60、A、R1、加權報酬指數、合格股等權、N8（VER 4）、N8B（VER 5）
     return {"nav": rows, "trades": trades, "open": opens, "stats": stats, "_book": books[S.TAKE_BOOK], "_px": px,
             "_base": base[S.TAKE_BOOK], "_i0": i0, "_pbook": books[S.PLAN_BOOK], "_pbase": base[S.PLAN_BOOK],
-            "_bt": books.get(S.BT_BOOK), "_btbase": base.get(S.BT_BOOK)}
+            "_bt": books.get(S.BT_BOOK), "_btbase": base.get(S.BT_BOOK), "_btye": ye}
 
 
 # ── 頁面：R60（交易計畫）與 N8（選股頁）那本帳現在的狀態 ─────────────────────────────
@@ -641,6 +697,7 @@ def plan_state(rec: dict, ctx: dict, names: dict | None = None, trial: list | No
     bt（買進日不晚於接手那天＝回測）、rl（上線以來：接手那天收盤或之後實際買進起算，含息、不含成本）。
     VER 4：book＝哪一本（預設 TAKE_BOOK＝R60，交易計畫與今年逐月表用；PLAN_BOOK＝N8，選股頁與推播用）。
     名單一律是 LIST_BOOK（R60）的；N8 要買的照它的順序（新上名單的先、同週數依強度）與 8 格的買法估。"""
+    from . import packtest as PT
     from .strategy import trading_days_after
     P = ctx["P"]
     cal = P.cal
@@ -694,9 +751,12 @@ def plan_state(rec: dict, ctx: dict, names: dict | None = None, trial: list | No
         rank = next((k + 1 for k, (cc, _) in enumerate((W.get(sd) or {}).get(S.LIST_BOOK) or []) if cc == c), None)
         why = ([f"{int(sd[5:7])}/{int(sd[8:])} 那週名單第 {rank} 名"] if rank else []) + why_of(sd, c)
         r = float(cl / o - 1) if _ok(cl) and _ok(o) and o else None
+        m, bpx = (p.get("m") or {}), _raw(p, "o", ei)
+        if bpx and abs(m.get(ei, 1.0) / m.get(i1, 1.0) - 1) > 1e-6:
+            why = why + [PT.unit_note(bpx * m.get(ei, 1.0) / m.get(i1, 1.0))]
         take = bool(q.get("v0")) and i0 is not None
         c0 = (p["c"][i0] if _ok(p["c"][i0]) else p["cff"][i0]) if take else None
-        out["hold"].append({"c": c, "n": nm.get(c, c), "ent": cal[ei], "sig": sd, "epx": _raw(p, "o", ei), "why": why,
+        out["hold"].append({"c": c, "n": nm.get(c, c), "ent": cal[ei], "sig": sd, "epx": bpx, "why": why,
                             "px": (cl / p["f"][i1]) if _ok(cl) and _ok(p["f"][i1]) and p["f"][i1] else None, "r": r,
                             "w": float(q["k"] * cl / eq) if _ok(cl) and eq else None, "due": due,
                             "out": out["next"] if q["pend"] else sell, "sell": bool(q["pend"]),
@@ -841,6 +901,8 @@ def ytd_part(rec: dict, ctx: dict, last: str | None, book: str | None = None) ->
     px = rec.get("_px")
     if bk is None or not e0 or not px or not last:
         return None
+    if book == S.BT_BOOK and rec.get("_btye"):             # 過了年：逐月表停在年底，逐筆也停在同一天，加起來才會等於表上的數字
+        bk, last = rec["_btye"]
     cal = ctx["P"].cal
     i1 = cal.index(last)
     col = YTD_COL[book]
@@ -926,6 +988,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
     """補記新的訊號週、重算成績；只有 CI 寫回。→ 紀錄（含 nav、trades、open、stats）。"""
     from .. import clock
     from . import superx as SX
+    from .strategy import trading_days_after
     now = now or clock.now_tw()
     if write_file is None:
         write_file = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -947,6 +1010,9 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
             if d not in ix or not complete(DL, d):
                 continue
             w = rec["weeks"].get(d) or {}
+            if d in REDO and w and "was" not in w and not lacking(ctx, ix[d]):
+                rec["weeks"][d] = {"was": w}
+                w = {}
             sets = {}
             for b in S.BOOKS:
                 if b in w:
@@ -954,10 +1020,16 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
                 rs = (r1 if r1 else None) if b == "R1" else rules_for(int(d[:4]), b, R)
                 if rs is not None:
                     sets[b] = rs
+            miss = lacking(ctx, ix[d]) if sets else []
+            if miss and now.date().isoformat() < trading_days_after(d, 1)[0]:   # 週末還會再跑好幾班：等資料到齊再記；最晚下一個交易日早上照現有的記
+                print(f"[sxlive] {d} 的名單先不記：{'、'.join(miss)}還沒到齊")
+                continue
             if sets:
                 wy: dict = {}
                 sg = day_signals(ix[d], ctx, sets, why=wy)
                 add_week(rec["weeks"], d, sg, t, r1v, why={b: v for b, v in wy.items() if b == S.LIST_BOOK})
+                if miss:
+                    rec["weeks"][d]["miss"] = miss
         rec["last"] = last
         i0 = start_index(cal)
         if i0 is not None and i0 <= ix[last]:
@@ -972,7 +1044,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
         hist = load_hist()
         tr, tfull, tw = [], [], {}
         rl = rules_for(int(last[:4]), S.LIST_BOOK, R) if last else None
-        if last and last not in week_ends(last, last):      # 這一週還沒結束：試算到今天收盤為止符合的股票
+        if last and last not in week_ends(last, last) and not lacking(ctx, ix[last]):   # 這一週還沒結束：試算到今天收盤為止符合的股票（資料沒到齊就不試算，頁面留上一份名單）
             tfull = trial_list(ctx, last, R, why=tw)
             tr = [{"c": c, "n": nm.get(c, c), "rs": round(float(rs), 1), "why": _why_lines(rl, tw.get(c))}
                   for c, rs in tfull[:S.LIST_SHOW]]
@@ -988,6 +1060,8 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
                 wd = max((d for d, w in W.items() if S.LIST_BOOK in w and d <= last), default=None)
                 cur, cur_d = ((W[wd][S.LIST_BOOK], wd) if wd else ([], None))
                 cw = ((W.get(wd) or {}).get("why") or {}).get(S.LIST_BOOK) or {} if wd else {}
+            if last not in week_ends(last, last) or not (W.get(last) or {}).get(S.LIST_BOOK):
+                n8["wait"] = lacking(ctx, ix[last]) or None   # 選股頁：名單在等哪一份資料
             if cur_d:
                 n8["pick"] = pick_state(ctx, last, W, cur, cur_d, bool(tfull), rules_for(int(cur_d[:4]), S.LIST_BOOK, R),
                                         cw, nm, hist)
@@ -998,7 +1072,7 @@ def update(DL, ctx: dict | None = None, now=None, write_file: bool | None = None
             ytdp = {"ytd": yp}
     except Exception as e:                                 # noqa: BLE001
         print(f"[sxlive] ⚠ 新飆股的狀態算不出來：{type(e).__name__}: {e}")
-    for k in ("_book", "_px", "_base", "_i0", "_pbook", "_pbase", "_bt", "_btbase"):
+    for k in ("_book", "_px", "_base", "_i0", "_pbook", "_pbase", "_bt", "_btbase", "_btye"):
         rec.pop(k, None)
     LAST.clear()
     LAST.update({"d": last, "start": S.START, "weeks": len(rec["weeks"]), "due": due(last), "miss": missing_year(last, R),

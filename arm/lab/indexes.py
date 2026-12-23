@@ -39,37 +39,39 @@ def _common_tw(code: str) -> bool:
 
 
 def _issued_twse(D) -> dict[str, int]:
+    from . import packtest as PT
     _, xt = D.latest("x_tw")
-    return {c: q[1] for c, q in xt.items() if q and len(q) > 1 and q[1]}
+    return PT.issued_now(xt, D.cal[-1], sorted(D.mkt), D.mkt.get)
 
 
 def caps_at(D, d: str, issued: dict[str, int]) -> list[tuple[str, float, float]]:
-    """某日上市普通股總市值排名 [(code, 市值, 收盤)]（發行股數用最新值——審核日前後股本變動極少）。
+    """某日上市普通股總市值排名 [(code, 市值, 收盤)]。發行股數用那天的（配股還沒反映的先換）；那天沒有這張表（2026-09-10 以前）就用最新值，
+    之後有配股、減資的，股價也換成現在的股數單位再乘（緯穎 8/31：除權前的 7,585 元 × 配股後的股數會多算兩倍）。
     排除創新板（名稱以「-創」結尾；2026-10-14 回測 9 月審核時 6949 被誤列納入）。"""
     doc = D.mkt.get(d) or {}
     q = dict(doc.get("q_tw") or {})
-    if not q:                                    # 官方缺這天 → Yahoo 備援（只取上市檔）
-        for c, ser in D.yh.items():
-            y = ser.get(d)
-            if y and D.yh_m.get(c) == "tw":
-                q[c] = [y[0], y[1], y[2], y[3], y[4], None]
-    xt = doc.get("x_tw") or {}
+    if not q:                                    # 每日分片開始以前 → 長歷史日線（只取上市檔）
+        q = {c: ser[d] for c, ser in D.yh.items() if ser.get(d) and D.yh_m.get(c) == "tw"}
+    from . import packtest as PT
+    xt = PT.issued_now(doc.get("x_tw") or {}, d, sorted(D.mkt), D.mkt.get)
+    unit = {} if xt else {c for T in (PT.units(), PT.share_events()) for c, v in T.items() if any(x[0] > d for x in v)}
     out = []
     for c, row in q.items():
         if not _common_tw(c) or not row or not row[3]:
             continue
         if str(D.names.get(c, "")).endswith("-創"):
             continue
-        iss = (xt.get(c) or [None, None])[1] or issued.get(c)
+        iss = xt.get(c) or issued.get(c)
+        px = (D.close_now(c, D.ix[d]) if c in unit and d in D.ix else None) or row[3]
         if iss:
-            out.append((c, row[3] * iss, row[3]))
+            out.append((c, px * iss, row[3]))
     out.sort(key=lambda x: -x[1])
     return out
 
 
 def _nearest_mkt_on_or_before(D, d: str) -> str | None:
     ds = [x for x in sorted(D.mkt) if x <= d and (D.mkt[x] or {}).get("q_tw")]
-    yi = [x for x in (D.yh.get("TWII") or {}) if x <= d]
+    yi = [x for x in getattr(D, "tw", {}) if x <= d]
     best = max(ds[-1:] + sorted(yi)[-1:], default=None)
     return best
 
@@ -115,8 +117,7 @@ def tw50_select(ranked: list[tuple], cons: set[str], skip: set[str] | None = Non
 
 
 def _sigma(D, code: str) -> float:
-    c = [((D.mkt.get(d) or {}).get("q_tw") or {}).get(code) for d in D.cal[-61:]]
-    px = [r[3] for r in c if r and r[3]]
+    px = [x for x in D.series(code)["c"][-61:] if x]          # 減資、配股換算過，不會把除權當成大跌
     rets = [math.log(b / a) for a, b in zip(px, px[1:]) if a and b]
     s = statistics.pstdev(rets) if len(rets) >= 20 else 0.03
     return max(s, 0.008) * math.sqrt(2)          # 相對門檻股的波動 ≈ √2 倍個股波動
@@ -200,8 +201,7 @@ def tw50(D, cfg: dict, today: date, names: dict) -> dict:
 
     def _avgvol(c):
         if c not in avgv:
-            v = [((D.mkt.get(d) or {}).get("q_tw") or {}).get(c) for d in D.cal[-20:]]
-            v = [r[4] for r in v if r and r[4]]
+            v = [x for x in D.series(c)["v"][-20:] if x]
             avgv[c] = sum(v) / len(v) if v else None
         return avgv[c]
 
@@ -332,6 +332,7 @@ def tw50_replay(D, ix: dict, h0050: dict, issued: dict) -> list[dict]:
 def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list]:
     """所有被動 ETF 近 N 個交易日的「真加減碼＋新進／出清」，依個股彙整（張、占 20 日均量倍數）。"""
     recent = set(D.cal[-days:])
+    mul = lambda c, d: D.unit(c).A[D.ix[d]]      # noqa: E731 —— 配股、減資：股數換成現在的單位
     agg: dict[str, dict] = {}
     for ev in L.events:
         m = meta.get(ev.etf) or {}
@@ -340,7 +341,7 @@ def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list
         if ev.kind == LG.HOLD:
             continue
         a = agg.setdefault(ev.code, {"sh": 0.0, "etfs": set(), "new": set(), "exit": set()})
-        a["sh"] += ev.conv if ev.kind != LG.EXIT else -ev.s0
+        a["sh"] += (ev.conv if ev.kind != LG.EXIT else -ev.s0) / mul(ev.code, ev.date)
         a["etfs"].add(ev.etf)
         if ev.kind == LG.NEW:
             a["new"].add(ev.etf)
@@ -348,8 +349,7 @@ def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list
             a["exit"].add(ev.etf)
     out = []
     for c, a in agg.items():
-        vs = [((D.mkt.get(d) or {}).get("q_tw") or (D.mkt.get(d) or {}).get("q_tp") or {}).get(c) for d in D.cal[-20:]]
-        vs = [r[4] for r in vs if r and r[4]]
+        vs = [x for x in D.series(c)["v"][-20:] if x]         # 2026-12-23 以前只查上市的分片，上櫃股票的「約幾天的量」一直是空的
         av = sum(vs) / len(vs) if vs else None
         out.append([c, names.get(c, c), round(a["sh"] / 1000), round(a["sh"] / av, 2) if av else None,
                     sorted(a["new"]), sorted(a["exit"]), sorted(a["etfs"])])

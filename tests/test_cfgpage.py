@@ -322,7 +322,8 @@ def test_tw_page_has_boom_book_section(R):
     assert "11/9 開盤買" in t and "現金不夠" in t and "已經有" in t                    # 名單裡：要買的、錢不夠的、手上有的
     bm = R["mk"]["tw"]["sc"]["plan"].get("boom") or {}
     if bm.get("cagr") is not None:
-        assert f'每年賺 {CPG._pc(bm["cagr"]).lstrip("+")}' in t and f'最慘時跌 {bm["mdd"] * 100:.0f}%' in t
+        G = CF.BR.txt()
+        assert f'一年大約 {G["yr"]}（中間 {G["mid"]}）、最慘時大約跌 {G["mdd"]}' in t
     assert 'class="cfdet cfsxo"' in b and "原本的飆股名單與位置圖（觀察，不在配置裡）" in t   # 原本的飆股名單：收起來，打開才組
     from arm.lab import copage
     assert "function wlCfg()" in copage.JS and 'data-go="opp" data-at="o-sx"' in copage.JS
@@ -377,7 +378,7 @@ def test_board_html_groups_and_filters():
     h = CF.board_html(B)
     assert f'<table class="btbl" data-n="{BD.OBS_SHOW}">' in h and 'data-bx="obs"' in h   # 觀察中先列 8 條：依篩選在瀏覽器算
     assert h.count('<tr class="br" data-st="obs" data-mk="tw">') == BD.OBS_SHOW + 2
-    assert "目前沒有；第一批在每週日新找之後出現" in h                                  # 候選分組先空著
+    assert "目前沒有；第一批在每週一新找之後出現" in h                                  # 候選分組先空著
     assert '<td class="bw" colspan="4">原因一句</td>' in h                           # 淘汰一列一句原因
     assert '<a data-go="tw">兩成長抱＋警訊（台股）</a>' in h
     assert '<a data-bst="out">淘汰 1</a>' in h and '<a data-bst="use" class=on>使用中 1</a>' in h   # 淘汰預設收起

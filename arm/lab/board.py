@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import boomrange as BR
+
 ROOT = Path(__file__).resolve().parents[2]
 CONF = ROOT / "config" / "strategy_board.json"
 
@@ -103,6 +105,9 @@ def plan_rows(bundle: dict | None) -> list[dict]:
             row.update({"perf": f"年化 {_pc((s['plan'].get('cagr') or 0) * 100)}", "ref": f"一直抱著 {_pc((s['hold'].get('cagr') or 0) * 100)}",
                         "mdd": _pc(s["plan"]["mdd"] * 100, 0), "mddr": _pc(s["hold"]["mdd"] * 100, 0),
                         "sub": f"{s['a'][:4]} 年起 100 萬變 {_wan(s['plan']['m'])}（一直抱著 {_wan(s['hold']['m'])}）"})
+            G = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
+            if G:                                         # 新飆股那一半運氣影響大：寫範圍（boomrange）
+                row.update({"perf": f"年化 {G['yr']}", "mdd": f"約 {G['mdd']}", "sub": f"{s['a'][:4]} 年起，中間 {G['mid']}；" + row["sub"].split(" 年起 ", 1)[1]})
         N = nows.get(mk)
         if N:
             sw = CPG.stock_w(mk, N, stk if mk == "tw" else None, qm if mk != "tw" else None)[1]
@@ -126,10 +131,10 @@ def boom_rows(bundle: dict | None) -> list[dict]:
     row = {"id": "tw:boom", "name": "新飆股", "mk": "台股", "mkk": "tw", "type": "個股", "st": "use",
            "how": "每週五收盤用之前幾年找出來的條件挑股票；分 8 格、新上名單的先買，下一個交易日開盤買，抱 60 個交易日",
            "go": {"go": "tw", "at": "pk-boom"}, "today": today}
-    if bm.get("cagr") is not None:
+    G = BR.txt()
+    if bm.get("cagr") is not None and G:
         h = bm.get("hold") or {}
-        row.update({"perf": f"年化 {_pc(bm['cagr'] * 100)}", "mdd": _pc(bm["mdd"] * 100, 0),
-                    "sub": f"{bm['a'][:4]} 年起那本帳本身"})
+        row.update({"perf": f"年化 {G['yr']}", "mdd": f"約 {G['mdd']}", "sub": f"{bm['a'][:4]} 年起那本帳本身，中間 {G['mid']}"})
         if h.get("cagr") is not None:
             row.update({"ref": f"大盤 {_pc(h['cagr'] * 100)}", "mddr": _pc(h["mdd"] * 100, 0)})
     return [row]

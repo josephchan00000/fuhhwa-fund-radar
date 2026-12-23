@@ -71,16 +71,17 @@ def streaks(m, mask: np.ndarray, wk: list[int]) -> np.ndarray:
 
 
 def run(ctx: CB.Ctx, mask: np.ndarray, wk: list[int], g: tuple, start: str, end: str | None = None, keep: bool = False,
-        gate: np.ndarray | None = None, ind=None, cap_k: int | None = None):
+        gate: np.ndarray | None = None, ind=None, cap_k: int | None = None, seen: np.ndarray | None = None):
     """keep＝True：最後一天不平倉、連引擎一起回（交易計畫 corespec VER 5 的接手 run_sxlive_seed.py --n8 用）。
-    防守研究（arm/lab/defspec.py）：gate[i]＝False 那天收盤不下新的買單（D1）；ind(i, j)→類別、cap_k＝同一類最多幾檔（D2）。都不給＝原本的做法。"""
+    防守研究（arm/lab/defspec.py）：gate[i]＝False 那天收盤不下新的買單（D1）；ind(i, j)→類別、cap_k＝同一類最多幾檔（D2）。
+    算範圍（run_n8_range.py）：seen＝「連續幾週在名單上」看哪一份名單（mask 隨機拿掉的那幾格不能讓老面孔變成新上名單）。都不給＝原本的做法。"""
     m = ctx.m
     sz, order, ext, hold = g
     size = S.SIZE[sz]
     cfg = replace(EN.EngineConfig(costs=EN.Costs()), breakeven_r=None, market_filter=False, block_disposition=False,
                   max_hold_days=None, max_positions=size["max_pos"], **({"liquidate_at_end": False} if keep else {}))
     rs = ctx.F["rs"]
-    st = streaks(m, mask, wk)
+    st = streaks(m, mask if seen is None else seen, wk)
     with np.errstate(invalid="ignore"):
         far = m.c > S.EXT_MA50 * ctx.ma(50)
     by_day: dict[int, list] = {}
@@ -164,8 +165,8 @@ def capture(m, el: np.ndarray, res: EN.Result, years=range(2019, 2027), top: int
     return {"years": out, "bought": tot, "done_med": float(np.median(dn)) if dn else None}
 
 
-def prep(smoke: bool = False) -> dict:
-    """面板、特徵、W7 的 R60 名單（每年只用以前的資料找的規則）、週末、引擎的 Ctx（main 與 scripts/run_sx_curve.py --book N8 共用）。"""
+def prep(smoke: bool = False, w7r: dict | None = None) -> dict:
+    """面板、特徵、W7 的 R60 名單（每年只用以前的資料找的規則；w7r＝換一份規則）、週末、引擎的 Ctx（main 與 scripts/run_sx_curve.py --book N8 共用）。"""
     rows = W9.samples(150 if smoke else None)
     codes = sorted({r["c"] for r in rows}) if smoke else None
     m, extra = LP.load(codes=codes)
@@ -173,7 +174,7 @@ def prep(smoke: bool = False) -> dict:
     fund = LP.fundamentals(extra["cal"], m.stocks)
     el = F["elig"]
     mix = {pd.Timestamp(d): i for i, d in enumerate(m.dates)}
-    W7R = json.loads((REPORTS / "W7_results.json").read_text("utf-8"))
+    W7R = w7r or json.loads((REPORTS / "W7_results.json").read_text("utf-8"))
     FO = {(f["lab"], f["y"]): f for f in W7R["folds"]}
     by_year: dict[int, list] = {}
     for r in rows:

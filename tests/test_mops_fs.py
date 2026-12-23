@@ -114,6 +114,25 @@ def test_fs_todo_refetch_window(monkeypatch, tmp_path):
     assert v3data._fs_todo("2026-10-10") == []                 # 過了 45 天
 
 
+def test_fs_todo_deadline_on_saturday_and_short_tables(monkeypatch, tmp_path):
+    """2027-05-15 是週六：第一份週一（5/17）抓，幾天後就要補抓，不能等兩週；公司數還差很多的每天再抓，抓齊就停。"""
+    from arm.lab import store, v3data
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    monkeypatch.setattr(v3data, "_quarters_due", lambda: [(2027, 1)])
+    P = v3data.FS_PARTS
+    co = lambda n: {str(i): {} for i in range(n)}                                         # noqa: E731
+    store.write("fsq", "2026Q4", {p: co(1000) for p in P})
+    save = lambda n, d: store.write("fsq", "2027Q1", {**{p: co(n) for p in P}, "at": {p: d for p in P}})   # noqa: E731
+    save(1000, "2027-05-17")
+    assert v3data._fs_todo("2027-05-18") == [] and len(v3data._fs_todo("2027-05-19")) == 6
+    save(940, "2027-05-19")                                                              # 2026Q3 第一份就是缺 6%
+    assert v3data._fs_todo("2027-05-19") == [] and len(v3data._fs_todo("2027-05-20")) == 6
+    save(980, "2027-05-20")
+    assert v3data._fs_todo("2027-05-21") == []
+    save(900, "2027-06-25")
+    assert v3data._fs_todo("2027-07-20") == []                                             # 過了 45 天就不再每天抓
+
+
 def test_cash_flow_summary():
     head = ("公司代號 | 公司名稱 | 營業活動之淨現金流入（流出） | 投資活動之淨現金流入（流出） | 籌資活動之淨現金流入（流出） | "
             "匯率變動對現金及約當現金之影響 | 本期現金及約當現金增加（減少）數 | 期初現金及約當現金餘額 | 期末現金及約當現金餘額")

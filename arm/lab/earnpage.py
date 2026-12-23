@@ -268,7 +268,7 @@ def _tw(doc: dict) -> str:
              ("decel", "營收降速"), ("out", "資料還沒進來"), ("my", "我的清單")]
     cards = "".join(card(c, rows[c]) for c in sorted(rows))
     hint = ("全年預估看起來偏高／偏低＝剩下要賺的，比照去年的季節大約能賺的多或少 15% 以上；"
-            "獲利＝母公司淨利；股數有變的公司每股盈餘用淨利比例換算。")
+            "獲利＝母公司淨利；股數有變的公司，每股盈餘換成現在的股數。")
     return (f'<div class="ern-h"><h2 title="{e(hint)}">財報季・{title}</h2>'
             f'<small>{_md(doc["made"])} 更新・法定期限過了才算進來</small></div>{summ}{_funds(doc)}{_ctl(chips)}'
             f'<div class="ern-cards">{cards}</div>')

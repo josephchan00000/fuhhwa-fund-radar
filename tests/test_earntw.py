@@ -37,6 +37,16 @@ def test_share_change_eps_and_full_year():
     assert r["ni_yoy"] is not None and r["ni_yoy"] > 0                                  # 成長看淨利，不看股數變了的每股盈餘
 
 
+def test_full_year_season_uses_one_share_unit():
+    """去年第三季是配股前的股數、第四季是配股後的（牧德）：季節倍數要先換成同一種股數。"""
+    co = _co(_rows([1, 1, 1, 1], [2, 2, 4, 2], [3, 3, 4]))
+    cons = {"d": "2026-11-12", "eps": {"2026": {"med": 14.0}}}
+    assert E.company("3563", co, cons, "2026-09-30")["fy"]["exp"] == 2.0                  # 4 × 2 ÷ 4
+    co["u"] = {"e": {"2025-03-31": 1.0, "2025-06-30": 1.0, "2025-09-30": 2.0, "2026-09-30": 4.0}}
+    r = E.company("3563", co, cons, "2026-09-30")
+    assert r["fy"]["exp"] == 4.0 and r["fy"]["k"] == "ok" and r["fy"]["ytd"] == 10 and r["eps_ly"] == 2.0
+
+
 def test_full_year_buckets_and_reasons():
     co = _co(_rows([1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1]))
     def fy(med, d="2026-11-10"):

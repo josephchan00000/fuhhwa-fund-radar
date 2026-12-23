@@ -7,13 +7,14 @@ from __future__ import annotations
 import json
 import subprocess
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from .. import clock, twholidays
-from ..etfholdings import _CJK, clean_name
+from ..etfholdings import _CJK, NAME_TBD, clean_name
 from . import market, store
 
 HOLD_FP = store.ROOT / "data" / "etf_holdings.json"
+PURGE_MAX = 30                     # 已有這麼多天部位紀錄的 ETF 不自動整段刪掉（見 purge_overseas）
 NODATA = "mkt_nodata.json"         # {date: [part,…]}：官方明示查無（休市／早於資料起點）→ 不再重試
 
 
@@ -80,10 +81,10 @@ def names_from_holdings(doc: dict, *, skip: set[str] | None = None) -> dict[str,
             continue
         for r in (e or {}).get("holdings") or []:
             sid, nm = str(r.get("stock_id") or "").strip(), clean_name(r.get("name"))
-            if sid and nm and nm != sid:
+            if sid and nm and nm != sid and nm != NAME_TBD:
                 out[sid] = nm
         for sid, v in ((e or {}).get("prev") or {}).items():
-            if isinstance(v, dict) and v.get("name") and sid not in out:
+            if isinstance(v, dict) and v.get("name") and v["name"] != NAME_TBD and sid not in out:
                 out[sid] = clean_name(v["name"])
     return out
 
@@ -129,8 +130,12 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     if not ovs:
         return 0
     n = 0
-    for d in store.dates("pos"):
-        pdoc = store.read("pos", d) or {}
+    docs = {d: store.read("pos", d) or {} for d in store.dates("pos")}
+    cnt = {c: sum(1 for p in docs.values() if c in (p.get("etf") or {})) for c in ovs}
+    for c in sorted(c for c in ovs if cnt[c] > PURGE_MAX):          # 台股 ETF 的來源哪天整份改給英文名就會被認成海外：歷史一長就不刪
+        market.log(f"⚠ {c} 被認成海外持股 ETF，但已有 {cnt[c]} 天部位紀錄：不刪，請人工看名稱")
+        ovs = ovs - {c}
+    for d, pdoc in docs.items():
         etf = pdoc.get("etf") or {}
         if any(c in etf for c in ovs):
             for c in ovs:
@@ -143,19 +148,43 @@ def purge_overseas(doc: dict, ovs: set[str]) -> int:
     old = store.read_json("names.json", {}) or {}
     mkt = store.read_json("names_mkt.json", {}) or {}
     fixed = dict(old)
-    for sid in sids:
+    tw = names_from_holdings(doc, skip=overseas_etfs(doc) | ovs)     # 台股 ETF 也持有的：名稱照它給的，不動
+    for sid in sids - set(tw):
         nm = fixed.get(sid)
-        if nm and not _CJK.search(nm):
-            if mkt.get(sid):
-                fixed[sid] = mkt[sid]
-            else:
-                fixed.pop(sid)
+        if nm and mkt.get(sid):
+            fixed[sid] = mkt[sid]                                    # 官方名（中文的日本公司名、「名稱待補」也會換回來）
+        elif nm and (nm == NAME_TBD or not _CJK.search(nm)):
+            fixed.pop(sid)
     if fixed != old:
         store.write_json("names.json", fixed)
         market.log(f"names.json 還原被海外 ETF 蓋掉的名稱 {sum(1 for k in old if fixed.get(k) != old[k])} 筆")
     if n:
         market.log(f"pos 分片拿掉海外持股 ETF {sorted(ovs)}：{n} 個分片")
     return n
+
+
+# 2026-10-08 以前 etfinfo 給這幾檔的揭露日標晚一天（00402A 晚兩天），內容是前一個交易日的部位；00984A、00993A 的星期一是對的。
+# 驗法：權重 ÷（股數 × 收盤）同一檔 ETF 裡要一樣——用真正那天的收盤，誤差只剩權重兩位小數的雜訊；台股少的用美股收盤驗。
+# 2026-12-23 分片已經改回真正的日期（每一份的 lab＝原本標的日期）。
+POS_LATE = {**dict.fromkeys(("00980A", "00985A", "00987A", "00984A", "00993A"), ("2026-07-29", "2026-10-08", 1)), "00999A": ("2026-08-05", "2026-10-08", 1),
+            **dict.fromkeys(("00982A", "00992A"), ("2026-09-16", "2026-10-08", 1)), "00402A": ("2026-08-05", "2026-10-07", 2)}   # {ETF: (起, 迄, 晚幾個交易日)}
+POS_MON_OK = {"00984A", "00993A"}
+POS_LATE_DAYS = {"00988A": {f"2026-{x}" for x in ("07-28 07-29 07-30 08-03 08-05 08-06 08-11 08-14 08-17 08-18 08-21 08-24 08-25 08-31 09-01 09-02 09-09").split()}}   # 對錯交錯，逐日列
+
+
+def pos_day(etf: str, d: str) -> str:
+    """揭露標的日期 → 真正是哪一天的部位。"""
+    x = date.fromisoformat(d)
+    a, b, n = POS_LATE.get(etf) or ("9", "", 0)
+    if d in POS_LATE_DAYS.get(etf, ()):
+        n = 1
+    elif not a <= d <= b or (etf in POS_MON_OK and x.weekday() == 0):
+        n = 0
+    for _ in range(n):
+        x -= timedelta(days=1)
+        while x.weekday() >= 5 or twholidays.is_closed(x):
+            x -= timedelta(days=1)
+    return x.isoformat()
 
 
 def backfill_pos_from_git() -> int:
@@ -186,8 +215,12 @@ def backfill_pos_from_git() -> int:
             continue
         names.update(names_from_holdings(doc, skip=cur_ovs | overseas_etfs(doc)))
         for d, etfs in snaps_from_holdings(doc, skip=skip | overseas_etfs(doc)).items():
-            slot = acc.setdefault(d, {})
             for etf, ent in etfs.items():
+                slot = acc.setdefault((t := pos_day(etf, d)), {})
+                if t != d:
+                    ent["lab"] = d
+                    if etf in slot and not slot[etf].get("lab"):         # 那天已經有日期標對的一份：留它（00984A 8/3 比 8/4 那份多一檔）
+                        continue
                 if ent["cur"] or etf not in slot:
                     if not ent.get("px") and etf in slot and slot[etf].get("px"):
                         ent["px"] = slot[etf]["px"]
@@ -398,72 +431,32 @@ def update_extra_etfs(ref_date: str | None) -> int:
     return n
 
 
-# ── 歷史價量備援（Yahoo，逐檔） ───────────────────────────────────────
-
 def yh_codes() -> list[str]:
-    d = store.LAB / "yh"
-    return sorted(p.name.split(".json")[0] for p in d.glob("*.json.gz")) if d.exists() else []
-
-
-def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | None = None) -> int:
-    """宇宙＝最新上市市值前 top＋所有 ETF 曾持有台股＋臺灣50 歷次異動股＋加權指數。已有者跳過。
-    min_cap（元）有給時，另把上市櫃所有市值 ≥ min_cap 的普通股納入（長線成長股回測用）。"""
-    import json as _json
-    t0 = time.time()
-    mk = dict(store.load("mkt", last=15))
-    q_tw, q_tp, iss = {}, {}, {}
-    for d in sorted(mk):
-        q_tw.update(mk[d].get("q_tw") or {})
-        q_tp.update(mk[d].get("q_tp") or {})
-        for c, x in (mk[d].get("x_tw") or {}).items():
-            if x and len(x) > 1 and x[1]:
-                iss[c] = x[1]
-    caps = sorted(((c, q[3] * iss[c]) for c, q in q_tw.items() if c in iss and q and q[3]
-                   and len(c) == 4 and c.isdigit() and not c.startswith("00")), key=lambda x: -x[1])
-    uni = {c for c, _ in caps[:top]}
-    if min_cap:
-        uni |= {c for c, v in caps if v >= min_cap}
-        for c, q in q_tp.items():                      # 上櫃：發行股數在日收盤表第 7 欄
-            if len(c) == 4 and c.isdigit() and q and q[3] and len(q) > 6 and q[6] \
-                    and q[3] * q[6] >= min_cap:
-                uni.add(c)
-    for _, doc in store.load("pos"):
-        for ent in (doc.get("etf") or {}).values():
-            uni |= {c for c in (ent.get("h") or {}) if len(c) == 4 and c.isdigit()}
-    try:
-        cfg = _json.loads((store.ROOT / "config" / "index_reviews.json").read_text(encoding="utf-8"))
-        for ix in (cfg.get("indexes") or {}).values():
-            for h in ix.get("history") or []:
-                uni |= set(h.get("adds") or []) | set(h.get("dels") or []) | set(h.get("reserve") or [])
-    except Exception:                                     # noqa: BLE001
-        pass
-    have = set(yh_codes())
-    todo = ["TWII"] + sorted(uni)
-    n = 0
-    for c in todo:
-        if c in have:
-            continue
-        if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 時間預算用完（已補 {n} 檔，下輪續補）")
-            break
-        if c == "TWII":
-            sufs = [("^TWII", "idx")]
-        elif c in q_tp and c not in q_tw:
-            sufs = [(c + ".TWO", "tp")]
-        else:
-            sufs = [(c + ".TW", "tw"), (c + ".TWO", "tp")]
-        for sym, mkt in sufs:
-            h = market.yahoo_hist(sym)
-            time.sleep(0.6)
-            if len(h) >= 20:
-                store.write("yh", c, {"m": mkt, "q": h})
-                n += 1
-                break
-    market.log(f"Yahoo 歷史日線：宇宙 {len(todo)} 檔、本輪新增 {n} 檔")
-    return n
+    """兩年日線有哪些代號（既有策略回測的股票範圍；價格由 v3data.cut_daily 從長歷史切）。"""
+    return store.dates("yh")
 
 
 # ── 月營收（官方，每月一次）與營收歷史（FinMind，只抓長線候選股） ───────────
+
+REV_FULL = 0.95                      # 一個月的公司數到前一個月的這個比例＝到齊（只有上市或只有上櫃時大約一半）
+
+
+def _rev_want(today: date) -> str | None:
+    """過了公告期限（每月 10 日，遇假日順延）的隔天起，應該要有上個月的營收 → 'YYYY-MM'；還沒到＝None。
+    期限當天不算：公司可以報到半夜，那天抓到的彙總表還缺一些。"""
+    from .. import twholidays
+    d = today.replace(day=10)
+    while d.weekday() >= 5 or twholidays.is_closed(d):
+        d += timedelta(days=1)
+    return (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m") if today > d else None
+
+
+def rev_full(ym: str) -> bool:
+    """那個月的營收進來了沒、有沒有只進來一半（和前一個有資料的月份比家數）。"""
+    n = len((store.read("rev", ym) or {}).get("s") or {})
+    prev = [m for m in store.dates("rev") if m < ym]
+    return n >= 1000 and (not prev or n >= REV_FULL * len((store.read("rev", prev[-1]) or {}).get("s") or {}))
+
 
 def update_revenue() -> bool:
     last = store.dates("rev")
@@ -471,7 +464,8 @@ def update_revenue() -> bool:
         # 已有最近一個月；每月 10 日後才可能有新月份
         if clock.today_tw().day < 10 or last[-1] >= (clock.today_tw().replace(day=1) - timedelta(days=1)).strftime("%Y-%m"):
             return False
-    ym, data = market.fetch_revenue()
+    want = _rev_want(clock.today_tw())
+    ym, data = market.fetch_revenue(want if want and not rev_full(want) else None)
     if not ym or len(data) < 1000:
         market.log(f"月營收解析偏少：{len(data)} 檔（{ym}）")
         return False
@@ -597,26 +591,9 @@ def backfill_rev_hist(codes: list[str], *, budget_s: float = 1200) -> int:
 # ── 高股息研究資料：股利（證交所逐年＋上櫃 FinMind）與單季 EPS（FinMind），可重跑續補 ───────────
 
 def hd_universe(n: int = 320) -> list[str]:
-    """最新一天上市＋上櫃普通股市值前 n 名（高股息指數母體都在這裡面：00919 前 300、00929 科技前 200、0056 前 150）。
-    上市發行股數（MI_QFIIS）不是每天都有 → 往前找最近一份。"""
-    q_tw = q_tp = x_tw = None
-    for d in reversed(store.dates("mkt")):
-        doc = store.read("mkt", d) or {}
-        q_tw = q_tw or doc.get("q_tw")
-        q_tp = q_tp or doc.get("q_tp")
-        x_tw = x_tw or doc.get("x_tw")
-        if q_tw and q_tp and x_tw:
-            break
-    caps = {}
-    for c, r in (q_tw or {}).items():
-        iss = ((x_tw or {}).get(c) or [None, None])[1]
-        if r and r[3] and iss:
-            caps[c] = r[3] * iss
-    for c, r in (q_tp or {}).items():
-        if r and r[3] and len(r) > 6 and r[6]:
-            caps[c] = r[3] * r[6]
-    ok = [c for c in caps if len(c) == 4 and c.isdigit() and not c.startswith("00") and not c.startswith("91")]
-    return sorted(ok, key=lambda c: -caps[c])[:n]
+    """最新一天上市＋上櫃普通股市值前 n 名（高股息指數母體都在這裡面：00919 前 300、00929 科技前 200、0056 前 150）。"""
+    from .v3data import current_list
+    return [c for c, _, v in current_list() if v and not c.startswith("91")][:n]
 
 
 def _hd_cfg_codes() -> set[str]:
@@ -633,38 +610,71 @@ def _hd_cfg_codes() -> set[str]:
 
 
 def yhl_codes() -> list[str]:
-    d = store.LAB / "yhl"
-    return sorted(p.name.split(".json")[0] for p in d.glob("*.json.gz")) if d.exists() else []
+    """五年日線有哪些代號（高股息研究的股票範圍）。"""
+    return store.dates("yhl")
 
 
-def backfill_yahoo_long(*, n: int = 600, rng: str = "5y", budget_s: float = 2400) -> int:
-    """高股息「提前卡位」研究用的長歷史日線（2026-10-15）：另存 yhl、不併入 yh——併進去會讓其他策略
-    （長線成長股的篩選月份、各訊號成績單）的回測期間跟著變。宇宙＝上市櫃市值前 n＋高股息四檔指數歷次異動股＋加權指數。
-    已有者跳過（可重跑續補）。"""
-    t0 = time.time()
-    have = set(yhl_codes())
-    doc = store.read("mkt", store.dates("mkt")[-1]) if store.dates("mkt") else {}
-    tp = set((doc or {}).get("q_tp") or {})
-    todo = ["TWII"] + [c for c in hd_universe(n) + sorted(_hd_cfg_codes()) if c != "TWII"]
-    todo = list(dict.fromkeys(todo))
-    k = 0
-    for c in todo:
-        if c in have:
+UNIT_FROM = "2026-06-01"             # 每天更新只問這天之後；更早的由 scripts/backfill_units.py 一次補齊
+
+
+def update_units(now: datetime | None = None, fetch=None) -> int:
+    """官方減資、變更面額恢復買賣參考價（四張表各一請求）→ unitchg.json {"rows": [[日, 代號, 停牌前收盤, 參考價, 第幾張表, 減資原因]], "at": {表: 抓到的時間}}（2013 年起；歷史由 scripts/backfill_units.py 補）。
+    平常只看最近 30 天；一天四個時段各抓一次（當天恢復買賣的可能白天才上表）。抓不到＝沿用既有的；表上少了以前有的也留著（可能只回一部分），
+    同一檔改了日期或數字的才換掉。→ 新增或改了幾筆。"""
+    now = now or clock.now_tw()
+    fetch = fetch or market.fetch_units
+    doc = store.read_json("unitchg.json", {}, strict=True) or {}
+    rows, at = [list(r) for r in doc.get("rows") or []], dict(doc.get("at") or {})
+    today, slot = now.date().isoformat(), f"{now.date().isoformat()} {now.hour // 6}"
+    n = 0
+    for k in range(len(market.UNIT_SRC)):
+        t = str(at.get(str(k)) or "")
+        if t == slot:
             continue
-        if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 長歷史時間預算用完（已補 {k} 檔，下輪續補）")
-            break
-        sufs = ([("^TWII", "idx")] if c == "TWII" else [(c + ".TWO", "tp")] if c in tp
-                else [(c + ".TW", "tw"), (c + ".TWO", "tp")])
-        for sym, mkt in sufs:
-            h = market.yahoo_hist(sym, rng=rng)
-            time.sleep(0.6)
-            if len(h) >= 20:
-                store.write("yhl", c, {"m": mkt, "q": h})
-                k += 1
+        d0 = max(UNIT_FROM, (date.fromisoformat(t[:10]) - timedelta(days=30)).isoformat()) if t else UNIT_FROM
+        got = fetch(k, d0, today)
+        old = [r for r in rows if r[4] == k and d0 <= r[0] <= today]
+        if got is None or (old and not got):
+            continue
+        new = [[*r[:4], k, *r[4:]] for r in got if d0 <= r[0] <= today]
+        n += sum(1 for r in new if r not in old)
+        cs = {r[1] for r in new}
+        rows = [r for r in rows if r not in old or r[1] not in cs] + new
+        at[str(k)] = slot
+    if rows or at:
+        store.write_json("unitchg.json", {"rows": sorted(rows), "at": at})
+    return n
+
+
+def stkdiv_want(rows: list) -> list[tuple[str, str]]:
+    """上市除權、還沒有明細的 [(除權日, 代號)]，新的在前（特別股沒有明細頁，不列）。"""
+    have = {(r[0], r[1]) for r in rows}
+    return sorted({(r[0], r[1]) for _, doc in store.load("divtw") for r in doc.get("rows") or []
+                   if r[0] >= UNIT_FROM and r[3] != "息" and r[1].isdigit() and (r[0], r[1]) not in have}, reverse=True)
+
+
+def update_stkdiv(limit: int = 8, fetch=None) -> tuple[int, int]:
+    """上市「權」「權息」的官方明細 → stkdiv.json {"rows": [[除權日, 代號, 每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]]}。
+    divtw 有、這裡還沒有的一筆一個請求，最新與最舊輪流抓、一次最多 limit 筆；連續兩筆抓不到就停、下一班再來。→ (新增幾筆, 還差幾筆)"""
+    fetch = fetch or market.twse_exright_detail
+    rows = [list(r) for r in (store.read_json("stkdiv.json", {}, strict=True) or {}).get("rows") or []]
+    want = stkdiv_want(rows)
+    n = bad = 0
+    turn = list(dict.fromkeys(x for p in zip(want, reversed(want)) for x in p))      # 最新、最舊輪流：最新的幾筆官網一直給不出來時，後面的才輪得到
+    for d, c in turn[:limit]:
+        x = fetch(c, d)
+        time.sleep(0 if fetch is not market.twse_exright_detail else market.UA_SLEEP_TWSE)
+        if x is None:
+            bad += 1
+            if bad >= 2:
                 break
-    market.log(f"Yahoo 長歷史（{rng}）：宇宙 {len(todo)} 檔、本輪新增 {k} 檔、累計 {len(yhl_codes())} 檔")
-    return k
+            continue
+        bad = 0
+        rows.append([d, c, *x])
+        n += 1
+    if n:
+        store.write_json("stkdiv.json", {"rows": sorted(rows)})
+    return n, len(want) - n
 
 
 def backfill_divtw(years: tuple) -> int:

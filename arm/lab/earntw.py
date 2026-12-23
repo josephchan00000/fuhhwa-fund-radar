@@ -78,14 +78,23 @@ def members(root: Path = ROOT) -> dict:
     return out
 
 
+def _due(q: str) -> str:
+    """法定期限；遇假日順延到下一個營業日（2027-05-15 是星期六，不順延會早兩天把整頁切到還沒公布的一季）。"""
+    from .. import twholidays
+    from .packtest import deadline
+    d = date.fromisoformat(deadline(q))
+    while d.weekday() >= 5 or twholidays.is_closed(d):
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
 def target(today: str) -> str:
     """法定期限已過的最新一季的季底。"""
-    from .packtest import deadline
     y = int(today[:4])
     for yy in (y, y - 1):
         for qe in reversed(QEND):
             q = f"{yy}-{qe}"
-            if q < today and deadline(q) <= today:
+            if q < today and _due(q) <= today:
                 return q
     return f"{y - 1}-12-31"
 
@@ -119,8 +128,15 @@ def company(code: str, co: dict, cons: dict, tq: str, px1m: float | None = None)
         if cum_nip:
             eps, note = _r(cum_eps * q["nip"] / cum_nip, 2), "股數有變，用淨利比例換算"
     eps_ly = (lyq or {}).get("eps")
+    # 配股、改面額、減資過（company.unit_doc）→ 每一季都換成現在的股數，才比得起來、也和公司卡一致；全年預估的季節倍數（去年剩下幾季 ÷ 去年同季）也一樣
+    ue, show = (co.get("u") or {}).get("e") or {}, eps
+    now = lambda x: x and {**x, "eps": ue.get(x["q"], x.get("eps"))}      # noqa: E731
+    if eps is not None and ue.get(tq) is not None and (abs(ue[tq] - q["eps"]) > 0.005 or
+                                                       (eps_ly is not None and abs(ue.get(lyq["q"], eps_ly) - eps_ly) > 0.005)):
+        show, note = ue[tq], "股數有變，每股盈餘換成現在的股數"
+        eps_ly = ue.get(lyq["q"], eps_ly) if lyq else eps_ly
     ni, ni_ly = q.get("nip"), (lyq or {}).get("nip")
-    r.update({"in": True, "rev": q.get("rev"), "rev_yoy": q.get("rev_yoy"), "eps": eps, "eps_ly": eps_ly,
+    r.update({"in": True, "rev": q.get("rev"), "rev_yoy": q.get("rev_yoy"), "eps": show, "eps_ly": eps_ly,
               "ni": ni, "ni_ly": ni_ly, "ni_yoy": _pc(ni, ni_ly), "eps_note": note, "gm": q.get("gm"), "om": q.get("om")})
     prev = by.get(f"{y}-{QEND[qn - 2]}") if qn > 1 else by.get(f"{y - 1}-12-31")
     r["gm_q"] = (prev or {}).get("gm")
@@ -136,8 +152,9 @@ def company(code: str, co: dict, cons: dict, tq: str, px1m: float | None = None)
     # 全年預估（規格第 6 點）
     yc = ((cons or {}).get("eps") or {}).get(str(y)) or {}
     r["cons"] = {"v": yc.get("med"), "src": (cons or {}).get("src"), "d": (cons or {}).get("d"), "n": (cons or {}).get("n")}
-    r["fy"] = full_year(yc.get("med"), eps, this, ly, qn, tq, (cons or {}).get("d"), ytd=sum(x["eps"] for x in this) if all(
-        x and x.get("eps") is not None for x in this) else None)
+    this = [now(x) for x in this]
+    r["fy"] = full_year(yc.get("med"), ue.get(tq, eps), this, [now(x) for x in ly], qn, tq, (cons or {}).get("d"), ytd=sum(x["eps"] for x in this)
+                        if all(x and x.get("eps") is not None for x in this) else None)
     return r
 
 

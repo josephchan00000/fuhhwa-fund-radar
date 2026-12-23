@@ -326,6 +326,25 @@ def small_check() -> None:
     print("     那斯達克 100", len(nx), "多", sorted(nx - old)[:12] if old else "（沒有舊名單可比）", "少", sorted(old - nx)[:12], flush=True)
 
 
+def nasdaq() -> None:
+    """2026-12-17 起 api.nasdaq.com 從 CI 一律逾時：是網路不通、還是連上了不回？順便看能替代的公開檔。只印不存。"""
+    import subprocess
+    head("api.nasdaq.com 卡在哪一步（連線、加密、等第一個字，秒）")
+    fmt = "%{http_code} h%{http_version} 連線%{time_connect} 加密%{time_appconnect} 第一個字%{time_starttransfer} 全部%{time_total} %{size_download}B\\n"
+    urls = (("api 首頁", "https://api.nasdaq.com/"), ("財報行事曆", "https://api.nasdaq.com/api/calendar/earnings?date=2026-12-22"),
+            ("經濟行事曆", "https://api.nasdaq.com/api/calendar/economicevents?date=2026-12-22"),
+            ("那斯達克 100", "https://api.nasdaq.com/api/quote/list-type/nasdaq100"),
+            ("網站首頁", "https://www.nasdaq.com/"),
+            ("交易所代號檔（公開下載）", "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"),
+            ("其他交易所代號檔（公開下載）", "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"))
+    for name, u in urls:
+        r = subprocess.run(["curl", "-sS", "-m", "15", "-o", "/tmp/nq.out", "-w", fmt, "-H", "Accept: application/json, text/plain, */*", u],
+                           capture_output=True, text=True)
+        print("   ", name, r.stdout.strip(), r.stderr.strip()[:120], flush=True)
+        if "代號檔" in name:
+            print("      ", open("/tmp/nq.out", encoding="utf-8", errors="replace").read()[:260].replace("\n", " / "), flush=True)
+
+
 def blocked() -> None:
     """2026-12-22：勞工部、證期局、金管會的網站對 CI 固定回 403，FRED 下載頁逾時。官方正式介面（要金鑰）連得到嗎？只印不存。"""
     import time
@@ -351,6 +370,99 @@ def blocked() -> None:
         print("     FRED ICNSA", type(e).__name__, str(e)[:200], flush=True)
 
 
+def twcal() -> None:
+    """證交所隔年休市表的原文（2027 年 1～3 月）：核對「最後交易日」那一列的說明欄寫什麼。"""
+    from arm import http, twholidays
+    doc = http.get_json(twholidays.NEXT_API.format(y=2027), retries=1, timeout=12)
+    print("[twcal]", doc.get("fields"))
+    for r in doc.get("data") or []:
+        if any(str(r[0]).startswith(p) for p in ("2027-01", "2027-02", "2027-03", "116/0", "11601", "11602")):
+            print("[twcal]", r)
+
+
+def capred() -> None:
+    """減資、變更面額參考價：用正式的抓取程式抓一次，和落檔 data/lab/unitchg.json 逐筆比；另試只查今天、查到未來十天。"""
+    from datetime import timedelta
+
+    from arm import clock
+    from arm.lab import collect, market, store
+    t = clock.today_tw()
+    have = {tuple(r[:5]) for r in (store.read_json("unitchg.json", {}) or {}).get("rows") or []}
+    for k, (nm, *_) in enumerate(market.UNIT_SRC):
+        for a, b in ((collect.UNIT_FROM, t.isoformat()), (t.isoformat(), t.isoformat()), (t.isoformat(), (t + timedelta(days=10)).isoformat())):
+            r = market.fetch_units(k, a, b)
+            print(f"[capred] {nm} {a}～{b}：", "✗" if r is None else f"{len(r)} 筆", "" if a != collect.UNIT_FROM or r is None else
+                  f"落檔沒有的 {[x for x in r if (*x[:4], k) not in have]}、多出來的 {[x for x in have if x[4] == k and x[0] >= a and list(x[:4]) not in [y[:4] for y in r]]}",
+                  r if r and a != collect.UNIT_FROM else "")
+
+
+def exright() -> None:
+    """上市「權」「權息」的官方明細：用正式的抓取程式抓 divtw 裡 6/1 以來的每一筆，和官方參考價驗算，整份印出來（建初始檔用）。"""
+    import json
+
+    from arm.lab import collect, store
+    print("[exright] 新增、還差", collect.update_stkdiv(limit=400), flush=True)
+    rows = store.read_json("stkdiv.json", {}).get("rows") or []
+    div = {(r[0], r[1]): r for _, doc in store.load("divtw") for r in doc.get("rows") or []}
+    for d, c, stk, cash, sub, px in rows:
+        r = div.get((d, c)) or [None] * 6
+        if r[4] and r[5] and not sub and abs((r[4] - cash) / (1 + stk / 1000) / r[5] - 1) > 0.003:
+            print("[exright] 和官方參考價對不上", d, c, stk, cash, r[4], r[5], flush=True)
+    for k in range(0, len(rows), 12):
+        print("[exright] ROW " + json.dumps(rows[k:k + 12], separators=(",", ":")), flush=True)
+
+
+def mopsrev() -> None:
+    """月營收：公開資訊觀測站彙總表和官方介面（已入庫的 2026-11）是不是同一份、一頁要多久、出表日期（多久更新一次）。"""
+    import time
+
+    from arm.lab import market, store
+    have = (store.read("rev", "2026-11") or {}).get("s") or {}
+    for mkt in ("sii", "otc"):
+        got = {}
+        for k in (0, 1):
+            t = time.time()
+            got.update(market.fetch_mops_rev(mkt, 2026, 11, k) or {})
+            print(f"[mopsrev] {mkt} {k}：累計 {len(got)} 家、{time.time() - t:.0f} 秒")
+        both = [c for c in got if c in have]
+        diff = [(c, got[c][0], have[c][0]) for c in both if got[c][0] != have[c][0]]
+        print(f"[mopsrev] {mkt} 和已入庫的比：共同 {len(both)} 家、營收不同 {len(diff)} 家 {diff[:5]}；入庫沒有的 {sorted(set(got) - set(have))[:8]}")
+        for m in (11, 12):
+            url = market.MOPS_REV.format(host=market.MOPS_HOSTS[0], mkt=mkt, roc=115, m=m, k=0)
+            try:
+                txt = market._decode(market.get_bytes(url, retries=1, timeout=25, use_cache=False))
+                print(f"[mopsrev] {mkt} {m} 月 出表日期：{re.findall(r'出表日期[^<]{0,20}', txt)[:2]}、{len(market.parse_mops_rev(txt))} 家")
+            except Exception as e:                        # noqa: BLE001
+                print(f"[mopsrev] {mkt} {m} 月 ✗ {str(e)[:100]}")
+
+
+def ptt() -> None:
+    """PTT 三週都 0 則（2026-12-23）：是頁面讀不到、最新 3 頁剛好沒有，還是要改用站內搜尋。只印不寫。"""
+    import urllib.parse
+    from datetime import datetime, timedelta, timezone
+    from arm import fundnews as N
+    from arm.http import get_bytes
+    tw = timezone(timedelta(hours=8))
+
+    def show(name, url):
+        try:
+            h = get_bytes(url, cache_ttl=60, headers={"Cookie": "over18=1"}).decode("utf-8", "ignore")
+        except Exception as e:
+            print(f"  {name} 失敗：{str(e)[:160]}")
+            return
+        ent = N._PTT_ENT.findall(h)
+        rows = [(m.group(1), re.sub(r"<[^>]+>", "", m.group(2)).strip()) for m in (N._PTT_TITLE.search(b) for b in ent) if m and m.group(2)]
+        hit = [r for r in rows if N.ptt_relevant(r[1])]
+        print(f"  {name}：{len(h)} 字、{len(ent)} 列、相關 {len(hit)}")
+        for u, t in (hit or rows)[:6]:
+            k = re.search(r"/M\.(\d+)\.", u)
+            print("    ", datetime.fromtimestamp(int(k[1]), tw).strftime("%Y-%m-%d %H:%M") if k else "?", t[:60])
+    for b in N.PTT_BOARDS:
+        show(f"{b} 最新頁", f"{N.PTT_BASE}/bbs/{b}/index.html")
+        for q in ("復華", *N._fh_codes()):
+            show(f"{b} 搜尋 {q}", f"{N.PTT_BASE}/bbs/{b}/search?q={urllib.parse.quote(q)}")
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -361,12 +473,24 @@ def main(argv: list[str]) -> int:
         nfci_api()
     if "h41" in groups:
         h41()
+    if "nasdaq" in groups:
+        nasdaq()
     if "blocked" in groups:
         blocked()
     if "small" in groups:
         small_check()
     if "h41c" in groups:
         h41_check()
+    if "capred" in groups:
+        capred()
+    if "twcal" in groups:
+        twcal()
+    if "exright" in groups:
+        exright()
+    if "ptt" in groups:
+        ptt()
+    if "mopsrev" in groups:
+        mopsrev()
     if "tw" in groups:
         tw()
     if "us" in groups:

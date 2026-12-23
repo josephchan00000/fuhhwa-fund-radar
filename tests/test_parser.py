@@ -74,3 +74,20 @@ def test_shared_strings_xml_entities_are_unescaped(monkeypatch):
     monkeypatch.setattr(fhtrust, "get_bytes", lambda *a, **k: xlsx)
     snap = fhtrust.fetch_holdings("ETF24", "2026-10-20")
     assert [h["stock_name"] for h in snap["holdings"]] == ["M&G公開有限公司", "MS&AD保險集團控股公司"]
+
+
+def test_etf_section_after_bonds_is_kept(monkeypatch, capsys):
+    """ETF 持有的 ETF 自成一段（表頭 ETF代號、單位數）；接在債券段後面時欄數不同，原本整段靜默丟掉（00986D 的 TLTW，2026-12-23）。
+    還有看不懂的段要在日誌看得到。"""
+    xlsx = make_xlsx(
+        "復華全球金融債券入息主動式ETF（00986D）", "2026/12/21",
+        {"基金資產淨值": "14880", "基金在外流通單位數": "1000", "基金每單位淨值": "14.88"},
+        [(["證券代碼", "證券名稱", "面額", "債券結算價格", "債券應收利息(NTD)", "債券市值 (NTD)", "權重(%)"],
+          [["US06423AAJ25", "JPM 8 3/4", "(USD)4,900,000", "114.72", "3,799", "10,000", "60.000%"]]),
+         (["ETF代號", "ETF名稱", "單位數", "金額", "權重(%)"],
+          [["TLTW US", "iShares TLT Premium Income+", "156,683", "107,195,568", "5.801%"]]),
+         (["權證代號", "權證名稱", "單位數", "權重(%)"], [["W1", "某權證", "10", "0.100%"]])])
+    monkeypatch.setattr(fhtrust, "get_bytes", lambda *a, **k: xlsx)
+    h = {x["stock_id"]: x for x in fhtrust.fetch_holdings("ETF25", "2026-12-21")["holdings"]}
+    assert h["TLTW US"]["shares"] == 156683 and h["TLTW US"]["weight"] == 5.801 and h["TLTW US"]["kind"] == "equity"
+    assert "看不懂的區段" in (out := capsys.readouterr().out) and "權證代號" in out

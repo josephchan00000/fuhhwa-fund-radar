@@ -36,7 +36,7 @@ _BBG2Y = {
     "HK": ".HK",                                           # 香港
     "SW": ".SW", "SE": ".SW",                              # 瑞士
     "IM": ".MI",                                           # 米蘭
-    "SM": ".MC",                                           # 馬德里
+    "SM": ".MC", "SQ": ".MC",                              # 馬德里（SQ＝連續交易系統；00423A 的 TEF、REP）
     "SS": ".ST",                                           # 斯德哥爾摩（彭博 SS＝瑞典）
     "NO": ".OL",                                           # 奧斯陸
     "DC": ".CO",                                           # 哥本哈根
@@ -46,11 +46,22 @@ _BBG2Y = {
     "PL": ".LS",                                           # 里斯本
     "ID": ".IR",                                           # 都柏林
     "AU": ".AX", "AT": ".AX",                              # 澳洲
+    "NZ": ".NZ",                                           # 紐西蘭
     "SP": ".SI",                                           # 新加坡
     "CN": ".TO", "CT": ".TO",                              # 加拿大（TSX）
 }
 
 _FOREIGN_RE = re.compile(r"^([A-Z0-9/.\-]+)\s+([A-Z][A-Z0-9])$")   # 交易所碼兩碼（陸股通 C1／C2 帶數字）
+
+
+def unknown_exch(sids) -> dict[str, int]:
+    """樣式是「代號 交易所碼」、碼卻不在表上的 → {碼: 幾檔}（印進 CI 日誌；沒有這一行時，西班牙、紐西蘭的持股一直沒有漲跌也沒人知道）。"""
+    out: dict[str, int] = {}
+    for s in sids:
+        m = _FOREIGN_RE.match(str(s or "").strip())
+        if m and to_yahoo(s) is None:
+            out[m.group(2)] = out.get(m.group(2), 0) + 1
+    return out
 
 
 def to_yahoo(sid: str) -> str | None:

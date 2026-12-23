@@ -359,7 +359,29 @@ def known_codes() -> set[str]:
     return out
 
 
-def save_gap(gaps: list[dict], sources_ok: bool) -> tuple[Path, bool]:
+OFFER_STALE_DAYS = 3        # 募集頁連續幾天沒抓到就在頁面上講
+
+
+def carry_offering(prev: dict, seen: dict, knowns: set[str], codes: set[str]) -> list[dict]:
+    """兩個募集頁這次都沒讀到名稱（被擋、改版）＝沒檢查，不是沒有新基金 → 沿用上一次的募集頁項目，
+    剔掉後來已登錄、已掛牌的。以前會寫成 0 檔，「已送件・審查中」整組跟著消失（2026-12-23）。"""
+    rows = [g for g in (prev.get("items") or []) + (prev.get("pipeline") or []) if g.get("kind") != "listed"]
+    ok = {g["name"] for g in offering_name_gaps([g.get("name") or "" for g in rows if not g.get("code")], seen, knowns)}
+    listed = set((seen.get("codes") or {}).keys())
+    return [g for g in rows if (g["code"] not in codes | listed if g.get("code") else g.get("name") in ok)]
+
+
+def offer_stale(doc: dict, today=None) -> str:
+    """募集頁多久沒抓到：超過 OFFER_STALE_DAYS 天回最後抓到的日期（YYYY-MM-DD），正常回空字串。"""
+    d = str(doc.get("offer_as_of") or "")[:10]
+    try:
+        age = ((today or clock.today_tw()) - date.fromisoformat(d)).days
+    except ValueError:
+        return ""
+    return d if age > OFFER_STALE_DAYS else ""
+
+
+def save_gap(gaps: list[dict], sources_ok: bool, offer_as_of: str | None = None) -> tuple[Path, bool]:
     """落 gap 檔。**來源整批不可達（sources_ok False）→ 一律不寫**（回 saved=False）。
 
     兩個都要擋，不是只擋覆寫（2026-08-10 實跑抓到）：
@@ -379,7 +401,8 @@ def save_gap(gaps: list[dict], sources_ok: bool) -> tuple[Path, bool]:
     pipeline = [g for g in gaps if g.get("stage") == "applied"]
     GAP_FP.write_text(json.dumps(
         {"as_of": clock.stamp_tw(), "count": len(items), "items": items,
-         "pipeline_n": len(pipeline), "pipeline": pipeline},
+         "pipeline_n": len(pipeline), "pipeline": pipeline,
+         "offer_as_of": offer_as_of or clock.stamp_tw()},            # 募集頁最後一次真的讀到的時間
         ensure_ascii=False, indent=1), encoding="utf-8")
     return GAP_FP, True
 

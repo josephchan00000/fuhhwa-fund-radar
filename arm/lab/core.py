@@ -354,12 +354,13 @@ def stk_sleeve(cal: list[str], tot, P=None, rf=None) -> dict:
     return {"sl": sl, "inpos": inpos, "swc": swc, "act": act, "a": P.cal[pk[0][0]], "b": P.cal[pk[-1][1]], "n": len(pk)}
 
 
-def boom_sleeve(cal: list[str], rf) -> dict | None:
+def boom_sleeve(cal: list[str], rf, doc: dict | None = None) -> dict | None:
     """新飆股（corespec BOOM_BOOK；VER 5＝N8 做法）的回測在 cal 上的每天報酬：引擎淨值的報酬（引擎的現金不算利息）
     ＋前一天收盤沒有投入的比例 × 現金利息。回測淨值＝data/lab/SX_CURVE_FILE（scripts/run_sx_curve.py）。
-    → {"r", "a": 第一天, "b": 最後一天, "x": 平均持股比例}；檔案沒有 → None。"""
+    → {"r", "a": 第一天, "b": 最後一天, "x": 平均持股比例}；檔案沒有 → None。
+    doc＝換一條淨值（算範圍用，tw-superstock-lab/scripts/run_n8_range.py）。"""
     try:
-        doc = json.loads((ROOT / "data" / "lab" / S.SX_CURVE_FILE).read_text(encoding="utf-8"))
+        doc = doc or json.loads((ROOT / "data" / "lab" / S.SX_CURVE_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     nav = dict(zip(doc["d"], doc["nav"]))

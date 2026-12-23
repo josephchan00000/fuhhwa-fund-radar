@@ -97,7 +97,7 @@ class Market:
     """逐日面板（日期 × 股票）。價格欄位為還原價；factor = 還原價 ÷ 原始價。"""
 
     def __init__(self, dates, stocks, open, high, low, close, factor=None, value=None, volume=None,
-                 locked_up=None, locked_down=None, disposed=None,
+                 locked_up=None, locked_down=None, disposed=None, unit=None,
                  index_level: pd.Series | None = None, index_tr: pd.Series | None = None):
         self.dates = pd.DatetimeIndex(dates)
         self.stocks = [str(s) for s in stocks]
@@ -110,6 +110,7 @@ class Market:
         self.lu = np.zeros(shape, bool) if locked_up is None else np.asarray(locked_up, dtype=bool)
         self.ld = np.zeros(shape, bool) if locked_down is None else np.asarray(locked_down, dtype=bool)
         self.dp = np.zeros(shape, bool) if disposed is None else np.asarray(disposed, dtype=bool)
+        self.unit = np.ones(shape) if unit is None else np.asarray(unit, dtype=float)      # 當時的股數 ÷ 現在單位的股數（配股、減資）；volume 是現在的單位
         # 20 日均成交值／均量（含當日；成交時用前一日的數字）
         self.av = pd.DataFrame(self.val).rolling(20, min_periods=1).mean().to_numpy(dtype=float)
         self.avv = pd.DataFrame(self.vol).rolling(20, min_periods=1).mean().to_numpy(dtype=float)
@@ -291,7 +292,7 @@ class Simulator:
         shares = target_value / raw
         adv = self._prev(m.avv, i, s)
         if _ok(adv) and cfg.max_adv < math.inf:
-            shares = min(shares, cfg.max_adv * adv)
+            shares = min(shares, cfg.max_adv * adv * float(m.unit[i, s]))      # 均量換回當天的股數
         # 現金上限（含手續費；最低手續費時逐張往下減）
         rate = costs.commission * costs.discount * costs.scale
         shares = self._lots(min(shares, self.cash / (raw * (1 + rate))))

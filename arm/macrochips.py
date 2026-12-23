@@ -79,7 +79,8 @@ def _norm_yield(v: float) -> float:
 # 05:08 收盤班沒跑到時，錯值就這樣一路進報告。修法＝盤中 bar 一律不收、並把先前誤收的同日值剔除
 # （見 fetch()）；收盤後的班次才寫入當日值。期貨／外匯（油、金、美元、台幣）近 24 小時交易、
 # 溫度計本來就顯示最新價，不在此列。
-_CLOSE_ONLY = {"sox", "tsm_adr", "vix"}
+# 美債 10 年期（^TNX）2026-12-23 補進來：12/10、12/14、12/15 晚上存的盤中值和收盤差 2～3bp，05:08 那班沒跑晨報就會照抄。
+_CLOSE_ONLY = {"sox", "tsm_adr", "vix", "us10y"}
 _OPEN_BAR: dict[str, str] = {}        # {Yahoo 代碼: 盤中未收盤 bar 的 ISO 日}——fetch() 據以剔除舊值
 
 # 期貨最新一天「不一定是結算價」（2026-11-20 使用者回「提醒照最新價、數字寫結算」；2026-11-23 回「好」改成一律標）。
@@ -180,12 +181,13 @@ def _yahoo_series(sym: str, norm=None, close_only: bool = False) -> dict[str, fl
         closes = res["indicators"]["quote"][0]["close"]
     except Exception:
         return {}
-    from datetime import datetime, timezone
     import time
+    from .clock import bar_day
+    day = bar_day(res.get("meta") or {}, 0)
     open_st = _open_session_start(res.get("meta") or {}, time.time()) if close_only else None
     out: dict[str, float] = {}
     for t, c in zip(ts, closes):
-        iso = datetime.fromtimestamp(t, timezone.utc).date().isoformat()
+        iso = day(t).isoformat()
         if open_st is not None and t >= open_st:          # 盤中 bar：不是收盤值，不收
             _OPEN_BAR[sym] = iso
             continue
@@ -571,11 +573,20 @@ def load() -> dict | None:
         return None
 
 
+def _weekday(iso: str) -> bool:
+    """平日才算一天。外匯、期貨的週日晚盤 Yahoo 會標成週日那一天（12/20 布蘭特 87.8），存進去「近 5 日」就少看一天、
+    週一的漲跌也變成和週日比（12/21 布蘭特 +3.20%，實際對週五 +0.66%）；2026-12-23 起一律不收。"""
+    try:
+        return date.fromisoformat(iso[:10]).weekday() < 5
+    except ValueError:
+        return False
+
+
 def _merge(old: dict[str, float], new: dict[str, float]) -> dict[str, float]:
     """序列合併：新值（官方）覆蓋同日舊值（種子），整段抓不到＝保留舊序列；
-    只留最近 _KEEP 筆。值為 None 一律不寫入（絕不洗空）。"""
-    s = {k: v for k, v in (old or {}).items() if v is not None}
-    s.update({k: v for k, v in (new or {}).items() if v is not None})
+    只留最近 _KEEP 筆。值為 None 一律不寫入（絕不洗空）；週末那一筆不收（以前存過的也清掉）。"""
+    s = {k: v for k, v in (old or {}).items() if v is not None and _weekday(k)}
+    s.update({k: v for k, v in (new or {}).items() if v is not None and _weekday(k)})
     return dict(sorted(s.items())[-_KEEP:])
 
 
@@ -714,7 +725,7 @@ def save(doc: dict) -> None:
 
 def _sorted_items(doc: dict | None, key: str) -> list[tuple[str, float]]:
     s = ((doc or {}).get("series") or {}).get(key) or {}
-    return sorted((k, v) for k, v in s.items() if v is not None)
+    return sorted((k, v) for k, v in s.items() if v is not None and _weekday(k))
 
 def latest(doc: dict | None, key: str) -> tuple[str, float] | None:
     items = _sorted_items(doc, key)

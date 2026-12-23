@@ -433,3 +433,16 @@ def test_market_flags_futures_roll_not_flagged():
     with _m.patch.object(usnews, "_load_chips", lambda: chips):
         txt = usnews.market_anchor("macro", date(2026, 11, 27))
     assert "⚠ 換月中" in txt and "結算價" in txt and "⚑" not in txt.split("換月中")[0].splitlines()[-1]
+
+
+def test_thermometer_badge_does_not_fire_over_the_lunar_new_year():
+    """2027 春節休市 2/4～2/10（證交所公告前用辦公日曆）：2/3 的收盤到 2/11 早上都還是最新的，不能整片掛「過期」。"""
+    from datetime import date
+    from arm import fund_dashboard as fd
+    closed = {date(2027, 2, d) for d in (4, 5, 8, 9, 10)}
+    old, fd._tw_closed_days = fd._tw_closed_days, lambda: frozenset(closed)
+    try:
+        assert fd._md_stale_badge("2027-02-03", date(2027, 2, 11)) == ""
+        assert "過期" in fd._md_stale_badge("2027-02-03", date(2027, 2, 16))
+    finally:
+        fd._tw_closed_days = old

@@ -463,14 +463,15 @@ def _new_etf_chip() -> str:
       · 申請中（審查未過）在資料層就進 pipeline 欄、不在 items——**不進本警示章**，
         但自 2026-08-28 起於「即將登場」區以「已送件・審查中」精簡列展示（純展示、
         不登錄不逼補，見 _applied_row）。
-    無缺口／無檔＝不顯示。"""
+    募集頁連續幾天沒讀到＝沿用舊名單，另掛一顆說明停在哪一天。無缺口／無檔＝不顯示。"""
     doc = etfdiscover.load_gap()
     items = doc.get("items") or []
-    if not items:
-        return ""
+    parts = []
+    old = etfdiscover.offer_stale(doc)
+    if old:
+        parts.append(f'<span class="chip fresh warn"><b>新基金募集頁</b>　⚠ {int(old[5:7])}/{int(old[8:10])} 之後沒抓到</span>')
     listed = [i for i in items if i.get("kind") == "listed"]
     offering = [i for i in items if i.get("kind") != "listed"]
-    parts = []
     if listed:
         names = "、".join(
             _esc(" ".join(x for x in (i.get("code"), i.get("name")) if x)) or "？"
@@ -981,28 +982,15 @@ def _md_delta(v: float | None, digits: int, unit: str = "", bp: bool = False) ->
 _MD_STALE_SESSIONS = 2      # 資料日落後超過 N 個交易日 → 視為過期、掛 ⚠ 章
 
 
-def _trading_days_between(d_iso: str, today: date) -> int | None:
-    """兩個日期間的平日數（粗略交易日，不扣國定假日——寧可少報過期，不誤掛警示）。"""
-    try:
-        d = date.fromisoformat(d_iso)
-    except (ValueError, TypeError):
-        return None
-    n, cur = 0, d
-    while cur < today:
-        cur += timedelta(days=1)
-        if cur.weekday() < 5:
-            n += 1
-    return n
-
-
 def _md_stale_badge(d_iso: str, today: date | None = None) -> str:
     """資料日過期警示章。
 
     為什麼需要（2026-07-29 使用者回報「外資淨空單數字是錯的」的真正教訓）：
     合併鐵則「抓不到就保留舊序列」保護了資料不被洗空，但儀表板把最後一點當最新值渲染、
     沒有任何過期提示 —— 外資台指期淨部位自 7/23 起停更，卻連續 6 天以現值姿態上線，
-    只有 CI 日誌一行「不可得」。這一章把靜默凍結變成看得見的紅字。"""
-    n = _trading_days_between(d_iso, today or clock.today_tw())
+    只有 CI 日誌一行「不可得」。這一章把靜默凍結變成看得見的紅字。
+    落後幾天只算台股交易日（`_trade_age`；2026-12-23 以前只扣週末，2027 春節那幾天早上會整片誤掛）。"""
+    n = _trade_age(d_iso, today)
     if n is None or n <= _MD_STALE_SESSIONS:
         return ""
     tip = (f"此指標官方資料日為 {d_iso}，已落後約 {n} 個交易日未更新"
@@ -1340,13 +1328,16 @@ def _ret_cell(i: dict, k: str) -> str:
     bd, bp = str(base).split("=", 1)
     last_d = i.get("perf_asof") or "最新"
     last_px = i.get("close_px")
-    last_px_s = f"{last_px:g}" if isinstance(last_px, (int, float)) else "—"
+    last_px_s = f"{last_px:g}" if isinstance(last_px, (int, float)) and last_d == (i.get("as_of") or last_d) else "—"
     period = "近一週" if k == "ret_1w" else "近一月"
     dv = i.get(f"{k}_div")                       # 區間內加回的除息（總報酬口徑，arm/etfwatch 記錄）
     dv_tip = f"（含區間內除息 {dv:g} 加回）" if isinstance(dv, (int, float)) and dv else ""
     dv_note = f"＋息{dv:g}" if isinstance(dv, (int, float)) and dv else ""
     tip = f"{period}＝最新 {last_d} 收 {last_px_s}{dv_note} ÷ 基準 {bd} 收 {bp} − 1{dv_tip}"
     md = bd[5:].replace("-", "/") if len(bd) >= 10 else bd
+    if str(i.get("perf_asof") or "9") < str(i.get("as_of") or ""):      # 報酬只算到比收盤價早的那天：這一格自己講（表頭寫的是最新那天）
+        span += (f'<span class="mdstale" title="報酬只算到 {_esc(last_d)}，收盤價是 {_esc(i["as_of"])} 的">'
+                 f'⚠ 截至 {int(last_d[5:7])}/{int(last_d[8:10])}</span>')
     return (f'{span}<div class="rbase" title="{_esc(tip)}">起算 {_esc(md)} 收 {_esc(bp)}'
             f'{_esc(dv_note)}</div>')
 
@@ -1437,6 +1428,9 @@ def _eh_verify_chip(vf: dict) -> list:
         return ["hvok", "🟢 構成相符",
                 f"與 {other} 構成交叉驗證：前十大重合 {hit}/{n}"
                 "（副源為月度基準，權重時點不同不予比對）"]
+    if st == "weak" and other != "yahoo":
+        return ["hvone", "未能驗證", f"另一來源（{other}）的持股清單和主來源對不起來（前十大重合 {hit}/{n}）"
+                "——快照日或代號寫法不同，本次未能交叉驗證"]
     if st == "weak":
         return ["hvone", "副源過舊・未能驗證",
                 f"副源（{other}）持股為月度基準、與每日快照構成重合僅 {hit}/{n}"

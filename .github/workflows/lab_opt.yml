@@ -45,6 +45,9 @@ jobs:
       - name: 飆股前瞻記錄：今年的規則（平常秒退；每年 1 月第一次才補股價、找規則）
         run: timeout 3600 python3 scripts/run_sxlive_rules.py --auto --refresh-min 40 || echo "::warning::飆股前瞻記錄的年度規則沒有找成——下週一再試；1/20 之後 pytest 會紅"
 
+      - name: 溫度計「過去讀數這樣的時候」：跨年重跑（平常秒退；2026-12-22 加，原本要人記得）
+        run: timeout 900 python3 scripts/run_thermo.py --auto || echo "::warning::溫度計跨年重跑沒成功——下週一再試；1/20 之後 pytest 會紅"
+
       - name: commit 結果（進 main）
         run: |
           git config user.name "josephchan00000"
@@ -52,6 +55,7 @@ jobs:
           git add -f data/lab/opt_research.json 2>/dev/null || true
           git add -f data/lab/opt_shadow.json 2>/dev/null || true     # 分開 add：缺檔時不連累上一行
           git add -f data/lab/sxlive_rules.json 2>/dev/null || true   # 飆股前瞻記錄的年度規則（平常沒變）
+          git add -f data/lab/thermo_research.json 2>/dev/null || true  # 溫度計的跨年重跑（平常沒變）
           for d in v3px v3me_tw v3me_tp v3div v3eps v3isq rev v3_tr.json; do   # 1 月補的長歷史股價（平常沒變）
             git add -f "data/lab/$d" 2>/dev/null || true
           done
@@ -59,7 +63,7 @@ jobs:
           for i in 1 2 3; do
             git push origin HEAD:main && exit 0
             echo "push 被拒（第 $i 次），rebase 後重試…"
-            git pull --rebase -X theirs origin main || git rebase --abort || true
+            git pull --rebase --autostash -X theirs origin main || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 連續失敗——本週改良結果未入 main"; exit 1

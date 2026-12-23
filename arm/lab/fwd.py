@@ -18,6 +18,27 @@ ROW = ("sh", "e0", "e1", "ea", "e1o", "cap")         # est_rows_* 回傳的每�
 
 # ── 分析師預估 ────────────────────────────────────────────────────────────
 
+_FY: dict = {}
+
+
+def fy_of(recs: dict) -> int | None:
+    """Yahoo 的「本年度」多數公司是哪一年：跟著公司公布年報才換，1～3 月多半還是去年。"""
+    from collections import Counter
+    c = Counter(e[:4] for r in recs.values() if (e := str(((r or {}).get("y0") or {}).get("end") or ""))[5:7] == "12")
+    return int(c.most_common(1)[0][0]) if c else None
+
+
+def year_words(tw: bool, today=None) -> tuple[str, str]:
+    """頁面上那兩個年度怎麼叫：和今天同一年＝（今年、明年）；過了年公司還沒公布年報＝寫年份（2026 年、2027 年）。"""
+    from ..clock import today_tw
+    from . import store
+    if tw not in _FY:
+        doc = store.read_json("fcst/yahoo.json", {}) if tw else store.read("fwd", "us")
+        _FY[tw] = fy_of((doc or {}).get("s") or {})
+    y, now = _FY[tw], (today or today_tw()).year
+    return (f"{y} 年", f"{y + 1} 年") if y and y == now - 1 else ("今年", "明年")
+
+
 def pick_fx(fc: str | None, fx: dict, px: float | None, e0: float | None, e1: float | None) -> float | None:
     """美股預估的幣別（第 11.2 節）：財報幣別是美元 → 1；不是 → 股價 ÷（預估 × 匯率）落在 EST_PE_RANGE 就換匯，
     否則當作預估已經是美元（例：台積電 ADR 財報幣別標新台幣、預估卻是每 ADR 美元）。

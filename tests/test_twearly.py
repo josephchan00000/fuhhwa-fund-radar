@@ -43,6 +43,7 @@ def test_run_resumes_and_records_month_end(monkeypatch, tmp_path):
         return ({f"{1000 + k}": [10.0 + k, 0.1] for k in range(120)}, "ok") if d != "2004-03-01" else (None, "nodata")
     monkeypatch.setattr(E, "fetch_tw", ftw)
     monkeypatch.setattr(E, "fetch_tw_shares", lambda d: ({"1000": 5_000_000}, "ok"))
+    monkeypatch.setattr(E, "fetch_div", lambda m, y: None)
     st = E.run(mkts=("tw",))
     assert st["tw"] == {"ok": 3, "miss": 1, "err": 0, "left": 0}         # 2/26、2/27、3/2；3/1 查無＝休市
     doc = store.read(E.KIND, "tw-2004")

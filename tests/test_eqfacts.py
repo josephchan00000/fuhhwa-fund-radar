@@ -165,21 +165,13 @@ def test_ver4_stock_dividend_adjusts_per_share(monkeypatch):
     assert v0["bvps"] == 26.52 and "adj" not in v0
 
 
-def test_ver4_stock_events_sources(monkeypatch):
-    """配股率：櫃買用每千股配股數；證交所有現金股利用參考價；沒有現金股利用除權前後股數比；只配息不算。"""
-    from arm.lab import eqfacts as E
-    tw = {"7730": [["2026-08-28", "7730", 9.761907, "權息", 185.0, 175.23]],
-          "4958": [["2026-06-08", "4958", 3.42, "權息", 504.0, 500.57]],
-          "1111": [["2026-07-01", "1111", 10.0, "權", 110.0, 100.0]]}
-    tp = {"6870": [["2026-07-21", "6870", 319.5, 264.09, 3.21161109, 197.63285303]]}
-    cash = {("4958", "2026-06-08"): 3.42}
-    monkeypatch.setitem(E._EXR, "t", (tw, tp, cash))
-    mo = [{"ym": "2026-08", "sh": 36797}, {"ym": "2026-09", "sh": 36797}, {"ym": "2026-10", "sh": 38637}]
-    assert E.stock_events("7730", mo) == [["2026-08-28", round(38637 / 36797, 6), "除權前後股數比"]]
-    assert E.stock_events("7730", []) == [["2026-08-28", None, "查不到配股率，不調整"]]
-    assert E.stock_events("4958", mo) == []                                     # 只配息（參考價進位誤差）
-    assert E.stock_events("1111", mo) == [["2026-07-01", 1.1, "證交所參考價"]]
-    assert E.stock_events("6870", mo) == [["2026-07-21", round(1.19763285303, 6), "櫃買每千股配股數"]]
+def test_ver6_stock_events_from_official_details(monkeypatch):
+    """配股率一律看官方明細的每千股配股數；只有現金增資、配不到 0.2% 的不算；明細還沒抓到＝標明、不調整。"""
+    from arm.lab import eqfacts as E, packtest as PT
+    monkeypatch.setattr(PT, "share_events", lambda: {"7730": [("2026-08-28", 0.947, 1 / 1.05)], "6225": [("2026-08-18", 0.7, 1.0)],
+                                                     "1111": [("2026-07-01", 0.9, None), ("2026-08-01", 0.99, 1 / 1.001)]})
+    assert E.stock_events("7730") == [["2026-08-28", 1.05, "每千股配股數"]] and E.stock_events("6225") == [] == E.stock_events("2330")
+    assert E.stock_events("1111") == [["2026-07-01", None, "官方明細還沒抓到，不調整"]]
 
 
 def test_ver5_eps_only_after_publication():

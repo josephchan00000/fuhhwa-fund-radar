@@ -258,13 +258,16 @@ def test_calibration_lines_text():
 
 def test_research_file_covers_markets_and_is_this_year():
     """研究檔（scripts/run_thermo.py）：五個市場、三支溫度計；投票的訊號都在訊號研究檔裡；
-    今天的票數用今年 1 月 1 日那一次的統計——跨年了還沒重跑就紅（重跑 TZ=Asia/Taipei python3 scripts/run_thermo.py）。"""
+    今天的票數用今年 1 月 1 日那一次的統計——跨年由 lab_opt.yml 每週一自動重跑，1/20 還沒換就紅
+    （手動重跑 TZ=Asia/Taipei python3 scripts/run_thermo.py）。"""
     from arm import clock
     R = TC.load()
     assert R and R["ver"] >= S.CAL_VER and set(R["mk"]) == set(S.MARKETS)
     ids = {r["id"] for r in G.research_rows()}
+    now = clock.today_tw()
+    ok = {f"{now.year}-01-01"} | ({f"{now.year - 1}-01-01"} if now.timetuple().tm_yday <= 20 else set())
     for mk, M in R["mk"].items():
-        assert M["cut"] == f"{clock.today_tw().year}-01-01", "跨年了：重跑 scripts/run_thermo.py"
+        assert M["cut"] in ok, "跨年了：重跑 scripts/run_thermo.py"
         assert set(M["hz"]) == set(S.THERMO_H) and M["votes"] and set(M["votes"]) <= ids
         for k, h in M["hz"].items():
             assert h["H"] == S.THERMO_H[k] and len(h["wk"]) == len(h["u"]) == len(h["w"]) == S.CAL_RANK_W + 1

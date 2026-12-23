@@ -16,6 +16,7 @@ import math
 import re
 from datetime import date
 
+from . import boomrange as BR
 from . import corespec as S
 from . import ussxspec as QX
 
@@ -820,7 +821,9 @@ def expect_html(mk: str, sc: dict) -> str:
              ("運氣好（10 次裡最好那次）", _pc(q[2]), f"一直抱著 {_pc(hq[2])}"), ("一年後虧錢的機會", _ab(p["loss"]), f"一直抱著 {_ab(h['loss'])}")]
     dist = "".join(f'<div><div class="plnkl">{a}</div><div class="plnkv">{b}</div><div class="plnkr">{c}</div></div>' for a, b, c in cells)
     ch = s["chart"]
-    return ('<h4 class="plnh">照做一年會怎樣<span>從過去每一天開始算，往後 12 個月</span></h4>'
+    G = BR.txt("plan") if mk == "tw" and s["key"] == "plan" else None
+    sub = "從過去每一天開始算，往後 12 個月" + (f'；用算 {G["n"]} 次、報酬排中間的那一次' if G else "")
+    return (f'<h4 class="plnh">照做一年會怎樣<span>{sub}</span></h4>'
             f'<div class="plndist">{dist}</div>{chart(ch, 960, 250, 12, "plnchd")}{chart(ch, 360, 190, 12, "plnchm")}'
             '<div class="plnlg"><span><i></i>照計畫做</span><span><i class="plnlgh"></i>一直抱著</span>'
             '<span><i class="plnlgc"></i>機動放現金的期間</span></div>')
@@ -969,14 +972,14 @@ def _qm_care(mk: str, qm: dict | None) -> list[str]:
 
 
 def _boom_perf(s: dict) -> str:
-    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做每年賺 43.3%（同一段大盤 27.4%），最慘時跌 46%。」"""
-    bm = (s or {}).get("boom") or {}
-    if bm.get("cagr") is None:
+    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做一年大約 29～48%（同一段大盤 27.4%），最慘時大約跌 49%。」"""
+    bm, G = (s or {}).get("boom") or {}, BR.txt()
+    if bm.get("cagr") is None or not G:
         return "。"
     h = bm.get("hold") or {}
-    return (f'；{yr0(bm["a"])} 年起照做每年賺 {_pc(bm["cagr"], 1, False)}'
+    return (f'；{yr0(bm["a"])} 年起照做一年大約 {G["yr"]}'
             + (f'（同一段大盤 {_pc(h["cagr"], 1, False)}）' if h.get("cagr") is not None else "")
-            + f'，最慘時跌 {_ab(bm["mdd"])}。')
+            + f'，最慘時大約跌 {G["mdd"]}。')
 
 
 def details_html(mk: str, sc: dict, fw: dict | None, qm: dict | None = None) -> str:
@@ -1050,25 +1053,26 @@ def details_html(mk: str, sc: dict, fw: dict | None, qm: dict | None = None) -> 
                    + "".join(rows) + '</table></div><p class="plnnote">「一樣多的錢一直拿著」＝平均拿的部位跟計畫一樣，但不管警訊、一直拿著。'
                    '計畫要比它多，才代表賣掉和買回的時間點真的有用。前一半、後一半、最近 10 年各自從 100 萬算起。</p></details>')
     fw = fw or {}
+    G = BR.txt("plan") if mk == "tw" and s["key"] == "plan" else None
     left = f"已記錄 {fw.get('n', 0)} 個交易日" if fw.get("n") else "還沒有紀錄"
     nxt = fw.get("next")
     out.append('<details class="plnd"><summary>上線後怎麼檢查</summary>'
                f'<p>{_e(_md(S.LIVE_START))} 起每天記下：計畫該拿多少、三個警訊的分數、機動放了哪些策略（{left}）。'
                f'滿 {"、".join(str(c) for c in S.CHECKS)} 個交易日時，各跟過去同樣長度的期間比一次：照做比一直抱著多賺還是少賺，'
-               '如果落在過去最差的兩成就標出來。每天也會看照做的跌幅有沒有比過去最慘的一次'
-               f'（{_ab(s["plan"]["mdd"])}）還深。' + (f"下一次比是第 {nxt} 個交易日。" if nxt else "")
+               '如果落在過去最差的兩成就標出來。每天也會看照做的跌幅有沒有比過去最慘的'
+               + (f'還深（算 {G["n"]} 次，十次裡有一次會跌超過 {_ab(G["deep"])}）。' if G else f'一次（{_ab(s["plan"]["mdd"])}）還深。') + (f"下一次比是第 {nxt} 個交易日。" if nxt else "")
                + (f"台股機動的實際報酬，之後會用各策略和{BOOM_NAME}自己的每一筆交易重算。" if mk == "tw" else "")
                + '有狀況會標在這裡，不會自動停掉，要不要停由你決定。</p>' + (_qm_check(qm) if qmo else "") + '</details>')
     care = []
     if mk == "tw":
         care += [f'{BOOM_NAME}（每年只用之前的資料重找條件）沒有過事前定好的標準，2019 年起只有 7 年半、大多是多頭；'
-                 '它自己那本帳最慘時跌了將近一半。真正的考驗是 2026/10/30 起每週的紀錄。',
+                 '它自己那本帳最慘時大約跌一半。真正的考驗是 2026/10/30 起每週的紀錄。',
                  '回測裡個股策略那一半只有財報驚喜（大型股）：照現在三條策略平均只用到 59% 的位子打了折（其餘算現金）；'
                  '臺灣50 提前卡位 2024 年底、長線投信動能 2025 年才有紀錄。這些都是看過成績才挑的。',
                  f'長抱只留 {pct0(core_w(mk))}：警訊錯的時候（賣早了）少賺的比七成長抱時多很多。例如 2021/6～2022/1 那一次大盤又漲了 5.6%，'
                  f'七成長抱、機動也買大盤時整個帳戶少賺 1.7%，長抱 {pct0(core_w(mk))} 時同一段約少賺 {1.66 * sat_w(mk) / 0.30:.1f}%。',
                  '財報驚喜的帳 2026/10/23 修正過：年報那一期和第一季那一期每年重疊約一個月，之前同一筆錢算了兩次報酬；'
-                 '修正後它自己的年化從 49.5% 變 30.4%。',
+                 '當時它自己的年化從 49.5% 修正成 30.4%。',
                  '換現金賺到的多半在大跌的年份（台股 2008 年那一次最多）；平常的年份跟一直抱著差不多。',
                  f'機動分成很多檔：100 萬的帳戶{BOOM_NAME}每檔約 5 萬、個股策略每檔約 1～3 萬，高價股要買零股。']
         if s["plan"].get("ex_best") is not None:

@@ -1,0 +1,27 @@
+name: 程式併進 main 就重建網頁
+# 建頁的流程都只看新聞與資料檔，程式（arm/**）併進 main 不會重建，網頁停在合併前那一次，要靠人記得手動觸發
+# （2026-12-09 使用者：「你本來的有上了嗎我看網頁排版還沒更新」；wiki/ops/deploy.md）。2026-12-23 起自動。
+# CI 自己的 commit 用 GITHUB_TOKEN 推，不會觸發這裡（不會連環跑）。
+on:
+  push:
+    branches: [main]
+    paths: ['arm/**', 'scripts/gen_fund_dashboard.py', 'scripts/daily_fund.sh']
+permissions:
+  contents: read
+  actions: write
+jobs:
+  kick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WF: repos/${{ github.repository }}/actions/workflows/daily.yml
+    steps:
+      - name: 觸發 daily.yml（已經有一輪在排隊就不重複——它開始時會拿最新的 main）
+        run: |
+          N=0
+          for s in queued pending waiting; do
+            N=$((N + $(gh api "$WF/runs?event=workflow_dispatch&status=$s&per_page=1" --jq .total_count)))
+          done
+          if [ "$N" -gt 0 ]; then echo "已有 $N 輪在排隊，不重複觸發"; exit 0; fi
+          gh api -X POST "$WF/dispatches" -f ref=main -f 'inputs[pages]=true' && echo "已觸發 daily.yml（只重建網頁）"

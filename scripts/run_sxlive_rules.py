@@ -36,15 +36,15 @@ def last_td(y: int) -> str:
 
 def coverage(y: int) -> tuple[bool, str]:
     """長歷史股價夠不夠找 y 年的規則（加權指數與幾乎所有股票都到 y−1 年最後一個交易日）。"""
-    from arm.lab.v3data import stock
+    from arm.lab import v3data
     target = last_td(y - 1)
-    tw = (store.read("v3px", "TWII") or {}).get("t") or []
-    if not tw or tw[-1] < target:
-        return False, f"加權指數只到 {tw[-1] if tw else '—'}，要到 {target}"
+    tw = max(v3data.twii(), default="")
+    if tw < target:
+        return False, f"加權指數只到 {tw or '—'}，要到 {target}"
     lo = (date.fromisoformat(target) - timedelta(days=40)).isoformat()
     act = ok = 0
     for c in store.dates("v3px"):
-        if not stock(c):
+        if not v3data.stock(c):
             continue
         t = (store.read("v3px", c) or {}).get("t") or []
         if not t or t[-1] < lo:
@@ -61,7 +61,8 @@ def mine(y: int) -> dict:
     import run_w7 as W                                  # noqa: E402 —— 要 numpy、pandas
     t0 = time.time()
     rows = W.samples()
-    cal = [d for d in (store.read("v3px", "TWII") or {}).get("t") or [] if d >= "2013-01-01"]
+    from arm.lab import trades, v3data
+    cal = [d for d in trades.twdays() if "2013-01-01" <= d <= v3data.px_last()]      # 和 bt3d.Panel 同一份日曆
     W.G.update(rows=rows, ix={d: i for i, d in enumerate(cal)}, cal=cal)
     out = {"src": "scripts/run_sxlive_rules.py", "made": clock.today_tw().isoformat(), "data_last": cal[-1]}
     for lab in S.RULE_BOOKS:

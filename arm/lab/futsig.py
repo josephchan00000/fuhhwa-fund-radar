@@ -47,6 +47,7 @@ def contract_for(d: str, contracts) -> str | None:
 
 def weights(dprev: str) -> dict[str, float]:
     """前一個交易日收盤時，上市普通股（4 碼、非 0 開頭）占加權指數的比重：最近一個月底的發行股數 × 前一天收盤。"""
+    # shortcut: 月底之後才除權的，股數還是舊的、股價已經是新的，那檔的比重偏低（緯穎 2026-09 只剩三分之一）；futspec 寫死這個算法，不能事後改。升級：2027 年 6 月除權季以前開新版規格，用 packtest.issued_now。
     ms = store.dates(TAIEX_REF_SHARES)
     use = [m for m in ms if m <= dprev[:7]] or ms
     if not use:

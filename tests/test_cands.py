@@ -5,7 +5,6 @@
 ③ 指數型外掛和內建策略同一套算法（同樣的規則算出一模一樣的成績）；用到未來資料的程式會被抓到。
 ④ 台股個股：截面板、判定。⑤ 放進計畫試算的三條、試用紀錄只增不改。"""
 import json
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -463,6 +462,171 @@ def test_trial_record_does_not_depend_on_the_last_day(cand_pkg):
             box.update({c: v[:T] for c, v in box.items() if isinstance(v, list) and len(v) == N})
         got = R.tw_live_daily(it, mod, P, object())
         assert max(got) == P.cal[-1] and all(v == pytest.approx(full[d], abs=1e-12) for d, v in got.items()), T
+
+
+def test_dividends_count_in_the_trial_record_and_shown_prices_do_not_move():
+    """試用紀錄、前瞻帳戶用含息價（同回測、同對照的報酬指數）；當時價那一份不能被改到；大比例配股已換算過的不再乘一次。"""
+    from arm.lab import bt3d
+    P = _tw_panel(120)
+    c = P.codes[0]
+    d, i = P.cal[60], 60
+    raw = list(P.s[c]["c"])
+    Q = bt3d.tr_panel(P, {c: [(d, 0.95, 0.95)], P.codes[1]: [("2000-01-01", 0.5, 0.5)]})
+    assert P.s[c]["c"] == raw and Q.s[P.codes[1]] is P.s[P.codes[1]]                    # 原本的不動、期間外的除息不影響
+    r = lambda X: X.s[c]["c"][i] / X.s[c]["c"][i - 1]
+    assert r(Q) == pytest.approx(r(P) / 0.95) and Q.s[c]["c"][i:] == raw[i:]
+    assert Q.s[c]["o"][i] / Q.s[c]["c"][i] == pytest.approx(P.s[c]["o"][i] / P.s[c]["c"][i]) and Q.cap is P.cap
+    P.basis = {c: [2.0] * 60 + [1.0] * 60}                                              # 除權那天已經被當成分割換算過
+    assert bt3d.tr_panel(P, {c: [(d, 0.5, None)]}).s[c]["c"] == raw
+
+
+def test_share_unit_changes_are_not_returns():
+    """減資停牌後恢復買賣（競國 12/18 +43%、富采 11/16 +54%）是股數變了，不是漲。真的漲跌與一般停牌不動。"""
+    from arm.lab import bt3d
+    c = [10.0, 10.1, 10.0, None, None, None, None, 15.0, 15.2, 15.1, 15.3, 15.0]
+    h, l = [None if x is None else x * 1.02 for x in c], [None if x is None else x * 0.98 for x in c]   # noqa: E741
+    G = bt3d._unit_jumps(h, l, c)
+    assert G[7:] == [1.0] * 5 and abs(c[7] / (c[2] * G[2]) - 1) < 0.02 and G[0] == G[2]
+    assert bt3d._unit_jumps(h, l, [x and (10.5 if x > 14 else x) for x in c]) is None            # 停牌後只漲 5%：真的漲
+    assert bt3d._unit_jumps(h, l, c, None, 8) is None and bt3d._unit_jumps(h, l, c, None, 7) == G  # 官方表已經看過那天、上面沒有＝真的漲跌（冷門股好幾天沒成交）
+    d = [10.0, 13.0, 13.1]                                                                   # 沒停牌的大漲（剛上市沒有漲跌限制）：不動
+    assert bt3d._unit_jumps(d, d, d) is None
+
+
+def test_missing_official_files_are_not_a_halt():
+    """官方收盤檔缺三天（2026-07-29～31 有過）：那幾天照跌停一路跌下來是真的跌，不能當成減資。"""
+    from arm.lab import bt3d
+    c = [10.0, 10.0, None, None, None, 8.2, 8.1]
+    assert bt3d._unit_jumps(c, c, c, [True] * 7) and bt3d._unit_jumps(c, c, c, [True, True, False, False, False, True, True]) is None
+
+
+def _conv(cal, raw, ev=(), sh=()):
+    from arm.lab import packtest as PT
+    return PT._conv(type("D", (), {"cal": cal})(), "X", {"c": raw}, list(ev), list(sh))
+
+
+def test_official_reference_price_converts_capital_reductions(tmp_path, monkeypatch):
+    """減資、變更面額照官方恢復買賣參考價換算：益航 10/05 5.91 → 參考價 7.06 → 收 6.45 是 −8.6%，不是 +9.1%。停牌前收盤對不上的不用。"""
+    from arm.lab import packtest as PT, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.91, 7.06, 0, "彌補虧損"]]})
+    U = PT.units()
+    assert U["2601"] == [("2026-10-05", 7.06 / 5.91, 5.91)]
+    cal = ["2026-09-18", "2026-09-21", "2026-09-22", "2026-09-23", "2026-10-02", "2026-10-05", "2026-10-06"]
+    raw, m = [5.8, 5.9, 5.91, None, None, 6.45, 6.5], 7.06 / 5.91
+    N = _conv(cal, raw, U["2601"])
+    assert N.K == N.A == N.B == pytest.approx([m] * 5 + [1.0] * 2) and N.ev == [("2026-10-05", m, False)] and N.shr == {}
+    assert raw[5] / (raw[2] * N.K[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
+    assert _conv(cal, [x and x * 1.05 for x in raw], U["2601"]).K is None                      # 停牌前收盤對不上
+    assert _conv(cal[:5], raw[:5], U["2601"]).K is None                                       # 還沒恢復買賣
+
+
+def test_share_dividends_convert_and_rights_issues_do_not():
+    """配股：除權日以前的成交價換成現在的股數單位，倍數＝官方明細；只有現金增資（倍數 1）、明細還沒抓到（None）不換算。融資餘額那一份（B）不含配股。"""
+    from datetime import date, timedelta
+    cal = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(40)]
+    raw = [100.0] * 30 + [80.0] * 10
+    N = _conv(cal, raw, sh=[(cal[30], 0.79, 0.8)])
+    assert N.K == pytest.approx([0.8] * 30 + [1.0] * 10) and N.B == [1.0] * 40 and N.shr == {cal[30]: 0.8} and N.ev == [(cal[30], 0.8, True)]
+    assert [x * k for x, k in zip(raw, N.K)] == pytest.approx([80.0] * 40)
+    assert _conv(cal, raw, sh=[(cal[30], 0.79, 1.0)]).K is None is _conv(cal, raw, sh=[(cal[30], 0.79, None)]).K
+    both = _conv(cal, [100.0] * 20 + [None] * 5 + [200.0] * 5 + [160.0] * 10, [(cal[25], 2.0, 100.0)], [(cal[30], 0.79, 0.8)])
+    assert both.K == pytest.approx([1.6] * 25 + [0.8] * 5 + [1.0] * 10) and both.B == pytest.approx([2.0] * 25 + [1.0] * 15)
+    assert _conv(cal, [100.0] * 20 + [250.0] * 20).K == pytest.approx([2.5] * 20 + [1.0] * 20)                     # 官方表上沒有的 1.8 倍以上跳動：照跳動換算
+
+
+def test_share_dividend_ratio_comes_from_the_official_detail(tmp_path, monkeypatch):
+    """上市的配股在除權息明細那一張（stkdiv.json）、上櫃的在計算結果表自己的欄位；還沒抓到明細＝None（才用量的）。每班只補還沒有的。"""
+    from arm.lab import collect, market, packtest as PT, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    F = ["股票代號", "股票名稱", "(每股配發現金股利)除息", "(增資配股) 除權", "A. 按普通股股東持股比例每千股無償配股", "B. 員工紅利轉增資", "C. (有償) 現金增資",
+         "每股認購金額", "a. 公開承銷", "b. 員工認購", " c. 原股東認購", "按股東持股比例每千股認購"]
+    row = ["2614  ", "東森            ", "0.4 元／股", "", "1,080 股", "0 股", "125,000,000 股", "12.8 元／股", "1 股", "2 股", "100,000,000 股", "305.56282065 股"]
+    assert market.parse_exright_detail({"fields": F, "data": [row]}) == [1080.0, 0.4, 305.56282065, 12.8]
+    assert market.parse_exright_detail({"stat": "很抱歉"}) is None and market.parse_exright_detail({"fields": F[:3], "data": [row]}) is None
+    store.write("divtw", "2026", {"rows": [["2026-10-06", "2614", 1, "權息", 20.0, 9.5], ["2026-09-01", "3135", 1, "權", 100.0, 95.0], ["2026-10-07", "2330", 5, "息", 1000.0, 995.0],
+                                           ["2026-08-18", "6225", 1, "權", 44.4, 30.04]]})
+    store.write("v3div", "2026", {"rows": [["2026-08-04", "6469", 77.4, 70.04, 3.15763797, 59.95515051], ["2026-09-21", "3260", 396.5, 373.35, 18.0, 0.0], ["2026-07-01", "8069", 200.0, 195.0, 5.0, 0.0]]})
+    ask = []
+    ans = {"2614": [1080.0, 0.4, 305.6, 12.8], "6225": [0.0, 0.0, 868.7, 17.65]}
+    assert collect.update_stkdiv(fetch=lambda c, d: ask.append((c, d)) or ans.get(c)) == (2, 1)
+    assert ask == [("2614", "2026-10-06"), ("6225", "2026-08-18"), ("3135", "2026-09-01")]          # 最新、最舊輪流（最新的一直抓不到時舊的才輪得到）；純現金股利不抓
+    assert collect.update_stkdiv(fetch=lambda c, d: None) == (0, 1)
+    H = {c: [(d, k and round(k, 4)) for d, _, k in v] for c, v in PT.share_events().items()}
+    assert H == {"2614": [("2026-10-06", 0.4808)], "3135": [("2026-09-01", None)], "6225": [("2026-08-18", 1.0)],
+                 "6469": [("2026-08-04", 0.9434)], "3260": [("2026-09-21", 1.0)]}
+
+
+def test_total_return_uses_only_the_cash_part_of_a_converted_share_dividend():
+    """價格已經換算過的配股（P.shr），含息那一層只再乘現金那一半：前後兩種價格的日子都一樣，不會還原兩次。"""
+    from arm.lab import bt3d
+    P = _tw_panel(120)
+    c, cal = P.codes[0], P.cal
+    raw = P.s[c]["c"]
+    P.shr = {c: {cal[60]: 0.9}}
+    r = (lambda X: X.s[c]["c"][60] / X.s[c]["c"][59] / (raw[60] / raw[59]))(bt3d.tr_panel(P, {c: [(cal[60], 0.9 * 0.97, None)]}))
+    assert r == pytest.approx(1 / 0.97)
+
+
+def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):
+    from datetime import datetime
+    from arm.lab import collect, market, store
+    tw = {"stat": "OK", "fields": ["恢復買賣日期", "股票代號", "名稱", "停止買賣前收盤價格", "恢復買賣參考價", "漲停價格", "除權參考價", "減資原因"],
+          "data": [["115/12/18", "6108", "競國", "33.60", "43.71", "48.05", "--", "退還股款"]] * 2}
+    tp = {"stat": "ok", "tables": [{"fields": ["恢復買賣日期", "股票代號", "名稱", "最後交易日之收盤價格", "減資恢復買賣開始日參考價格", "除權參考價"],
+                                    "data": [["1151019", "6173", "信昌電", "1,284.00", "301.49", "0.00"]]}]}
+    assert market.parse_units(tw) == [["2026-12-18", "6108", 33.6, 43.71, "退還股款"]]                                 # 官方表自己有重複的列（南亞科 2014）：只算一次
+    assert market.parse_units(tp) == [["2026-10-19", "6173", 1284.0, 301.49, ""]]
+    assert market.parse_units({"fields": ["日期"], "data": []}) is None                      # 表頭變了：當成抓不到，不當成沒有
+    monkeypatch.setattr(market, "_quick_json", lambda u, w: {"stat": "很抱歉，沒有符合條件的資料!"})
+    assert market.fetch_units(0, "2026-12-01", "2026-12-22") == []
+    monkeypatch.setattr(market, "_quick_json", lambda u, w: None)
+    assert market.fetch_units(0, "2026-12-01", "2026-12-22") is None
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    ask = []
+
+    def fetch(k, a, b):
+        ask.append((k, a, b))
+        return {0: [["2026-12-18", "6108", 33.6, 43.71]], 2: [["2026-10-19", "6173", 284.0, 301.49]]}.get(k, [] if k == 1 else None)
+    assert collect.update_units(datetime(2026, 12, 22, 16), fetch) == 2 and {x[1] for x in ask} == {collect.UNIT_FROM}
+    doc = store.read_json("unitchg.json")
+    assert [r[1] for r in doc["rows"]] == ["6173", "6108"] and set(doc["at"]) == {"0", "1", "2"}      # 第 3 張抓不到：下一班再抓、不記時間
+    ask.clear()
+    collect.update_units(datetime(2026, 12, 22, 17), fetch)
+    assert [x[0] for x in ask] == [3]                                                      # 同一個時段不重抓
+    collect.update_units(datetime(2026, 12, 23, 9), lambda k, a, b: [])
+    assert store.read_json("unitchg.json")["rows"] == doc["rows"]                           # 整段突然變成沒有：沿用
+    more = {0: [["2026-12-18", "6108", 33.6, 43.71, "退還股款"], ["2026-12-21", "2431", 7.91, 10.87, "彌補虧損"]]}
+    collect.update_units(datetime(2026, 12, 23, 13), lambda k, a, b: more.get(k))
+    collect.update_units(datetime(2026, 12, 23, 19), lambda k, a, b: {0: [["2026-12-22", "2431", 7.91, 10.87, "彌補虧損"]]}.get(k))
+    assert [r[:2] for r in store.read_json("unitchg.json")["rows"]] == [["2026-10-19", "6173"], ["2026-12-18", "6108"], ["2026-12-22", "2431"]]    # 只回一部分：6108 留著；2431 改日期：換掉
+    tw["data"] = [["說明：…"], *tw["data"]]
+    assert len(market.parse_units(tw, True)) == 1                                           # 多一列說明文字：跳過
+    assert market.parse_units({**tw, "fields": tw["fields"][:-1] + ["備註"]}, True) is None  # 減資表少了原因：退還股款會被當成彌補虧損 → 當成抓不到
+    assert market.parse_units({**tw, "data": [["2026-12-18", *tw["data"][1][1:]]]}, True) is None                 # 日期換了寫法：不能當成沒有
+    (tmp_path / "unitchg.json").write_text("{壞掉", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        collect.update_units(datetime(2026, 12, 24, 9), fetch)                              # 檔案壞了：不能當成空的、只寫回最近幾筆
+
+
+def test_trial_waits_for_both_boards_and_the_index(tmp_path, monkeypatch):
+    """最後一天只有上市或上櫃一邊的報價、或對照的指數還沒到：先不記（只增不改，記錯就改不回來）。"""
+    from arm.lab import analyze, bt3d, v3live
+    class D:                                                                            # noqa: E701
+        mkt = {"2026-12-18": {"q_tw": {"1": 1}, "q_tp": {"2": 1}}, "2026-12-21": {"q_tw": {}, "q_tp": {"2": 1}}}
+    monkeypatch.setattr(analyze, "Data", lambda long=False: D())
+    monkeypatch.setattr(v3live, "live_panel", lambda d: "P")
+    monkeypatch.setattr(bt3d, "tr_panel", lambda p: p + "tr")
+    X = R.Ctx()
+    assert X.tw_live() == ("Ptr", "2026-12-18") and X.tw_live() is X.tw_live()
+    monkeypatch.setattr(R, "module", lambda c: None)
+    monkeypatch.setattr(R, "tw_live_daily", lambda *a: {"2026-12-17": 0.01, "2026-12-18": 0.02, "2026-12-21": 0.03})
+    it = _item("c994", mk="tw", engine="tw_stock", kind="per", b="L", p={"look": 60}, pick={"top": 0.0, "nmin": 4}, grid={"look": [60], "pick": [[0.0, 4]]})
+    assert R.current_daily(it, X) == {"2026-12-17": 0.01, "2026-12-18": 0.02}
+    monkeypatch.setattr(R, "_hold_daily", lambda mk: {"2026-12-17": 0.0})
+    monkeypatch.setattr(R, "load_spec", lambda p=None: {"items": [it]})
+    L, got = R.forward(X, log=lambda *a: None, live_path=tmp_path / "x.json", board={"cand": {"c994": {"dec": "trial", "d": "2026-12-16"}}})
+    assert got == ["c994"] and L["items"]["c994"]["r"] == {"2026-12-17": 0.01} and L["items"]["c994"]["h"] == {"2026-12-17": 0.0}
 
 
 def test_tw_stock_peek_catches_future_price(cand_pkg):

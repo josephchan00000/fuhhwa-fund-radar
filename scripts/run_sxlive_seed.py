@@ -178,7 +178,7 @@ def bridge(sim, m, n8: bool = False) -> dict:
     for p in w7pos:
         c = p["c"]
         ei, si = cal.index(p["ent"]), cal.index(p["sig"])
-        bk.pos[c] = {"k": p["sh"] / px[c]["f"][ei], "sh": p["sh"], "ei": ei, "si": si, "epx": p["epx"], "cin": p["cin"],
+        bk.pos[c] = {"k": bk.units(c, ei, p["sh"], p["epx"]), "sh": p["sh"], "ei": ei, "si": si, "epx": p["epx"], "cin": p["cin"],
                      "pend": p["pend"]}
     eqv = bk.cash + bk.value(iv)
     if abs(eqv / w7eq - 1) > 0.01:

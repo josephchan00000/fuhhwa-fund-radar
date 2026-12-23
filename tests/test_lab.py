@@ -554,6 +554,134 @@ def test_stock_dividend_credit_without_price_move_is_corporate_action():
     assert not [e for e in L.events if e.code == "2885" and e.kind == ledger.ADD]
 
 
+def test_official_share_changes_are_not_trades_even_with_one_etf():
+    """官方表上的配股、面額變更：只有一檔 ETF 持有也認得（寶雅 8/10 一拆十，五檔主動 ETF 各被記成「加碼 9 倍」）；早一天、晚一天入帳、
+    入帳當天又有買賣都分得開；除權後才買的不換算；剛除權還沒入帳的，成本先換成現在的單位（left）。"""
+    fil = {f"{1400 + i}": 9000.0 for i in range(6)}
+    days = ["2026-08-06", "2026-08-07", "2026-08-10", "2026-08-11", "2026-08-12"]
+    px = _px({("5904", d): (p, p) for d, p in zip(days, (500.0, 500.0, 50.0, 50.0, 50.0))})
+    ev = lambda c: [("2026-08-10", 0.1, True)] if c == "5904" else []                    # noqa: E731
+
+    def run(shares, n=5):
+        L = ledger.build([_pos(d, "A", {**fil, **({"5904": float(s)} if s else {})}) for d, s in zip(days[:n], shares)], px, cal={d: i for i, d in enumerate(days)}, ev=ev)
+        return L, [(e.date, e.kind, round(e.conv)) for e in L.events if e.code == "5904" and e.kind != ledger.HOLD]
+    L, tr = run((0, 1000, 10000, 10000, 10000))
+    assert tr == [("2026-08-07", "new", 1000)] and L.pos[("A", "5904")].avg - 50.0 < 1e-6 and L.ca == [("2026-08-10", "5904", 10.0)]
+    assert run((0, 1000, 1000, 10000, 10000))[1] == run((0, 1000, 1010, 10010, 10010))[1] == [("2026-08-07", "new", 1000)]      # 晚一天入帳
+    assert run((1000, 10000, 10000, 10000, 10000))[1] == []                                    # 早一天入帳
+    assert run((0, 1000, 8000, 8000, 8000))[1][1:] == [("2026-08-10", "cut", -2000)]         # 入帳當天賣 2,000 股
+    assert run((0, 0, 0, 5000, 8000))[1][1:] == [("2026-08-12", "add", 3000)]
+    L, tr = run((0, 1000, 1000), 3)                                                            # 剛除權、還沒入帳
+    P = L.pos[("A", "5904")]
+    L2, tr2 = run((0, 1000, 1500, 15000, 15000))                                               # 還沒入帳那天又買 500 股（舊單位＝新的 5,000 股）：成本用同一個單位的價格
+    assert tr2 == [("2026-08-07", "new", 1000), ("2026-08-10", "add", 5000)] and abs(L2.pos[("A", "5904")].avg - 50.0) < 1e-6
+    L2, tr2 = run((10000, 120000, 120000, 120000, 120000))                                     # 早一天入帳、當天又買新單位 20,000 股＝當天的 2,000 股
+    assert tr2 == [("2026-08-07", "add", 2000)] and abs(L2.pos[("A", "5904")].avg - 50.0) < 1e-6
+    assert len(tr) == 1 and abs(P.avg * L.left("5904", P.u) - 50.0) < 1e-6 and abs(P.shares / L.left("5904", P.u) - 10000) < 1e-6
+
+
+def test_late_labels_are_moved_back_to_the_real_day():
+    """etfinfo 2026-10-08 以前給十檔的揭露日晚一天（00402A 晚兩天）：換成真正那天；星期一、假日、別檔、之後的都照原樣。"""
+    from arm.lab import collect as C
+    assert C.pos_day("00999A", "2026-08-10") == "2026-08-07" and C.pos_day("00984A", "2026-08-10") == "2026-08-10"
+    assert C.pos_day("00980A", "2026-09-29") == "2026-09-24"                    # 中秋與教師節連假
+    assert C.pos_day("00988A", "2026-08-11") == "2026-08-10" and C.pos_day("00988A", "2026-08-12") == "2026-08-12"         # 對錯交錯的，逐日列
+    assert C.pos_day("00402A", "2026-09-29") == "2026-09-23" and C.pos_day("00402A", "2026-10-08") == "2026-10-08"        # 晚兩個交易日
+    assert C.pos_day("00980A", "2026-10-12") == "2026-10-12" and C.pos_day("00982A", "2026-09-14") == "2026-09-14" and C.pos_day("0050", "2026-08-10") == "2026-08-10"
+
+
+def _late_labels(D, days) -> dict:
+    """權重 ÷（股數 × 收盤）在同一檔 ETF、同一個幣別裡每檔股票要一樣；誤差除以「權重只有兩位小數」的雜訊，持股少、權重小的也判得出來。
+    標的那天對不上、前一天或前兩天反而對得上＝標晚了。→ {ETF: [日]}"""
+    import statistics as st
+
+    def off(h, x):
+        q: dict = {}
+        for c, v in h.items():
+            if v[0] and v[1] and v[1] >= 0.3 and (p := D.price(c, x)) and p[1]:
+                q.setdefault("" if ledger.is_tw(c) else c.split()[-1], []).append((v[0] * p[1] / v[1], 0.005 / v[1]))
+        r = [abs(z / st.median(a for a, _ in g) - 1) / n for g in q.values() if len(g) >= 4 for z, n in g]
+        return st.median(r) if r else None
+    bad: dict = {}
+    for d, doc in days:
+        i = D.ix[d]
+        for e, ent in doc["etf"].items():
+            a, prev = off(ent["h"], d), [x for k in (1, 2) if i >= k and (x := off(ent["h"], D.cal[i - k])) is not None]
+            if a is not None and a > 1.5 and prev and min(prev) < a / 2:
+                bad.setdefault(e, []).append(d)
+    return bad
+
+
+def test_recent_disclosures_are_labelled_with_the_right_day():
+    """真的落檔：來源把日期標晚，買賣日與成本會整串錯開（2026-07-28～10-08 有十檔這樣，十二月才發現）。每天早上全套測試會跑到這條。"""
+    from arm.lab import analyze
+    D = analyze.Data()
+    assert not {e: v for e, v in _late_labels(D, D.pos[-15:]).items() if len(v) >= 3}, "這幾檔的揭露日標晚了：照 collect.POS_LATE 的做法改回來"
+    P = dict(D.pos)                                                             # 這個方法抓得到：把 00988A 的 9/8 那份放回來源標的 9/9
+    assert P["2026-09-08"]["etf"]["00988A"]["lab"] == "2026-09-09"
+    assert _late_labels(D, [("2026-09-09", {"etf": {"00988A": P["2026-09-08"]["etf"]["00988A"]}})]) == {"00988A": ["2026-09-09"]}
+    e, d = P["2026-12-10"]["etf"]["00402A"], "2026-12-11"                       # 沒有台股的也驗得到
+    assert not _late_labels(D, [("2026-12-10", {"etf": {"00402A": e}})]) and _late_labels(D, [(d, {"etf": {"00402A": e}})]) == {"00402A": [d]}
+
+
+def test_a_moved_disclosure_keeps_its_closing_prices_on_the_original_day():
+    """日期改回前一個交易日的那幾份，檔裡附的海外收盤是原本標的那天的：不能當成前一天的價。"""
+    from arm.lab import analyze
+    D = analyze.Data()
+    ent = dict(D.pos)["2026-08-10"]["etf"]["00988A"]
+    assert ent["lab"] == "2026-08-11" and D.pos_px[("6981 JP", "2026-08-10")][0] == 7538.0 != ent["px"]["6981 JP"][0]
+
+
+def test_official_change_tables_are_read_once_until_the_file_changes(tmp_path, monkeypatch):
+    """市值排名一次建頁要算四百多次：除權表同一輪只讀一次（不然建頁多三分鐘），檔案有變就重讀。"""
+    from arm.lab import packtest as PT, store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    assert PT.units() == {}
+    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.0, 10.0, 0]]})
+    a = PT.units()
+    assert a == {"2601": [("2026-10-05", 2.0, 5.0)]} and PT.units() is a
+    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.0, 20.0, 0]]})
+    assert PT.units()["2601"][0][1] == 4.0
+
+
+def test_close_now_is_the_same_as_the_whole_series():
+    from arm.lab import analyze
+    D = analyze.Data()
+    for c in ("6669", "2539", "2330"):
+        s = D.series(c)["c"]
+        assert all((D.close_now(c, i) is None) == (x is None) and (x is None or abs(D.close_now(c, i) - x) < 1e-3) for i, x in enumerate(s))
+
+
+def test_issued_shares_follow_corporate_actions_before_the_official_table_does(monkeypatch):
+    """上市配股：發行股數那張表晚 10～54 個交易日才更新，先照官方倍數換；更新了就不再換。減資多半停牌期間就更新好（不換），還沒更新的（聯昌）也換。
+    那張表 2026-09-10 才開始，更早的拿月底快照比（緯穎 9/2 除權，9/30 少算三分之二）。"""
+    from arm.lab import analyze, packtest as PT
+    D = analyze.Data.__new__(analyze.Data)
+    D.cal = [f"2026-09-{i:02d}" for i in range(1, 21)]
+    D.ix = {d: i for i, d in enumerate(D.cal)}
+    D.mkt = {d: {"x_tw": {"6669": [1, 1000], "1516": [1, 750 if d >= "2026-09-12" else 1000], "2431": [1, 1000]}, "q_tp": {}} for d in D.cal}
+    se = {"6669": [("2026-09-05", 0.4, 0.4)]}
+    monkeypatch.setattr(PT, "share_events", lambda: se)
+    monkeypatch.setattr(PT, "units", lambda: {"1516": [("2026-09-15", 4 / 3, 1)], "2431": [("2026-09-15", 1.25, 1)]})
+    monkeypatch.setattr(PT.store, "read", lambda kind, k: None)
+    assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
+    D.mkt["2026-09-20"]["x_tw"] = {"6669": [1, 2500], "1516": [1, 750], "2431": [1, 800]}
+    assert D.issued() == {"6669": 2500, "1516": 750, "2431": 800}
+    monkeypatch.setattr(PT.store, "read", lambda kind, k: {"s": {"6669": [10, 1000]}} if (kind, k) == ("v3me_tw", "2026-08") else None)
+    assert PT.issued_now({"6669": [1, 1000]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
+    assert PT.issued_now({"6669": [1, 2500]}, "2026-09-10", D.cal, lambda x: {}, se) == {"6669": 2500}
+
+
+def test_issued_shares_updated_long_before_trading_resumes_are_not_converted_twice(monkeypatch):
+    """訊映 4155：外資持股表 9/10 就是減資後的股數、10/19 才恢復買賣 → 不能再除一次；聯昌 2431 表上一直沒變 → 要換。"""
+    from arm.lab import packtest as PT
+    days = [d for d in PT.store.dates("mkt") if d <= "2026-12-22"]
+    read = lambda d: PT.store.read("mkt", d) or {}                                       # noqa: E731
+    xt = read(days[-1])["x_tw"]
+    r = PT.issued_now(xt, days[-1], days, read)
+    assert r["4155"] == xt["4155"][1] == 125186998 and abs(r["2431"] / xt["2431"][1] - 7.91 / 10.87) < 1e-6
+
+
 # ── 策略紙上交易 ─────────────────────────────────────────────────────
 
 def _st_series(o, c, h=None, l=None):
@@ -781,7 +909,7 @@ def test_workflows_that_build_pages_install_numpy():
     builders = []
     for p in sorted(wf.glob("*.yml")):
         text = p.read_text("utf-8")
-        if "gen_fund_dashboard.py" in text or "daily_fund.sh" in text:
+        if re.search(r"(python3|bash|sh) scripts/(gen_fund_dashboard\.py|daily_fund\.sh)", text):
             builders.append(p.name)
             pip = [ln for ln in text.splitlines() if "pip install" in ln]
             assert any(re.search(r"\bnumpy\b", ln) for ln in pip), p.name
@@ -810,39 +938,73 @@ def _hd_fake(cal, mkt, yh=None):
     return D
 
 
-def _hd_model(D, raw):
+def _hd_model(D, raw, units=None):
+    from arm.lab import packtest as PT
     from arm.lab.hdmodel import HD
     H = HD.__new__(HD)
     H.D, H.raw, H.approx, H.eps = D, raw, set(), {}
     H.iss_tw, H.iss_tp, H._ser, H._div = {}, {}, {}, {}
+    if units is not None:
+        H._off, H._ue, H._se = PT._off(D), units, {}
     return H
 
 
 def test_hd_par_value_change_restates_prices_and_dividends():
-    """面額十比一（寶雅 2026-07-30 實例）：相鄰兩日價格比超過 1.8 倍＝口徑改變，更早的價格與股利全部換到最新口徑
-    （Yahoo 區段本來就是新口徑，接到官方舊價那天也會被接回來）。"""
+    """面額十比一（寶雅 2026-07-30 實例）：官方表上有的照參考價、沒有的照相鄰兩日價格比（超過 1.8 倍），更早的價格與股利全部換到最新口徑。"""
     cal = ["2026-06-01", "2026-06-02", "2026-07-29", "2026-07-30", "2026-07-31"]
-    q = lambda p: {"q_tw": {}, "q_tp": {"5904": [p, p, p, p, 1000, p * 1000]}}
+    q = lambda p: {"q_tw": {}, "q_tp": {"5904": [p, p, p, p, 1000, p * 1000]}}                 # noqa: E731
     mkt = {"2026-06-02": q(570.0), "2026-07-29": q(720.0), "2026-07-30": q(72.0), "2026-07-31": q(73.0)}
-    yh = {"5904": {"2026-06-01": [56.8, 56.8, 56.8, 56.8, 1000]}}
-    D = _hd_fake(cal, mkt, yh)
-    H = _hd_model(D, {"5904": [("2026-07-16", 25.5, None, False)]})
+    yh = {"5904": {"2026-06-01": [568.0, 568.0, 568.0, 568.0, 1000, None]}}
+    for ev in ({}, {"5904": [("2026-07-30", 0.1, 720.0)]}):
+        H = _hd_model(_hd_fake(cal, mkt, yh), {"5904": [("2026-07-16", 25.5, None, False)]}, ev)
+        s = H.ser("5904")
+        assert [round(x, 2) for x in s["c"]] == [56.8, 57.0, 72.0, 72.0, 73.0] and s["raw"][:3] == [568.0, 570.0, 720.0]
+        assert abs(H.divs("5904")[0][1] - 2.55) < 1e-9                     # 舊股股利 25.5 → 新股 2.55
+        assert abs(H.yld("5904", "2026-07-31") - 2.55 / 73.0) < 1e-9
+        assert abs(H.mom("5904", 4, 3) - (73.0 / 57.0 - 1)) < 1e-9          # 動能跨過口徑改變也正確
+
+
+def test_hd_prices_are_in_the_same_share_unit_as_the_rest_of_the_site():
+    """高股息研究的收盤和 analyze.Data 同一套換算：配股、小幅減資也要換（2026-12-23 以前只認 1.8 倍以上的）。"""
+    from arm.lab import analyze
+    D = analyze.Data()
+    H = _hd_model(D, {})
+    for c in ("2539", "6691", "1516", "2330"):
+        s, t = H.ser(c), D.series(c)["c"]
+        assert all((x is None) == (y is None) and (x is None or abs(x - y) < 1e-3) for x, y in zip(s["c"], t)), c
+        assert all(r is None or abs(r * k - x) < 1e-6 * x for r, k, x in zip(s["raw"], s["A"], s["c"])), c
+
+
+def test_hd_uses_official_earnings_and_dividends_after_the_one_time_backfill():
+    """FinMind 那份 2026-10-14 之後沒再更新：第三季財報、之後的上櫃股利要接官方資料；上櫃股利照當時每股換（寶雅 23 元 → 2.3 元）。"""
+    from arm.lab import analyze
+    from arm.lab.hdmodel import HD
+    H = HD(analyze.Data(long=True))
+    assert "2026-09-30" in H.eps["2330"] and any(d == "2026-10-29" for d, *_ in H.raw["3563"])
+    d = {x: v for x, v, _ in H.divs("5904")}
+    assert 2.0 < d["2025-07-15"] < 2.4
     s = H.ser("5904")
-    assert [d for d, _ in s["jumps"]] == ["2026-06-02", "2026-07-30"]  # Yahoo→官方、面額變更各一次
-    assert [round(x, 2) for x in s["c"]] == [57.0, 57.0, 72.0, 72.0, 73.0]   # 全部換成最新口徑
-    assert abs(H.divs("5904")[0][1] - 2.55) < 1e-9                     # 舊股股利 25.5 → 新股 2.55
-    assert abs(H.yld("5904", "2026-07-31") - 2.55 / 73.0) < 1e-9
-    assert abs(H.mom("5904", 4, 3) - (73.0 / 57.0 - 1)) < 1e-9          # 動能跨過口徑改變也正確
+    i = H._i("2025-07-01")
+    assert s["raw"][i] > 5 * s["c"][i]                                                     # 當時一股四五百元，換成現在四五十元
 
 
-def test_hd_dividend_rescaled_by_pre_ex_close_on_yahoo_days():
-    """Yahoo 區段的價格已依日後面額變更還原，股利是「當時每股」→ 用證交所除權息前收盤價換算（可寧衛 8422 實例）。"""
-    cal = ["2025-06-09", "2025-06-10", "2025-06-11"]
-    yh = {"8422": {"2025-06-09": [19.1, 19.1, 19.1, 19.1, 100], "2025-06-10": [18.2, 18.2, 18.2, 18.2, 100],
-                   "2025-06-11": [18.3, 18.3, 18.3, 18.3, 100]}}
-    D = _hd_fake(cal, {}, yh)
-    H = _hd_model(D, {"8422": [("2025-06-10", 9.94, 191.0, False)]})
-    assert abs(H.divs("8422")[0][1] - 9.94 * 19.1 / 191.0) < 1e-9       # ≈ 0.994
+def test_hd_then_price_is_the_official_close():
+    """當時買進價、成交值用的收盤就是那天真正的收盤（和官方月底收盤一樣）。
+    價格開始以前、或沒有前收的股利，乘上之後每一件配股的倍數；同一天配股又配息的，那天的倍數也要乘。"""
+    from arm.lab import analyze, company
+    from arm.lab.hdmodel import HD
+    H = HD(analyze.Data(long=True))
+    mp, bad, n = company.month_px(), [], 0
+    for c in ("3563", "6173", "2548", "5904", "3231", "8462", "2317", "1808", "6446", "2542"):
+        s = H.ser(c)
+        for d in ("2024-12-31", "2025-06-30", "2025-10-31", "2026-04-30"):
+            i, x = H._i(d), (mp[c].get(d[:7]) or [None])[0]
+            if x and s["raw"][i]:
+                n += 1
+                bad += [(c, d, x, s["raw"][i])] if s["raw"][i] != x else []
+    assert n > 30 and not bad, bad
+    d = {x: v for x, v, _ in H.divs("4911")}
+    assert abs(d["2026-07-28"] - 1.1661 / 1.08) < 1e-3                                      # 德英：同一天配股 8%、配息 1.1661 元
 
 
 def test_hd_trade_window_inferred_from_trust_flows():
@@ -1285,10 +1447,21 @@ def test_packtest_deadline_sue_and_ttm():
     assert PT.ttm_eps({"2023-03-31": 1, "2023-06-30": 1, "2023-09-30": 1, "2024-06-30": 1}, "2025-01-01") is None
 
 
-def test_packtest_basis_rolling_and_mean():
+def test_packtest_basis_rolling_and_mean(monkeypatch):
     from arm.lab import packtest as PT
     F = PT._basis([100.0, 102.0, None, 10.4, 10.5])
     assert abs(F[0] - 102 / 10.4) < 1e-9 and F[2:] == [1.0, 1.0, 1.0]       # 十比一面額變更：更早的價格換到新口徑
+    # 官方表上沒有的大跳動先看月底的發行股數：股數跟著變＝照股數換；沒變＝真的漲跌；還看不出來＝照股價換
+    cal = [f"2026-01-{i + 1:02d}" for i in range(4)]
+    me = ["2025-12-31", "2026-01-31", "2026-02-28", "2026-03-31"]
+    monkeypatch.setattr(PT, "_me_shares", lambda: {"A": list(zip(me, [100, 100, 40, 40])), "B": list(zip(me, [100, 100, 101, 100])), "C": list(zip(me, [100, 100]))})
+    for c, want in (("A", 0.4), ("B", 1.0), ("C", 0.2), ("D", 0.2)):
+        assert PT._basis([2.0, 2.0, 10.0, 10.0], c, cal) == [want, want, 1.0, 1.0], c
+    # 停牌後大跌、沒撐到月底就下市（之後再也沒有價格）＝真的跌，不能換成沒跌；還在買賣、只是這檔的月底股數還沒出來（可能剛分割；別檔的先到也一樣）＝照股價換
+    monkeypatch.setattr(PT, "_me_shares", lambda: {"E": [("2025-12-31", 100)], "Z": list(zip(me, [1, 1, 1, 1]))})
+    more = cal + [f"2026-02-{i + 1:02d}" for i in range(PT.GONE)]
+    assert PT._basis([10.0, 10.0, 2.0, 2.0] + [None] * PT.GONE, "E", more)[:4] == [1.0] * 4
+    assert PT._basis([10.0, 10.0, 2.0, 2.0], "E", cal) == [5.0, 5.0, 1.0, 1.0] == PT._basis([10.0, 10.0, 2.0, 2.0] + [2.0] * PT.GONE, "E", more)[:4]
     assert PT._roll([3, None, 5, 1, 2], 2, max) == [3, 3, 5, 5, 2]
     assert PT._roll([3, None, 5, 1, 2], 2, min) == [3, 3, 5, 1, 1]
     assert PT._rmean([1.0, None, 3.0, 5.0], 2, 1) == [1.0, 1.0, 3.0, 4.0]

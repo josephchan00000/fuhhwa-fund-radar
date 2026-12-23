@@ -180,6 +180,35 @@ def test_week_ends_follow_the_official_holidays():
     assert L.week_ends(S.START, S.START) == []                      # START 當天颱風休市：那一週不記（第一筆 10/30）
 
 
+def test_list_waits_until_the_month_revenue_is_complete():
+    """2026-12-11 的名單是 11 月營收還沒進來時記的：7 檔，到齊後算 57 檔。沒到齊、或只有一邊的，都要看得出來。"""
+    from types import SimpleNamespace as NS
+    row = {k: 1.0 for k in L.Q_KEYS}
+    F = lambda a, b: NS(rv={m: 1 for m in a}, fq={q: row for q in b})                     # noqa: E731
+    ctx = {"rf": [(10, "2026-10"), (30, "2026-11")], "qitems": [(15, "2026-09-30")]}
+    q = ["2026-06-30", "2026-09-30"]
+    full = [F(["2026-10", "2026-11"], q)] * 100
+    assert L.lacking({**ctx, "funds": dict(enumerate(full))}, 31) == []
+    half = full[:55] + [F(["2026-10"], q)] * 45
+    assert L.lacking({**ctx, "funds": dict(enumerate(half))}, 31) == ["11 月營收"]
+    assert L.lacking({**ctx, "funds": dict(enumerate(half))}, 29) == []                    # 那個月還沒到公告期限：不用等
+    old = [F(["2026-10", "2026-11"], q[:1])] * 100
+    assert L.lacking({**ctx, "funds": dict(enumerate(old))}, 31) == ["第 3 季財報"]
+    for part in ({"eps": 1.0}, {"eqp": 1.0}):                                              # 三張表分開抓：只到每股盈餘或資產負債也是沒到齊
+        one = [NS(rv={"2026-10": 1, "2026-11": 1}, fq={q[0]: row, q[1]: part})] * 100
+        assert L.lacking({**ctx, "funds": dict(enumerate(one))}, 31) == ["第 3 季財報"]
+
+
+def test_redo_keeps_the_first_version():
+    """重記的那一週：新名單照常記、不標 late，第一次記的整份留在 was；只准列過的日子。"""
+    assert L.REDO == {"2026-12-11"}
+    first = {"t": "2026-12-11 15:14", "R60": [["2221", 99]], "A": []}
+    W = {"2026-12-11": {"was": first}}
+    assert L.add_week(W, "2026-12-11", {"R60": [["2221", 99], ["8996", 95]], "A": [["1", 90]]}, "2026-12-23 05:10")
+    w = W["2026-12-11"]
+    assert w["was"] == first and len(w["R60"]) == 2 and w["t"] == "2026-12-23 05:10" and "late" not in w
+
+
 def test_add_week_is_append_only_and_marks_late_books():
     W = {}
     assert L.add_week(W, "2027-01-08", {"R1": [["2330", 95]]}, "2027-01-08 15:40", "abc")
@@ -475,6 +504,22 @@ def test_perf_n8b_continues_the_n8_book_and_feeds_ytd(monkeypatch):
     assert sorted(r[0] for r in yp["open"]) == sorted(full.pos) and all(len(r) == 8 for r in yp["open"])
     r60 = L.ytd_part(out, ctx, cal[-1], book="R60")
     assert r60["book"] == "R60" and r60["eq"][cal[-1]] == pytest.approx(out["nav"][cal[-1]][0] / 100 * out["_base"], abs=0.01)
+    # 過了年：逐筆停在年底，持股與賣掉的都是那一天的樣子（把「今年」設成資料裡跨年的那一年）
+    from arm.lab import ytdspec as YS
+    y = next(cal[i][:4] for i in range(t + 1, n - 1) if cal[i][:4] != cal[i + 1][:4]) if any(
+        cal[i][:4] != cal[i + 1][:4] for i in range(t + 1, n - 1)) else None
+    assert out["_btye"] is None
+    if y is None:                                              # 合成資料沒有跨年：把後 8 天改成明年
+        y = cal[-9][:4]
+        cal[-8:] = [f"{int(y) + 1}-01-{k:02d}" for k in range(4, 12)]
+        weeks = {cal[i]: {"R60": [[k, s] for k, s in sig[i]]} for i in later}
+    monkeypatch.setattr(YS, "YEAR", int(y))
+    e = max(i for i in range(n) if cal[i][:4] <= y)
+    ye = L.perf(ctx, weeks, cal[-1], ev={}, seed=seed_doc, hist={}, seed_bt=bt)
+    short = L.perf(ctx, {d: w for d, w in weeks.items() if d <= cal[e]}, cal[e], ev={}, seed=seed_doc, hist={}, seed_bt=bt)
+    a, b = L.ytd_part(ye, ctx, cal[-1]), L.ytd_part(short, ctx, cal[e])
+    assert a["open"] == b["open"] and a["closed"] == b["closed"] and {d: a["eq"][d] for d in b["eq"]} == b["eq"]
+    assert len(ye["_bt"].trades) >= len(b["closed"]) and max(a["eq"]) == cal[-1]
     no = L.perf(ctx, weeks, cal[-1], ev={}, seed=seed_doc, hist={})
     assert no["nav"][cal[-1]][6] is None and no["_bt"] is None and L.ytd_part(no, ctx, cal[-1]) is None
 
@@ -613,7 +658,8 @@ def test_why_text_uses_plain_words():
 
 
 def test_panel_skips_dividend_events_already_absorbed_by_the_page_basis():
-    """大比例配股（相鄰收盤差 1.8 倍以上）頁面價格已經換算成現在的單位；panel 不能再乘一次除權倍數（2026-10-29：緯穎 9/2、世紀 8/14）。"""
+    """大比例配股（相鄰收盤差 1.8 倍以上）頁面價格已經換算成現在的單位；panel 不能再乘一次除權倍數（2026-10-29：緯穎 9/2、世紀 8/14），
+    那一天的漲跌照官方參考價算（2026-12-22：原本固定記 0）；f 照舊是「含息價 ÷ 當時的成交價」。"""
     from arm.lab import packtest as PT
     cal = ["2026-08-27", "2026-08-28", "2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03"]
     raw = [7000.0, 7100.0, None, 7800.0, 2610.0, 2700.0]
@@ -626,13 +672,62 @@ def test_panel_skips_dividend_events_already_absorbed_by_the_page_basis():
     P.s = {"6669": {"o": adj, "h": adj, "l": adj, "c": adj, "v": [1.0] * 6}, "1101": {"o": adj, "h": adj, "l": adj, "c": adj,
                                                                                         "v": [1.0] * 6}}
     P.liq = {}
-    P.basis = {"6669": F}
+    P.basis, P.mul = {"6669": F}, {"6669": [1 / f for f in F]}
     ev = {"6669": [("2026-09-02", 0.3353, None)], "1101": [("2026-09-02", 0.3353, None)]}
     assert L.absorbed(cal, F, adj, "2026-09-02") and not L.absorbed(cal, F, adj, "2026-08-28")
     assert not L.absorbed(cal, None, adj, "2026-09-02")
     px = L.panel({"P": P}, ["6669", "1101"], ev)
-    assert px["6669"]["f"][0] == 1.0 and px["6669"]["c"][0] == pytest.approx(7000 * 2610 / 7800)   # 只換算一次
+    c = px["6669"]["c"]
+    assert c[0] == pytest.approx(7000 * 0.3353) and px["6669"]["f"][0] == pytest.approx(0.3353)   # 只換算一次、買進價是當時的
+    assert c[4] / c[3] == pytest.approx(2610 / (7800 * 0.3353))
+    bk = L.Book(px, 6)                                                                          # 接手的股數、買進價是換算後的單位：不能再除一次
+    v = bk.take({"cash": 0, "pos": [{"c": "6669", "ent": cal[0], "sig": cal[0], "sh": 3000.0, "epx": 7000 * 2610 / 7800, "cin": 1.0}]}, cal, 3)
+    assert v == pytest.approx(3000 * 2610, rel=0.002)
+    v = bk.take({"cash": 0, "pos": [{"c": "6669", "ent": cal[0], "sig": cal[0], "sh": 1000.0, "epx": 7000.0, "cin": 1.0}]}, cal, 3)
+    assert v == pytest.approx(1000 * 7800)
     assert px["1101"]["f"][0] == pytest.approx(0.3353)                                         # 沒有口徑資料的照舊乘
+
+
+def test_volume_cap_uses_the_shares_traded_that_day():
+    """量的上限（20 日均量的 5%）和買的股數要同一個單位；之後才減資，不能回頭改掉以前買了幾股（2026-12-22 第四次審查）。"""
+    n = 30
+    sh = []
+    for m in (1.0, 2.0):                                                                    # 沒減資／後來 2 股併 1 股：價格 ×2、量 ÷2，f 是含息價 ÷ 當時成交價
+        p = L.series([10.0 * m] * n, [10.2 * m] * n, [9.9 * m] * n, [10.0 * m] * n, [m] * n, [1e8] * n, [1e6 / m] * n)
+        if m != 1:
+            p["m"] = {i: m for i in range(n)}
+        bk = L.Book({"1": p}, n, None, S.TRADE_N8)
+        assert bk._buy(25, "1", 24)
+        sh.append(bk.pos["1"]["sh"])
+    assert sh == [50000.0, 50000.0]
+
+
+def test_equal_weight_line_does_not_count_a_stock_dividend_twice(monkeypatch):
+    """大比例配股那天（緯穎 9/2）口徑已經換算過，合格等權線不能再乘一次倍數。"""
+    from types import SimpleNamespace as NS
+    from arm.lab import bt3d, superx as SX
+    cal = [f"2026-{m:02d}-{d:02d}" for m in (8, 9, 10) for d in range(1, 29)]
+    j = cal.index("2026-09-02")
+    raw = [100.0] * j + [33.53 * 1.02] * (len(cal) - j)
+    F = [raw[j - 1] / raw[j] if i < j else 1.0 for i in range(len(cal))]
+    c = [x / f for x, f in zip(raw, F)]
+    P = NS(cal=cal, codes=["1"], s={"1": {"o": c, "h": c, "l": c, "c": c, "v": c}}, liq={"1": [1e9] * len(cal)}, basis={"1": F})
+    monkeypatch.setattr(SX, "AGE_MIN", 1)
+    nav = L.ew_series({"P": P, "pxs": {"1": NS(first=0)}, "snaps": [("2026-08-01", {"1": 1e12})]}, j - 2, j + 1, {"1": [(cal[j], 0.3353, None)]})
+    assert nav == pytest.approx([1.0, 1.0, 1.02, 1.02]) and bt3d.tr_series(P, "1", [], None)[1] is None
+
+
+def test_plan_state_says_when_the_share_unit_changed(monkeypatch):
+    """買進後減資：買進價照當時的、現價是現在的單位，要寫換算後的買進價，不然看起來像賠了一大半。"""
+    rec, ctx, bk, px, cal, sig, hold = _plan_fixture()
+    monkeypatch.setitem(S.TRADE, "hold", hold)
+    c = next(iter(bk.pos))
+    ei = bk.pos[c]["ei"]
+    a = next(h for h in L.plan_state(rec, ctx)["hold"] if h["c"] == c)
+    assert not any("換算" in w for w in a["why"])
+    px[c]["m"] = {i: 1.5 for i in range(ei + 1)}
+    b = next(h for h in L.plan_state(rec, ctx)["hold"] if h["c"] == c)
+    assert b["epx"] == a["epx"] and b["why"][-1].endswith(f"{a['epx'] * 1.5:,.2f} 元")
 
 
 def test_book_curve_for_pick_page_scoreboard():

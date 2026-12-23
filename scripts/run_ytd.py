@@ -21,6 +21,7 @@ import numpy as np  # noqa: E402
 
 from arm import clock  # noqa: E402
 from arm.lab import store  # noqa: E402
+from arm.lab import ytd as YT  # noqa: E402
 from arm.lab import ytdspec as S  # noqa: E402
 
 OUT_US = store.LAB / S.FILE_US
@@ -61,15 +62,16 @@ def us_year_part(cx: dict, sig: dict, chosen: dict, all_picks: dict[str, list]) 
     cal, P = cx["cal"], cx["P"]
     y0i = next(i for i, d in enumerate(cal) if d >= f"{S.YEAR}-01-01")
     d0 = y0i - 1                                             # 去年最後一個交易日（＝100）
+    e = max(i for i, d in enumerate(cal) if d <= f"{S.YEAR}-12-31")   # 今年最後一天：過了年表停在年底，範圍、名次、每一筆都算到這天
     need = sorted({m for v in all_picks.values() for m in v})
     runs = {m: G.run_one(cx, m, sig) for m in need}
     cum = {}
     for m, r in runs.items():
         eq = r["eq"]
         e0 = eq[d0 - r["a"]]
-        cum[m] = eq[d0 - r["a"]:] / e0                          # d0＝1
+        cum[m] = eq[d0 - r["a"]:e + 1 - r["a"]] / e0            # d0＝1
     spx = np.asarray(cx["PQ"]["spx"]["idle"], dtype=float)
-    hold = np.concatenate([[1.0], np.cumprod(1 + np.nan_to_num(spx[d0 + 1:]))])
+    hold = np.concatenate([[1.0], np.cumprod(1 + np.nan_to_num(spx[d0 + 1:e + 1]))])
 
     def path(ms: list[str], cost: float) -> np.ndarray:
         if not ms:
@@ -81,7 +83,7 @@ def us_year_part(cx: dict, sig: dict, chosen: dict, all_picks: dict[str, list]) 
         rng[nm] = float(path(ms, chosen["cost_of"].get(nm, 0.0))[-1] - 1)
     ms = all_picks[chosen["name"]]
     nav = path(ms, chosen["cost_of"].get(chosen["name"], 0.0))
-    days = cal[d0:]
+    days = cal[d0:e + 1]
     # 每一筆（今年買進或今年賣出、還拿著的）
     Cf = cx["Cf"]
     from arm.lab import ussxfeat as UF
@@ -95,16 +97,19 @@ def us_year_part(cx: dict, sig: dict, chosen: dict, all_picks: dict[str, list]) 
         a, eq = r["a"], r["eq"]
         e0 = eq[d0 - a]
         for j, si, ei, xi, ret, why, cin in r["trades"]:
-            if xi < y0i:
+            if xi < y0i or ei > e:
                 continue
             o = P["O"][ei, j]
             sh = cin / (1 + cs) / o if np.isfinite(o) and o > 0 else None
+            if xi > e:                                            # 明年才賣的（或還拿著的）：算到年底收盤，和引擎算「還拿著」同一個算法
+                xi, why = e, "open"
+                ret = sh * Cf[e, j] * (1 - cs) / cin - 1 if sh else None
             if ei <= d0:
                 v0 = sh * Cf[d0, j] if sh else None                # 年初的市值
-                pnl = cin * (1 + ret) - v0 if v0 else None
+                pnl = cin * (1 + ret) - v0 if v0 and ret is not None else None
                 w = v0 / e0 / k if v0 else None
             else:
-                pnl = cin * ret
+                pnl = cin * ret if ret is not None else None
                 w = cin / (1 + cs) / eq[ei - 1 - a] / k
             def raw(i, adj):                                      # 含息價格換回當時的價格（只做顯示）
                 with np.errstate(invalid="ignore", divide="ignore"):
@@ -123,7 +128,7 @@ def us_year_part(cx: dict, sig: dict, chosen: dict, all_picks: dict[str, list]) 
                            "carry": bool(ei <= d0)})
     trades.sort(key=lambda t: (t["ei"], t["c"]))
     vals = sorted(rng.values())
-    return {"d0": cal[d0], "last": cal[-1], "days": days, "nav": [_r(x) for x in nav], "hold": [_r(x) for x in hold],
+    return {"d0": cal[d0], "last": cal[e], "days": days, "nav": [_r(x) for x in nav], "hold": [_r(x) for x in hold],
             "picks": ms, "trades": trades, "range": {"min": _r(vals[0]), "med": _r(float(np.median(vals))), "max": _r(vals[-1]),
                                                      "by": {n: _r(v) for n, v in sorted(rng.items())}}}
 
@@ -169,7 +174,7 @@ def us_grid() -> int:
 def us_week() -> int:
     """只重跑今年挑到的做法（每週六資料分支更新後）。"""
     doc = json.loads(OUT_US.read_text(encoding="utf-8"))
-    if doc.get("ver") != S.VER or doc.get("year") != S.YEAR:
+    if not YT.us_ok(doc):
         log("[ytd] ytd_us.json 的版本或年份不同：要先跑 --us-grid（一年一次）")
         return 1
     t0 = time.time()

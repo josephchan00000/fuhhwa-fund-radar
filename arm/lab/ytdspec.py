@@ -61,6 +61,7 @@ VER 2（2026-10-29；corespec VER 5、sxlivespec VER 5）——算出 N8 版的�
 """
 VER = 2
 SPEC_DATE = "2026-10-29"
+# shortcut: 年份寫死；2027 年起表停在 2026 年底、標題寫 2026 年。升級：2027 年 1 月第一週寫 VER 3（先問使用者；docs/code_debt.md）
 YEAR = 2026
 
 NOLOOK, HOLD, LIVE = "nolook", "hold", "live"
@@ -97,6 +98,7 @@ US_SELS = ("強勢", "強勢＋品質", "強勢＋成長", "強勢＋成長＋�
            "低MAX動能", "大型強勢（市值≥100億＋趨勢樣板）", "中大型強勢（市值≥20億＋趨勢樣板＋RS≥90）")
 
 FILE_TW = "ytd_tw.json"                                   # data/lab/：台股不偷看那一欄起點到 TAKE 的每天淨值與每一筆（只算一次）
+US_VERS = (1, 2)                                          # 這幾版的美股檔都能用（VER 2 只換台股的新飆股，美股沒有變）
 FILE_US = "ytd_us.json"                                   # data/lab/：美股挑法、今年挑到的做法、每天淨值與每一筆（每週重算）
 
 

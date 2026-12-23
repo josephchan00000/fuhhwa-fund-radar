@@ -537,46 +537,6 @@ def probe2(d: str) -> None:
         print(f"[probe2] {name}: {len(rows)} 列；表頭={'/'.join(f[:20])}；首列={json.dumps(rows[0], ensure_ascii=False)[:260]}")
 
 
-# ── 歷史價量備援：Yahoo 逐檔日線（2026-10-14） ─────────────────────────────
-# 證交所 MI_INDEX 逐日回補被頻率限制卡死（兩輪 100 分鐘只補到 6/3），改以 Yahoo 逐檔
-# 一次取兩年日線，只補「官方分片沒有的日子」。Yahoo 對台股偶有不可能的 bar（2026-09-20
-# 週日 bar 事件）與盤中未收盤 bar → 週末與今日以後一律丟掉。
-
-def yahoo_hist(sym: str, *, rng: str = "2y") -> dict[str, list]:
-    import urllib.parse
-    from datetime import datetime
-
-    from .. import clock
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval=1d"
-    try:
-        doc = json.loads(get_bytes(url, retries=2, timeout=20, use_cache=False).decode("utf-8"))
-    except Exception as e:                                # noqa: BLE001
-        log(f"Yahoo {sym} ✗ {str(e)[:80]}")
-        return {}
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
-    if not res:
-        return {}
-    ts = res.get("timestamp") or []
-    q = ((res.get("indicators") or {}).get("quote") or [{}])[0] or {}
-    today = clock.today_tw().isoformat()
-    out = {}
-    for i, t in enumerate(ts):
-        d = datetime.fromtimestamp(int(t), clock.TW_TZ).date()
-        if d.weekday() >= 5 or d.isoformat() >= today:
-            continue
-
-        def g(k):
-            arr = q.get(k) or []
-            v = arr[i] if i < len(arr) else None
-            return None if v is None else round(float(v), 4)
-        c = g("close")
-        if c:
-            v = g("volume")
-            out[d.isoformat()] = [g("open"), g("high"), g("low"), c, None if v is None else int(v)]
-    return out
-
-
-
 # 長線成長股所需資料源探針（2026-10-14：月營收、投信歷史、財報歷史）
 PROBE3 = {
     "TWSE openapi 月營收": "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
@@ -643,19 +603,28 @@ def parse_revenue(rows) -> tuple[str | None, dict]:
     return ym, out
 
 
-def fetch_revenue() -> tuple[str | None, dict]:
-    """上市、上櫃各一請求；兩邊的資料年月不同時（一邊已換月、一邊還沒），只收最新那個月的。"""
+def fetch_revenue(want: str | None = None) -> tuple[str | None, dict]:
+    """上市、上櫃各一請求；兩邊的資料年月不同時（一邊已換月、一邊還沒），只收最新那個月的。
+    want＝已經過了公告期限、應該要有的月份：官方介面會晚一兩天才換月（2026-12 上櫃 12/11、上市 12/12 才換，
+    12/11 那週的新飆股名單因此只剩 7 檔、應該 57 檔），還沒換的那一邊改抓公開資訊觀測站的彙總表
+    （國內、國外兩頁同時抓、逾時設短：整支 fetch_lab 只有 300 秒，不能讓這裡把已經抓到的那一邊也拖掉）。"""
+    from concurrent.futures import ThreadPoolExecutor
     got = []
-    for url in REV_URLS:
+    for url, mkt in zip(REV_URLS, ("sii", "otc")):
+        y, o = None, {}
         try:
-            rows = json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8"))
+            y, o = parse_revenue(json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8")))
+            log(f"月營收 {url[:60]}：{y} {len(o)} 檔")
         except Exception as e:                            # noqa: BLE001
             log(f"月營收 ✗ {url[:60]} {str(e)[:80]}")
-            continue
-        y, o = parse_revenue(rows)
+        if want and (y or "") < want:
+            with ThreadPoolExecutor(2) as ex:
+                d = list(ex.map(lambda k: fetch_mops_rev(mkt, int(want[:4]), int(want[5:7]), k, retries=1, timeout=20), (0, 1)))
+            log(f"月營收 {want} 官方介面還沒換月，改抓公開資訊觀測站 {mkt}：{len(d[0] or {})}＋{len(d[1] or {})} 檔")
+            if d[0] and d[1]:                              # 國外（KY）那頁抓不到也不能收：只少 4%，會被當成到齊，名單就少那幾家
+                y, o = want, {c: v for c, v in {**d[0], **d[1]}.items() if CODE_RE.match(c)}
         if y:
             got.append((y, o))
-        log(f"月營收 {url[:60]}：{y} {len(o)} 檔")
     if not got:
         return None, {}
     ym = max(y for y, _ in got)
@@ -701,13 +670,13 @@ def parse_mops_rev(html: str) -> dict[str, list]:
 _MOPS_HOST_OK: list[str] = []
 
 
-def fetch_mops_rev(mkt: str, y: int, m: int, k: int = 0) -> dict[str, list] | None:
+def fetch_mops_rev(mkt: str, y: int, m: int, k: int = 0, retries: int = 2, timeout: int = 25) -> dict[str, list] | None:
     """MOPS 營業收入彙總表一頁（mkt＝sii 上市／otc 上櫃；k＝0 國內、1 國外）。抓不到回 None；能用的主機記下來先試。"""
     hosts = list(dict.fromkeys(_MOPS_HOST_OK + list(MOPS_HOSTS)))
     for host in hosts:
         url = MOPS_REV.format(host=host, mkt=mkt, roc=y - 1911, m=m, k=k)
         try:
-            b = get_bytes(url, retries=2, timeout=25, use_cache=False)
+            b = get_bytes(url, retries=retries, timeout=timeout, use_cache=False)
         except Exception as e:                            # noqa: BLE001
             log(f"MOPS 月營收 ✗ {url} {str(e)[:120]}")
             continue
@@ -888,7 +857,7 @@ def probe_v3() -> None:
             time.sleep(2)
     # 5) Yahoo 長歷史與已下市股票
     for sym in ("2330.TW", "2311.TW", "2325.TW", "3474.TW", "2448.TW", "5347.TWO"):
-        h = yahoo_hist(sym, rng="max")
+        h = yahoo_hist_from(sym, "2003-01-01")
         ks = sorted(h)
         log(f"[v3探針] Yahoo {sym}：{len(ks)} 日 {ks[:1]}～{ks[-1:]}")
         time.sleep(1)
@@ -906,7 +875,7 @@ def probe_v3() -> None:
 
 
 def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, list]:
-    """Yahoo 日線（指定起日，period1／period2；range=max 會被降成月線）。格式同 yahoo_hist；
+    """Yahoo 日線（指定起日，period1／period2；range=max 會被降成月線）。→ {日期: [開, 高, 低, 收, 量]}（週末與今天以後丟掉）；
     adj＝True 時每列多一欄還原收盤（adjclose：還原現金股利；Yahoo 的 o／h／l／c 已還原股票股利與分割）。"""
     import urllib.parse
     from datetime import datetime, timezone
@@ -970,6 +939,26 @@ def twse_tr_month(y: int, m: int) -> dict[str, float] | None:
     return parse_mfi94u(doc) if st == "ok" else None
 
 
+def parse_taiex(doc) -> dict[str, list]:
+    """證交所發行量加權股價指數歷史資料（月表）→ {日期: [開盤, 最高, 最低, 收盤]}；表頭對不上的欄不猜。"""
+    out = {}
+    for fields, rows in tables(doc):
+        ks = [col(fields, k) for k in ("開盤指數", "最高指數", "最低指數", "收盤指數")]
+        for r in rows if None not in ks else []:
+            d, v = _roc_date(r[0]), [num(r[k]) for k in ks]
+            if d and all(v):
+                out[d] = v
+    return out
+
+
+def taiex_month(y: int, m: int) -> dict[str, list] | None:
+    """一個月的加權指數開高低收（MI_5MINS_HIST）；抓不到回 None（呼叫端下一輪再試）。"""
+    doc, st = _get(f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date={y:04d}{m:02d}01&response=json", sleep=UA_SLEEP_TWSE)
+    if st == "nodata":
+        return {}
+    return (parse_taiex(doc) or None) if st == "ok" else None
+
+
 def parse_tp_exright(doc) -> list[list]:
     """櫃買除權息計算結果表 → [[除權息日 ISO, 代號, 除權息前收盤價, 除權息參考價, 現金股利, 每仟股無償配股]]。"""
     out = []
@@ -1025,6 +1014,108 @@ def tpex_exright_range(d0: str, d1: str) -> list[list] | None:
     doc = _quick_json(f"https://www.tpex.org.tw/web/stock/exright/dailyquo/exDailyQ_result.php?l=zh-tw"
                       f"&d={roc(d0)}&ed={roc(d1)}&o=json", f"櫃買除權息 {d0}～{d1}")
     return None if doc is None else parse_tp_exright(doc)
+
+
+UNIT_SRC = (                                              # 減資、變更面額恢復買賣參考價（2026-12-22 探針：四張都抓得到）
+    ("上市減資", "https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?startDate={a}&endDate={b}&response=json", ""),
+    ("上市面額", "https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate={a}&endDate={b}&response=json", ""),
+    ("上櫃減資", "https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate={a}&endDate={b}&response=json", "/"),
+    ("上櫃面額", "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate={a}&endDate={b}&response=json", "/"))
+
+
+def parse_units(doc: dict, why: bool = False) -> list[list] | None:
+    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價, 減資原因]]（彌補虧損、退還股款＝櫃買寫現金減資；面額表沒有原因＝空字串）；
+    看不懂表頭、減資表（why）少了原因、有列卻一個日期都看不懂＝None（不當成沒有）。"""
+    tabs = [doc] if doc.get("fields") else (doc.get("tables") or [])
+    out, seen = [], False
+    for t in tabs:
+        f = [str(x) for x in t.get("fields") or []]
+        at = lambda w: next((i for i, x in enumerate(f) if w in x), None)   # noqa: E731
+        kd, kc, kb, kr = at("恢復買賣日期"), at("代號"), at("收盤價格"), at("參考價")
+        if None in (kd, kc, kb, kr):
+            continue
+        kw = at("原因")
+        if why and kw is None:
+            return None
+        seen, rows, ok = True, [r for r in t.get("data") or [] if len(r) == len(f)], 0                # 長度不對的是說明文字
+        for r in rows:
+            m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
+            b, x, ok = num(r[kb]), num(r[kr]), ok + bool(m)
+            if m and b and x and b > 0 and x > 0:
+                e = [f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x, _TAG.sub("", str(r[kw])).strip() if kw is not None else ""]
+                if e not in out:                          # 證交所的表同一件會重複列（南亞科 2014-09-09 兩列、3536 三列）：重複算就變成換兩次
+                    out.append(e)
+        if rows and not ok:
+            return None
+    return out if seen else None
+
+
+def parse_exright_detail(doc) -> list[float] | None:
+    """證交所除權息明細 TWT49UDetail（一檔一天）→ [每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]；表頭變了或沒有這一列＝None。
+    計算結果表（TWT49U）的「權」「權息」只有合計，配股和現金增資分不開，這一張才分開寫。"""
+    fields, rows = (doc or {}).get("fields") or [], (doc or {}).get("data") or []
+    at = [col(fields, "無償配股"), col(fields, "除息"), col(fields, "每千股認購"), col(fields, "每股認購金額")]
+    if None in at or not rows:
+        return None
+    m = [re.search(r"-?[\d,]*\.?\d+", str(rows[0][i])) for i in at]
+    return [float(x.group().replace(",", "")) for x in m] if all(m) else None
+
+
+def twse_exright_detail(code: str, d: str) -> list[float] | None:
+    """一檔、一個除權日（ISO）的明細；抓不到 None。"""
+    return parse_exright_detail(_quick_json(f"https://www.twse.com.tw/rwd/zh/exRight/TWT49UDetail?STK_NO={code}&T1={ymd(d)}&response=json",
+                                            f"除權息明細 {code} {d}"))
+
+
+# 股利公告彙總表每一列的欄數 → [盈餘配股, 公積配股, 除權日, 盈餘現金, 公積現金, 除息日, 認股比率, 認購價, 公告日, 面額] 在第幾欄（2013～2015 有員工紅利、2016～2018、2019 起多一欄參加分派總股數）
+_ANN = {23: (4, 5, 6, 11, 12, 13, 17, 18, 20, 22), 18: (4, 5, 6, 7, 8, 10, 13, 14, 15, 17), 19: (4, 5, 6, 7, 8, 10, 13, 14, 16, 18)}
+
+
+def parse_divann(h: str) -> list[list] | None:
+    """公開資訊觀測站「公司股利分派公告資料彙總表」（t108sb27，一年一市場）→ [[代號, 除權日, 每千股配股, 除息日, 每股現金股利, 每千股認購, 認購價, 公告日, 面額]]
+    （沒有的日期＝None、沒有的數字＝0）。配股寫「元／股」，除以面額才是比例。表頭對不上＝None。"""
+    rows = [[_TAG.sub("", c).replace("&nbsp;", "").strip() for c in _TD.findall(tr)] for tr in _TR.findall(h)]
+    head = [c for r in rows if r and ("公司代號" in r[0] or r[0].startswith(("盈餘轉增資配股", "股東配發內容"))) for c in r]
+    if [w for w in ("盈餘轉增資配股", "法定盈餘公積、資本公積轉增資", "除權交易日", "股東現金股利", "發放之現金", "除息交易日", "認股比率", "認購價", "面額") if not any(w in x for x in head)]:
+        return None
+    day = lambda x: (f"{int(m[1]) + 1911}-{m[2]}-{m[3]}" if (m := re.fullmatch(r"(\d{2,3})/(\d{2})/(\d{2})", x)) else None)    # noqa: E731
+    out = []
+    for r in rows:
+        if not re.fullmatch(r"\d{4}", r[0] if r else "") or len(r) not in _ANN:
+            continue
+        v = [r[i] for i in _ANN[len(r)]]
+        n = lambda i: num(v[i]) or 0.0                                    # noqa: E731, B023
+        par = num(re.sub(r"[^\d.]", "", v[9])) or 10.0                    # 「無面額」：早年的公告漏填，照 10 元
+        if day(v[2]) or day(v[5]):
+            out.append([r[0], day(v[2]), round((n(0) + n(1)) / par * 1000, 6), day(v[5]), round(n(3) + n(4), 8), round(n(6) * 10, 6), n(7), day(v[8]), par])
+    return out
+
+
+def fetch_divann(y: int, mkt: str) -> list[list] | None:
+    """一年、一個市場（sii／otc）的股利與增資公告；抓不到或表頭變了＝None。"""
+    try:
+        b = post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
+                       {"encodeURIComponent": 1, "step": 1, "firstin": 1, "off": 1, "TYPEK": mkt, "year": y - 1911}, timeout=120)
+    except Exception as e:                                                # noqa: BLE001
+        log(f"股利公告 {y} {mkt} ✗ {str(e)[:120]}")
+        return None
+    time.sleep(3)
+    h = _decode(b)
+    out = parse_divann(h)
+    if not out:
+        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）")
+    return out
+
+
+def fetch_units(k: int, d0: str, d1: str) -> list[list] | None:
+    """UNIT_SRC 第 k 張表、指定區間（ISO 日期）；抓不到或看不懂 None。"""
+    nm, url, sep = UNIT_SRC[k]
+    doc = _quick_json(url.format(a=d0.replace("-", sep), b=d1.replace("-", sep)), f"{nm} {d0}～{d1}")
+    if not isinstance(doc, dict):
+        return None
+    if not doc.get("fields") and not doc.get("tables"):       # 這段期間沒有資料：證交所只回一句話
+        return [] if "沒有符合" in str(doc.get("stat") or "") else None
+    return parse_units(doc, k in (0, 2))
 
 
 def probe_fs() -> None:

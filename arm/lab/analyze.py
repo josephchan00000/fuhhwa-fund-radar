@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
+from dataclasses import replace
 
 from . import ledger as LG
 from . import store, ta
@@ -53,6 +54,9 @@ def etf_meta() -> dict[str, dict]:
     return out
 
 
+ISS_BACK = 60                         # 上櫃發行股數往前找幾個交易日（停牌換發新股、減資多半兩三週；更久的是下市）
+
+
 class Data:
     """把分片載入成「交易日曆對齊」的陣列。"""
 
@@ -62,7 +66,7 @@ class Data:
         self.tdcc = store.load("tdcc")
         self.names = {**(store.read_json("names_mkt.json", {}) or {}),
                       **(store.read_json("names.json", {}) or {})}
-        # Yahoo 歷史日線備援（只補官方分片沒有的日子；collect.backfill_yahoo 產）
+        # 每日分片（mkt）2026-06-03 才開始 → 更早的日線（v3data.cut_daily 從長歷史切出來的，一樣是官方行情、當時的成交價）
         self.yh: dict[str, dict] = {}
         self.yh_m: dict[str, str] = {}
         from .collect import yh_codes
@@ -71,7 +75,7 @@ class Data:
             if doc.get("q"):
                 self.yh[c] = doc["q"]
                 self.yh_m[c] = doc.get("m") or ""
-        if long:    # 高股息提前卡位研究：Yahoo 五年日線（yhl）只補 yh 沒有的日子；其他策略不用 long，回測期間不變
+        if long:    # 高股息提前卡位研究：五年日線（yhl）只補 yh 沒有的日子；其他策略不用 long，回測期間不變
             from .collect import yhl_codes
             for c in yhl_codes():
                 doc = store.read("yhl", c) or {}
@@ -80,17 +84,20 @@ class Data:
                     self.yh_m.setdefault(c, doc.get("m") or "")
         cal = set(d for d, doc in self.mkt.items() if doc.get("q_tw") or doc.get("q_tp"))
         cal |= {d for d, _ in self.pos}
-        cal |= set((self.yh.get("TWII") or {}))
+        from . import trades, v3data
+        d0 = min((min(q) for q in self.yh.values()), default="9999")
+        cal |= {d for d in trades.twdays() if d >= d0}
+        self.tw = v3data.twii()                                # 加權指數每天的 [開, 高, 低, 收]
         self.cal = sorted(cal)
         self.ix = {d: i for i, d in enumerate(self.cal)}
         self.T = len(self.cal)
-        # 海外／退回用報價：pos 分片裡揭露當下的收盤
+        # 海外／退回用報價：pos 分片裡揭露當下的收盤（日期改正過的那幾份，收盤是原本標的那天的 → 記在原標日）
         self.pos_px: dict[tuple[str, str], tuple] = {}
         for d, doc in self.pos:
             for ent in (doc.get("etf") or {}).values():
                 for c, v in (ent.get("px") or {}).items():
                     if v and v[0]:
-                        self.pos_px[(c, d)] = (float(v[0]), v[1])
+                        self.pos_px[(c, ent.get("lab") or d)] = (float(v[0]), v[1])
 
     # —— 報價
     def quote(self, code: str, d: str):
@@ -104,7 +111,7 @@ class Data:
                 return None                       # 官方當日兩市齊全卻沒有此檔＝當天沒交易，不用備援
         y = (self.yh.get(code) or {}).get(d)
         if y and y[3]:
-            return [y[0], y[1], y[2], y[3], y[4], None]     # Yahoo 無成交金額 → 均價退回收盤
+            return y
         return None
 
     def price(self, code: str, d: str):
@@ -114,10 +121,38 @@ class Data:
             vol, val = q[4], q[5]
             vwap = (val / vol) if vol and val else None
             return (vwap, q[3])
+        doc = self.mkt.get(d) or {}
+        if LG.is_tw(code) and doc.get("q_tw") and doc.get("q_tp"):      # 台股停牌那天沒有成交價（寶雅 8/7 揭露檔附的是一拆十以後的 79.2）
+            return None
         p = self.pos_px.get((code, d))
         return (None, p[0]) if p else None
 
+    def unit(self, code: str):
+        """台股一檔的股數單位換算（packtest.Unit；減資、變更面額、配股）；海外＝None。"""
+        return self._conv(code)[1] if LG.is_tw(code) else None
+
+    def _conv(self, code: str) -> tuple:
+        from . import packtest as PT
+        if not hasattr(self, "_uc"):
+            self._uc, self._off, self._ue, self._se = {}, PT._off(self), PT.units(), PT.share_events()
+        if code not in self._uc:
+            S = PT._series(self, code, self._off)
+            self._uc[code] = (S, PT._conv(self, code, S, self._ue.get(code), self._se.get(code)))
+        return self._uc[code]
+
+    def close_now(self, code: str, i: int) -> float | None:
+        """台股第 i 天的收盤，換成現在的股數單位（＝series 的 c[i]，不必重建整串）。"""
+        S, u = self._conv(code)
+        x = S["c"][i]
+        return x * u.K[i] if x and u.K else x
+
     def series(self, code: str) -> dict:
+        """一檔對齊交易日曆的開高低收、量、成交值。台股換成現在的股數單位（減資、變更面額、配股；packtest.converted，和 Px 同一套）：
+        不換算的話，減資恢復買賣那天會被當成大漲、除權那天當成大跌，均線、位階、之後的報酬都跟著錯。"""
+        if LG.is_tw(code):
+            from . import packtest as PT
+            S, u = self._conv(code)
+            return {k: list(v) for k, v in PT.converted(S, u.K).items()}
         T = self.T
         o, h, l, c, v, val = ([None] * T for _ in range(6))
         for i, d in enumerate(self.cal):
@@ -147,16 +182,18 @@ class Data:
             q = (doc.get("x_tw") or {}).get(code)
             if q:
                 fp[i] = q[0]
+        u = self.unit(code)
+        if u and u.K:                                     # 買賣超的股數和 series 的價量同一個單位；融資融券、借券餘額只有減資、面額變更會跟著改
+            f, t, dl = ([None if x is None else x / u.A[i] for i, x in enumerate(xs)] for xs in (f, t, dl))
+            mb, sb, lb = ([None if x is None else round(x / u.B[i]) for i, x in enumerate(xs)] for xs in (mb, sb, lb))
         return {"f": f, "t": t, "d": dl, "mb": mb, "sb": sb, "lb": lb, "fp": fp}
 
     def taiex_open(self) -> list:
-        """加權指數開盤（Yahoo ^TWII；官方 MI_INDEX 只有收盤）。開盤進場的回測必須用它當基準起點。"""
-        yi = self.yh.get("TWII") or {}
-        return [(yi.get(d) or [None])[0] for d in self.cal]
+        """加權指數開盤（證交所）。開盤進場的回測必須用它當基準起點。"""
+        return [(self.tw.get(d) or [None])[0] for d in self.cal]
 
     def taiex(self) -> list:
-        yi = self.yh.get("TWII") or {}
-        return [((self.mkt.get(d) or {}).get("idx") or {}).get("taiex") or (yi.get(d) or [None] * 4)[3]
+        return [((self.mkt.get(d) or {}).get("idx") or {}).get("taiex") or (self.tw.get(d) or [None] * 4)[3]
                 for d in self.cal]
 
     def latest(self, part: str) -> tuple[str | None, dict]:
@@ -167,15 +204,16 @@ class Data:
         return None, {}
 
     def issued(self) -> dict[str, int]:
+        """每檔最新的發行股數。上櫃的在行情表上，那天沒成交、停牌的就沒有那一列 → 往前找最近有的那天（只看最新一天時，
+        每天有 50 檔左右整檔從股票池消失；2026-12-17 起騰雲換發新股停牌，抱著它的月營收驚喜就看不到它）。"""
         out: dict[str, int] = {}
-        _, tp = self.latest("q_tp")
-        for c, q in tp.items():
-            if len(q) > 6 and q[6]:
-                out[c] = q[6]
+        for d in sorted(self.mkt, reverse=True)[:ISS_BACK]:
+            for c, q in (self.mkt[d].get("q_tp") or {}).items():
+                if c not in out and len(q) > 6 and q[6]:
+                    out[c] = q[6]
+        from . import packtest as PT
         _, xt = self.latest("x_tw")
-        for c, q in xt.items():
-            if q and len(q) > 1 and q[1]:
-                out[c] = q[1]
+        out.update(PT.issued_now(xt, self.cal[-1], sorted(self.mkt), self.mkt.get))
         return out
 
 
@@ -239,7 +277,7 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
     ctxd = keep if keep is not None else {}                # 中間物件（策略健檢、影子版本、每週改良回測共用）
     meta = etf_meta()
     skip = {e for d, doc in D.pos for e in (doc.get("etf") or {}) if e not in meta}
-    L = LG.build(D.pos, D.price, skip_etfs=skip, cal=D.ix)
+    L = LG.build(D.pos, D.price, skip_etfs=skip, cal=D.ix, ev=lambda c: u.ev if (u := D.unit(c)) else [])
     T = D.T
     if T == 0:
         return {"empty": True}
@@ -310,9 +348,9 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
             continue
         agg: dict[str, list] = defaultdict(lambda: [0.0, 0.0])
         cnt: dict[str, int] = defaultdict(int)
-        for (e, c), (s, cst, q) in state.items():
+        for (e, c), (s, cst, q, n) in state.items():
             if e in act_set and q == "A" and s > 0 and cst > 0:
-                agg[c][0] += s
+                agg[c][0] += s / L.left(c, n)             # 換成現在的股數單位，和收盤價同一個口徑
                 agg[c][1] += cst
                 cnt[c] += 1
         for c in set(agg) | set(cnt):
@@ -335,6 +373,8 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
         tw = LG.is_tw(code)
         S = D.series(code)
         C = D.chips(code) if tw else None
+        U = D.unit(code)
+        now = lambda x, i: x / U.A[i] if U and x else x   # noqa: E731 —— 那天的股數 → 現在的單位（5、20 日加總跨過除權日才不會混在一起）
         evs = ev_by_code.get(code, [])
 
         # —— ETF 日序列
@@ -347,10 +387,10 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
         for ev in evs:
             i = D.ix[ev.date]
             m = meta.get(ev.etf) or {}
-            raw_all[i] += ev.raw
+            raw_all[i] += now(ev.raw, i)
             if m.get("k") != "a":
                 continue
-            conv_act[i] += ev.conv if ev.kind != LG.EXIT else -ev.s0
+            conv_act[i] += now(ev.conv if ev.kind != LG.EXIT else -ev.s0, i)
             if ev.kind in (LG.ADD, LG.NEW):
                 add_iss[i].add(m["is"])
             if ev.kind == LG.NEW:
@@ -422,10 +462,12 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
                 wts_act.append((m["is"], w))
             if not P or P.shares <= 0:
                 continue
+            if (lf := L.left(code, P.u)) != 1.0:          # 除權了、ETF 的揭露還沒把配股算進去：先換成現在的單位
+                P = replace(P, shares=P.shares / lf, pend=P.pend / lf)
             tot_sh += P.shares
             held_pos.append((m, P))
             known = P.quality == "A"          # 舊部位（B）成本不明：不計也不顯示（見 active_cost）
-            conv5 = sum(ev.conv for ev in evs if ev.etf == etf and D.ix[ev.date] >= T - 5)
+            conv5 = sum(now(ev.conv, D.ix[ev.date]) for ev in evs if ev.etf == etf and D.ix[ev.date] >= T - 5)
             held = None
             if P.first and P.first in D.ix:
                 held = T - 1 - D.ix[P.first]
@@ -603,7 +645,7 @@ def run(data: Data | None = None, keep: dict | None = None) -> dict:
                 wl["lay"] = LYR.page_data(LYR.load_res(), lay_today)
                 try:                                  # 法人預估一行小字（docs/lab_forward_plan.md；只顯示當參考）
                     from . import fcst
-                    wl["fc"] = fcst.briefs(list(watch), {c: mrows[c][0] for c in watch if c in mrows}, company.fy_eps())
+                    wl["fc"] = fcst.briefs(list(watch), {c: mrows[c][0] for c in watch if c in mrows}, company.fy_now())
                 except Exception as e:                # noqa: BLE001
                     print(f"[fcst] 飆股段法人預估失敗：{type(e).__name__}: {e}")
         except Exception as e:                            # noqa: BLE001
@@ -824,7 +866,7 @@ def _ta_metrics(S: dict, taiex: list, T: int) -> dict:
 
 def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
     """持有中的每一檔（advice 的 picks）：買進日不晚於那條策略開始記錄的那一天（grades3／grades／book 的 since）＝回測買的（bt），
-    另寫 rl＝since 那天收盤到最新收盤的漲跌（含息：官方除權息參考價的還原倍數；不含成本）。之後才買的 rl＝None（頁面用 now_r）。
+    另寫 rl＝since 那天收盤到最新收盤的漲跌（含息，減資、變更面額也換算：bt3d.tr_closes；不含成本）。之後才買的 rl＝None（頁面用 now_r）。
     since 那天休市就用之前最後一個交易日；那一檔那天沒有收盤就往前找。"""
     from . import bt3d
     if not isinstance(adv, dict) or not D.cal:
@@ -838,14 +880,11 @@ def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
     if not picks:
         return
     cal = D.cal
-    ev = bt3d.events() if ev is None else ev
+    TR = bt3d.tr_closes(D, sorted({p["c"] for p in picks}), ev)
 
-    def close(c: str, i: int, F: list) -> float | None:
-        for j in range(i, -1, -1):
-            q = D.quote(c, cal[j])
-            if q and q[3]:
-                return q[3] * F[j]
-        return None
+    def close(c: str, i: int) -> float | None:
+        cl = (TR.get(c) or ([],))[0]
+        return next((cl[j] for j in range(min(i, len(cl) - 1), -1, -1) if cl[j]), None)
     for p in picks:
         s = since[p["k"]]
         p["since"] = s
@@ -855,8 +894,7 @@ def live_since(adv: dict, D: Data, ev: dict | None = None) -> None:
         k0 = max((i for i, d in enumerate(cal) if d <= s), default=None)
         if k0 is None:
             continue
-        F = bt3d.factor_events(cal, sorted((d, f) for d, f, _ in ev.get(p["c"]) or []))
-        a, b = close(p["c"], k0, F), close(p["c"], len(cal) - 1, F)
+        a, b = close(p["c"], k0), close(p["c"], len(cal) - 1)
         if a and b:
             p["rl"] = round(b / a - 1, 6)
 

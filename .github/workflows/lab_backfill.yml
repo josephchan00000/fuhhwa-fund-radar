@@ -99,7 +99,7 @@ jobs:
               if git commit -q -m "chore: 美股個股資料回補 $(date '+%F %H:%M')"; then
                 for i in 1 2 3; do
                   git push -q origin HEAD:${{ github.ref_name }} && break
-                  git pull -q --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+                  git pull -q --rebase --autostash origin ${{ github.ref_name }} || git rebase --abort || true
                   sleep 5
                 done
               fi
@@ -130,7 +130,7 @@ jobs:
               if git commit -q -m "chore: 美股飆股資料回補 $(date '+%F %H:%M')"; then
                 for i in 1 2 3; do
                   git push -q origin HEAD:${{ github.ref_name }} && break
-                  git pull -q --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+                  git pull -q --rebase --autostash origin ${{ github.ref_name }} || git rebase --abort || true
                   sleep 5
                 done
               fi
@@ -176,6 +176,12 @@ jobs:
             case "$MODE" in *nfcib*) pip install --quiet playwright ;; esac
             pip install --quiet xlrd openpyxl || true
             timeout 1500 python3 scripts/probe_dims.py $(echo "${MODE#dimsprobe}" | tr ":," "  ")
+          elif [ "$MODE" = "cosmosday" ]; then
+            # 宇宙策略的紙上成績每天那一步（txo_data.yml 同兩行）單獨跑
+            pip install --quiet numpy && python3 scripts/backfill_cosmos.py --daily && python3 scripts/run_cosmoslive.py
+          elif [ "$MODE" = "cosmos" ]; then
+            # 宇宙策略（docs/lab_cosmos_plan.md）：七個從沒看過的市場＋對照用的期貨與正 2 ETF 日線 → data/lab/cosmos
+            timeout 600 python3 scripts/backfill_cosmos.py
           elif [ "${MODE#uschipprobe}" != "$MODE" ]; then
             # 美股各指數自己的籌碼（docs/lab_us_chip_plan.md）：CFTC 那斯達克 100、槓桿 ETF、SEC 內部人資料的探針；只印不寫
             timeout 1500 python3 scripts/probe_uschip.py $(echo "${MODE#uschipprobe}" | tr ":," "  ")
@@ -223,7 +229,7 @@ jobs:
               if git commit -q -m "chore: 融資維持率回補 $(date '+%F %H:%M')"; then
                 for i in 1 2 3; do
                   git push -q origin HEAD:${{ github.ref_name }} && break
-                  git pull -q --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+                  git pull -q --rebase --autostash origin ${{ github.ref_name }} || git rebase --abort || true
                   sleep 5
                 done
               fi
@@ -251,14 +257,10 @@ jobs:
             python3 scripts/backfill_lab.py --probe3
           elif [ "$MODE" = "growth" ] || [ "${MODE#growth}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --growth --budget-min 50
-          elif [ "$MODE" = "yahoo" ]; then
-            python3 scripts/backfill_lab.py --yahoo
           elif [ "${MODE#ytd0050}" != "$MODE" ]; then
             # 配置頁「今年」表要的 0050 今年每天收盤（官方分片 2026-06-03 以前沒有 ETF；ytdspec，docs/lab_review_plan.md 第 9.2 節）
             pip install --quiet numpy || true
             timeout 600 python3 scripts/run_ytd.py --tw-bench
-          elif [ "$MODE" = "yhl" ] || [ "${MODE#yhl}" != "$MODE" ]; then
-            python3 scripts/backfill_lab.py --yhl --budget-min 45
           elif [ "$MODE" = "hd" ] || [ "${MODE#hd}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --hd --budget-min 45
           elif [ "$MODE" = "names" ]; then
@@ -269,6 +271,11 @@ jobs:
             python3 scripts/fetch_fcst.py --backfill 260 --full --budget 2400
           elif [ "$MODE" = "probefs" ]; then
             python3 scripts/backfill_lab.py --probe-fs
+          elif [ "${MODE#unitfill:}" != "$MODE" ]; then
+            # 官方減資、變更面額表與上市除權明細補回 2013 年（scripts/backfill_units.py）→ unitchg.json、stkdiv.json；
+            # unitfill:units[:2016-2016]＝減資與面額、unitfill:ann＝股利公告彙總表、unitfill:detail＝公告對不上的逐筆抓證交所明細、unitfill:taiex＝加權指數每天的開高低收
+            REST="${MODE#unitfill:}"; YRS="${REST#*:}"; [ "$YRS" = "$REST" ] && YRS="2013-2026"
+            timeout 14400 python3 scripts/backfill_units.py --budget-min 220 --only "${REST%%:*}" --years "$YRS" || true
           elif [ "${MODE#indfill}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --ind-hist --budget-min 50
           elif [ "$MODE" = "icfill" ]; then
@@ -297,8 +304,10 @@ jobs:
             ONLY=""
             case "$REST" in :*) ONLY="--only ${REST#:}";; esac
             timeout 3000 python3 scripts/fetch_heat.py --backfill --budget-min 45 $ONLY
-          else
+          elif [ "$MODE" = "full" ]; then
             python3 scripts/backfill_lab.py --pos-git --px-days "$PX" --flow-days "$FL" --budget-min 50
+          else
+            echo "::error::沒有這個模式：$MODE（打錯字以前會悄悄跑成一般回補）"; exit 1
           fi
 
       - name: commit 回補分片（回到被觸發的分支）
@@ -309,7 +318,7 @@ jobs:
           git commit -m "chore: 籌碼雷達回補 $(date '+%F %H:%M')" || { echo "無變更"; exit 0; }
           for i in 1 2 3; do
             git push origin HEAD:${{ github.ref_name }} && exit 0
-            git pull --rebase origin ${{ github.ref_name }} || git rebase --abort || true
+            git pull --rebase --autostash origin ${{ github.ref_name }} || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 失敗"; exit 1

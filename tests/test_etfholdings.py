@@ -659,6 +659,8 @@ def test_dashboard_composition_and_weak_badges():
     assert comp[1] == "🟢 構成相符" and "月度基準" in comp[2]   # 不冒稱權重也相符
     weak = fd._eh_verify_chip({"status": "weak", "other": "yahoo", "top_hit": 3, "top_n": 10})
     assert weak[1] == "副源過舊・未能驗證" and "非主來源錯誤" in weak[2]
+    weak = fd._eh_verify_chip({"status": "weak", "other": "etfinfo", "top_hit": 0, "top_n": 10})      # 00986D：不是月度基準
+    assert weak[1] == "未能驗證" and "月度" not in weak[2]
 
 
 # ── 本家兩檔走復華官網 assetsExcel（曾誤標「不支援」——限制在 schema，不在資料） ──
@@ -750,6 +752,17 @@ def test_fhtrust_source_excludes_hedge_futures(monkeypatch):
     assert len(rows) == 6 and all(r["stock_id"] != "TXF" for r in rows)
     # 期貨不進持股，另存「期貨部位」（2026-10-21）
     assert fut == [{"id": "TXF", "name": "臺股期貨避險", "qty": -20, "weight": None, "amt": None}]
+
+
+def test_rows_the_old_parser_missed_are_not_new_buys():
+    """同一來源、同一揭露日重抓多出一列，其他列股數都沒變＝上一版解析漏的 → 前一揭露日也補，不報「新增」（00986D 的 TLTW）。"""
+    a, b, t = ({"stock_id": x, "name": x, "shares": n, "weight": w} for x, n, w in (("A1", 10, 60.0), ("B1", 20, 34.0), ("TLTW US", 156683, 5.801)))
+    old = {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, b], "prev": {"A1": {"shares": 9, "weight": 59.0, "name": "A1"}}, "prev_date": "2026-12-21", "prev_src": "fhtrust"}
+    m = eh.merge_one(old, {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, b, t]})
+    assert m["prev"]["TLTW US"]["shares"] == 156683 and "B1" not in m["prev"] and m["prev"]["A1"]["shares"] == 9
+    c = {**b, "shares": 25}                                                # 別的列也變了＝當天的揭露更新，照舊不動 prev
+    assert "TLTW US" not in eh.merge_one(old, {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, c, t]})["prev"]
+    assert "TLTW US" not in eh.merge_one(old, {"date": "2026-12-22", "src": "etfinfo", "holdings": [a, b, t]})["prev"]
 
 
 def test_merge_rejects_date_regression():
@@ -1498,8 +1511,13 @@ def test_換源必須換到更新的快照(monkeypatch):
     ei_new = ("etfinfo", _BONDS, "2026-07-31", "2026-07-31", 0)
     cands2 = sorted([fh, ei_new], key=lambda c: (c[3], c[4]), reverse=True)
     assert m._prefer_incumbent(cands2, "fhtrust", "2026-07-30")[0][0] == "etfinfo"
-    # 既有來源這次抓不到 → 只能換
-    assert m._prefer_incumbent([ei], "fhtrust", "2026-07-30")[0][0] == "etfinfo"
+    # 既有來源這次抓不到：同一天的快照不換（12/12 本家 5 檔換過去又換回來，看不到新增與出清）；更新的才換
+    assert m._prefer_incumbent([ei], "fhtrust", "2026-07-30") == []
+    assert m._prefer_incumbent([ei_new], "fhtrust", "2026-07-30")[0][0] == "etfinfo"
+    # 只剩 Yahoo 月度前十大（沒有快照日）→ 不能把每日的完整持股頂掉；從來沒抓過的才用它
+    yh = ("yahoo", _BONDS, None, "", -1)
+    assert m._prefer_incumbent([yh], "etfinfo", "2026-07-30") == [] and m._prefer_incumbent([yh], "yahoo", "2026-07-30") == [yh]
+    assert m._prefer_incumbent([yh], None, None) == [yh]
 
 
 def test_dashboard_揭露跨來源時說明清楚():

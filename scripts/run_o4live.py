@@ -24,9 +24,9 @@ def main() -> int:
     a = ap.parse_args()
     out = Path(a.out)
     try:
-        led = json.loads(out.read_text(encoding="utf-8")) if out.exists() else L.new_book()
-    except ValueError:
-        print(f"[O4 紙上紀錄] {out} 讀不進來，不覆寫（只增不改）", flush=True)
+        led = json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError):                         # 檔案不見也停：不能拿今天的資料重補一本
+        print(f"[O4 紙上紀錄] {out} 讀不到，不重開一本（只增不改）", flush=True)
         return 1
     old = {d: json.dumps(v, sort_keys=True) for d, v in (led.get("days") or {}).items()}
     L.update(Path(a.root).resolve(), led, clock.today_tw().isoformat())

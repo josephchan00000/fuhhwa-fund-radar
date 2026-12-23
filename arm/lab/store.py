@@ -92,11 +92,11 @@ def memo(*kinds: str):
         key = f"{fn.__module__}.{fn.__qualname__}"
 
         def sig() -> tuple:
-            out = [str(LAB)]
+            out = [str(LAB), load, read, read_json]              # 讀檔函式被換掉（測試的假資料）＝另一份，不沿用、也不留給後面
             for k in kinds:
                 d = LAB / k
                 if d.exists():
-                    for p in sorted(d.glob("*.json.gz")):
+                    for p in sorted(d.glob("*.json.gz")) if d.is_dir() else [d]:              # 也可以是單一檔（例 stkdiv.json）
                         st = p.stat()
                         out.append((k, p.name, st.st_size, st.st_mtime_ns))
             return tuple(out)
@@ -115,8 +115,11 @@ def memo(*kinds: str):
     return deco
 
 
-def read_json(name: str, default=None):
+def read_json(name: str, default=None, strict: bool = False):
+    """strict＝檔案在但讀不起來就出錯（要寫回去的地方用：當成空的會把整份歷史洗掉）。"""
     p = LAB / name
+    if strict:
+        return fileio.read_json(p, default, strict=True)
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except Exception:                                     # noqa: BLE001

@@ -42,7 +42,7 @@
 - 過去讀數這樣的時候：逐年滾動（每年 1 月 1 日只用之前走完的窗口算每個訊號的成績與每一格），一週的票＝那天現在有效、自己的成績會列、
   那天落的那一格也過的項目數（VER 26；`thermocal.vote`＋`sigage.Prefix`／`passes`）；不扣參數不穩定的（要扣得每年重算參數鄰近，用全部資料算的去扣＝偷看未來）。
   每一週和自己的過去 10 年比、分三組，「多」減「少」52 週一塊重抽，區間 > 0 才寫。研究檔另存 VER 25 的票（`v25`，實戰模擬、期貨加碼照用）。
-  `TZ=Asia/Taipei python3 scripts/run_thermo.py`（約 3 分鐘）→ `data/lab/thermo_research.json`；**跨年要重跑**（`tests/test_thermocal.py` 守 cut＝今年）。
+  `TZ=Asia/Taipei python3 scripts/run_thermo.py`（約 3 分鐘）→ `data/lab/thermo_research.json`；**跨年要重跑**（2026-12-22 起 `lab_opt.yml` 每週一帶 `--auto` 自動做，不是今年的才跑；`tests/test_thermocal.py` 守 cut＝今年，1/20 起才紅）。
 - **畫面**（`heatviz.today_core`，景氣頁與訊號總覽共用；class 一律 `tq` 開頭）：溫度計卡 `thermo_card`（三列細長條，中線＝0、警示往左、偏多往右，三列同一把尺；右邊讀數＋色點；
   每一列是 `<label for>`，點了切換下面的清單）→ `cal_block`（只列有關係、相反的，其他一句；訊號總覽不放）→ 短線｜中線｜長線切換
   （radio＋CSS：`.tqrb:nth-of-type(n):checked~.tqps .tqpn:nth-child(n)`，沒有 JS 也能切；預設短線）→ 每一段偏多、警示兩張清單（`_tq_side`：標題寫看什麼，先列 `TODAY_PER_SIDE`＝3 類、其餘收起；

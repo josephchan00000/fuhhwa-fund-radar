@@ -188,3 +188,8 @@ def test_fetch_foreign_on_reports_closed_pending_and_failures(monkeypatch):
                               "date": "2026-10-20"}
     assert pend == {"NVDA US"} and "NVDA US" not in out
     assert st == {"ok": 1, "pend": 1, "none": 0, "fail": 1}            # LITE 抓不到；台股代號不在範圍
+
+
+def test_spain_and_new_zealand_and_unknown_codes_are_reported():
+    assert yahooq.to_yahoo("TEF SQ") == "TEF.MC" and yahooq.to_yahoo("FPH NZ") == "FPH.NZ"
+    assert yahooq.unknown_exch(["TEF SQ", "ABC ZZ", "2330", "US83368TBT43"]) == {"ZZ": 1}

@@ -13,7 +13,7 @@
 1. **CI 端即時偵測**：`daily_fund.sh` 在建表前跑 `scripts/check_holdings_intro.py`，把缺口寫 `data/holdings_intro_gap.json`（入庫），
    儀表板「網頁更新時間」列顯示 🔴「N 檔缺簡介」警示章。
 2. **每日固定補齊迴路**：主責＝15:33 盤後籌碼 Routine 步驟②；晨間 9⑤ 只讀、連兩天紅才 backstop。讀 gap 檔見 🔴 → WebSearch 補 `config/holding_profiles.json` 並 push。
-   **push 就落地**：該檔已入 daily.yml 自動併檔通道（防呆＝JSON 驗證＋有簡介筆數不得減少、壞檔/倒灌保 main 版），不需 PR/merge/dispatch/監看。
+   **push 就落地**：該檔已入 daily.yml 自動併檔通道（`scripts/merge_channel.py` 逐筆合併＋有簡介筆數不得減少，沒過就保 main 版），不需 PR/merge/dispatch/監看。
 3. **pytest 守覆蓋**：`tests/test_holdings_intro.py` 斷言「已入庫的基金快照前十大 100% 有簡介」，容器端一旦看到含新標的的快照就會紅、逼在發佈前補齊。
 
 範圍：1、2 從 2026-10-21 起也含 ETF 完整持股、10-24 起含美股強勢品質股的股票（見 [全部更新](../ops/daily-update.md) 9⑤）；3 只守基金，ETF 持股另有 `test_etf_持股簡介覆蓋率不倒退`。

@@ -68,14 +68,13 @@ def lppls_item(lp: dict, N: dict, PRE: dict, k: str) -> None:
 
 def load_tw_val() -> dict:
     """上市櫃月底市值與近四季歸屬母公司淨利 → {YYYY-MM: [有四季淨利那批公司的市值, 它們的四季淨利(元), 全部市值, 台積電市值]}。"""
-    from . import store
-    from .packtest import deadline
+    from .packtest import deadline, me_load
     from .v3data import load_fs
     fs = load_fs()
     q_all = sorted({q for e in fs.values() for q in e})
     out = {}
     for kind in ("v3me_tw", "v3me_tp"):
-        for _, doc in store.load(kind):
+        for _, doc in me_load(kind):
             d, s = (doc or {}).get("d"), (doc or {}).get("s") or {}
             if not d:
                 continue

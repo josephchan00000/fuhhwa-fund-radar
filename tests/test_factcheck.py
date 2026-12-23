@@ -1,4 +1,6 @@
 """高風險數字事實核對：抽取／比對／降級三路徑離線測試（不打網路）。"""
+import re
+
 import pytest
 from datetime import date
 
@@ -79,6 +81,28 @@ def test_us_index_claims_anchor_and_verdicts():
     down = {"us": lambda k: None}
     res2 = factcheck.check_claims(claims, fetchers={**_OFFICIAL, **down})
     assert all(r.status == "⚪" for r in res2)
+
+
+def test_us_index_check_is_connected_and_skips_other_spans():
+    """報告的日期行寫「對應美股交易日」之後，美股指數從 2026-08-03 起沒有核對；接回來的同時，這幾類寫法不能誤判。"""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "check_numbers.py").read_text(encoding="utf-8")
+    pat = re.search(r'_re\.search\(r"(對應[^"]+)"', src)[1]
+    for head in ("對應交易日：2026/12/22", "對應昨夜美股交易日：2026/12/22", "對應美股交易日：2026/12/22"):
+        assert re.search(pat, head).groups() == ("2026", "12", "22")
+    day = date(2026, 12, 8)
+    got = lambda t: [(c.kind, c.value) for c in factcheck.extract_us_index_claims(t, day)]      # noqa: E731
+    for t in ("費半 11/27 收 9,186.71 點，兩天合計漲逾 7%", "- 12/4（五）：費半跌 6.40%。Nasdaq 跌 2.37%、S&P 500 跌 1.47%",
+              "費半上週大漲 11.2%", "費半 11 月仍累計跌約 17.9%", "S&P 500 全週跌約 3.2%", "週四費半重挫 2.66%",
+              "iShares 半導體 ETF（SOXX）上漲 3%", "通用汽車進 Nasdaq-100 首日收漲 7.4%", "輝達另遭標普降評，跌 4.6%",
+              "S&P 500 過半成分股收漲，**埃克森美孚漲近 2%**", "### 費半單日跌 6.40%（CNBC 2026/12/04｜2026/12/09 06:00 TST）"):
+        assert got(t) == [], t
+    assert got("- 12/8（二）：費半收 8,933.82 點、跌 0.65%。Nasdaq 漲 0.84%") == [
+        ("us_sox_chg", 0.65), ("us_sox_close", 8933.82), ("us_ndq_chg", 0.84)]
+
+
+def test_flip_between_long_and_short_is_not_checked():
+    assert factcheck.extract_claims("12/22 外資台指期由淨空單轉為淨多單 5,000 口。", 2026, date(2026, 12, 23)) == []
 
 
 def test_us_index_hardening_no_false_positives():
@@ -289,3 +313,24 @@ def test_index_chg_skips_intraday_context():
     # 回歸保護：純收盤句、盤中詞在數字之後，照抽
     assert chg("台股 8/31 終場下跌 202.98 點，收 46,021.00 點") == [202.98]
     assert chg("台股 8/31 終場下跌 202.98 點，盤中最低下探 45,450.21 點") == [202.98]
+
+
+def test_right_number_wrong_direction_is_red():
+    """2026-12-23：官方賣超 178.6 億寫成買超、費半跌寫成漲，以前只比大小都判 🟢。"""
+    D = date(2026, 12, 22)
+    f = {"flows": lambda d: {"total": -178.6, "foreign": -120.0}, "index": lambda d: (43000.0, -500.0),
+         "tx": lambda d: -96000.0, "us": lambda k: {"2026-12-22": (9662.6, -4.57)}}
+    run = lambda t: [x.status for x in factcheck.check_claims(factcheck.extract_claims(t, 2026, D), f)]
+    assert run("12/22 三大法人合計買超 178.6 億元") == ["🔴"] and run("12/22 三大法人合計賣超 178.6 億元") == ["🟢"]
+    assert run("12/22 三大法人買賣超 178.6 億元") == ["🟢"]                                  # 看不出方向：只比大小
+    assert run("12/22 加權指數上漲 500 點") == ["🔴"] and run("12/22 外資台指期淨空單 96,000 口") == ["🟢"]
+    us = lambda t: [x.status for x in factcheck.check_claims(factcheck.extract_us_index_claims(t, D), f)]
+    assert us("費半漲 4.57%") == ["🔴"] and us("費半重挫 4.57%") == ["🟢"]
+
+
+def test_thresholds_and_previews_are_not_claims():
+    D = date(2026, 11, 17)
+    assert factcheck.extract_claims("11/16 觀察三大法人賣超能否降至 500 億元以下", 2026, D) == []
+    c = factcheck.extract_claims("三大法人合計賣超1,143.9億元、11/18結算（經濟日報，11/16｜重要度8/10）", 2026, D)
+    assert [(x.day, x.value, x.sign) for x in c] == [(date(2026, 11, 16), 1143.9, -1)]
+    assert factcheck._sent_date("12/31 收 40,000.1", 2027, date(2027, 1, 4)) == date(2026, 12, 31)

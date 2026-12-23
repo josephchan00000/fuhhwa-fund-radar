@@ -13,6 +13,8 @@ from __future__ import annotations
 import html
 import json
 
+from ..clock import today_tw
+from . import boomrange as BR
 from . import cfgpage as CFP
 from . import corepage as CPG
 from . import pickcal as PC
@@ -94,13 +96,13 @@ def tw_keys(A: dict, P: dict | None) -> tuple[list[str], list[str]]:
 
 
 def _next_buys(evs: list[dict], k: str, n: int = 3) -> str:
-    """下幾次進場：「10/30 名單・11/2（一）開盤買」。"""
+    """下幾次進場：「10/30 名單・11/2（一）開盤買」。名單＝買進日之前最近的一份（格子滿、上一份沒買的那週不能算到前一份）。"""
     out = []
     for e in evs:
         if e["k"] != k or e["act"] not in ("買進",):
             continue
-        fix = next((x["d"] for x in evs if x["k"] == k and x["act"] in ("名單", "換股") and x["d"] < e["d"]
-                    and not any(y["k"] == k and y["act"] == "買進" and x["d"] < y["d"] < e["d"] for y in evs)), None)
+        fix = max((x["d"] for x in evs if x["k"] == k and x["act"] in ("名單", "換股") and x["d"] < e["d"]
+                   and not any(y["k"] == k and y["act"] == "買進" and x["d"] < y["d"] < e["d"] for y in evs)), default=None)
         t = (f"{_md(fix)} 收盤名單・" if fix else "") + f"{_mdw(e['d'])}{e['at']}買" + (f" {len(e['items'])} 檔" if e["items"] else "")
         out.append(t)
         if len(out) >= n:
@@ -388,7 +390,10 @@ def past_cmp_adv(b: dict, held: list[dict]) -> tuple[str, bool]:
     return f'這一次平均 {_pc(a)}；過去最差一次 {_pp(e["lo"])}（{e["n"]} 次）', a * 100 < e["lo"]
 
 
-def past_cmp_curve(live: dict | None, bt_mdd, y0) -> tuple[str, bool]:
+def past_cmp_curve(live: dict | None, bt_mdd, y0, rng: dict | None = None) -> tuple[str, bool]:
+    """rng＝boomrange.txt()：過去算很多次的，寫範圍；「比過去最差還差」跟十次裡最慘的那次比，不是跟中間比。"""
+    if live and rng:
+        return (f'這次最深跌 {live["mdd"] * 100:.1f}%；過去（{y0} 年起，算 {rng["n"]} 次）最深多半跌 {rng["mr"]}', live["mdd"] > rng["deep"])
     if not live or not bt_mdd:
         return "", False
     return (f'這次最深跌 {live["mdd"] * 100:.1f}%；過去最深跌 {bt_mdd * 100:.0f}%' + (f'（{y0} 年起）' if y0 else ""), live["mdd"] > bt_mdd)
@@ -506,39 +511,7 @@ def _card(k: str, name: str, col: int | None, held: list[dict], todo: list[dict]
             + (f'<div class="pklk">{link}</div>' if link else "") + '</section>')
 
 
-W9_FILE = "tw-superstock-lab/reports/W9_results.json"     # 書上的選股＋書上的買點（W9 主規格；新飆股不等買點的理由）
-W10_FILE = "tw-superstock-lab/reports/W10_results.json"   # 新飆股買法（8 格、新上名單先）的回測（sxfixspec；docs/lab_boom_v2_plan.md 第 9 節）
-
-
-def w10() -> dict:
-    """W10 回測摘要：{"pick": 換成的做法, "cur": 原本的做法, "tr": 加權報酬指數}，每個 {cagr: {all,h1,h2}, mdd, yearly, cap}。讀不到＝{}。"""
-    from pathlib import Path
-    try:
-        d = json.loads((Path(__file__).resolve().parents[2] / W10_FILE).read_text(encoding="utf-8"))
-    except Exception:                                    # noqa: BLE001
-        return {}
-    R = d.get("runs") or {}
-    if d.get("verdict") != "換" or d.get("pick") not in R:
-        return {}
-    out = {"pick": R[d["pick"]], "cur": R.get(d.get("current")) or {}, "tr": d.get("bench_tr") or {}, "last": d.get("last"),
-           "skip": R.get(d["pick"].replace("-off-", "-on-")) or {}}      # 同一組、只差「漲太遠先不買」
-    try:
-        w9 = json.loads((Path(__file__).resolve().parents[2] / W9_FILE).read_text(encoding="utf-8"))
-        out["book"] = (w9.get("runs") or {}).get(w9.get("main")) or {}
-    except Exception:                                    # noqa: BLE001
-        out["book"] = {}
-    return out
-
-
-def nowait_txt(W: dict) -> str:
-    """新飆股為什麼不等買點（docs/lab_pick_arch_plan.md 第 2 節）：同一份名單試過的兩種等法都比較差。讀不到數字＝只寫做法。"""
-    a, sk, bk = (W.get("pick") or {}).get("cagr") or {}, (W.get("skip") or {}).get("cagr") or {}, (W.get("book") or {}).get("cagr") or {}
-    y22 = ((W.get("pick") or {}).get("yearly") or {}).get("2022")
-    s = "這條不等買點：名單出來，下一個交易日開盤就買。"
-    if a.get("all") is not None and sk.get("all") is not None and bk.get("all") is not None:
-        s += (f'2019 年起試過的兩種等法都比較差：同一份名單漲太遠先不買，一年 {_pc(sk["all"])}；照書上的選股和買點，一年 {_pc(bk["all"])}；'
-              f'現在的做法一年 {_pc(a["all"])}' + (f'（2022 年 {_pc(y22)}）' if y22 is not None else "") + "。")
-    return s + "之後會試「到條件才買」（開低、拉回、創新高），比較好才換。"
+NOWAIT = ("這條不等買點：名單出來，下一個交易日開盤就買。試過漲太遠先不買、開低才買、拉回才買、創新高才買、照書上的買點，都沒有比較好。")   # W9～W11（docs/lab_pick_arch_plan.md 第 2、8 節）
 
 
 def _tw_days(a: str, b: str) -> tuple[str, str, list[str]]:
@@ -567,6 +540,9 @@ def boom_box(P: dict) -> dict | None:
     rec = not K.get("trial") and P.get("wk") == K.get("d") and P.get("buy")   # 正式名單、那本帳已經照它排好要買的
     fill = {x["c"] for x in P.get("buy") or [] if x.get("fill")}
     free = slots - (len(held) - len(sell))
+    last = K.get("last") or P.get("d")
+    nx = PC.next_day("tw", K["d"]) if K.get("d") else None
+    old = not K.get("trial") and not rec and bool(nx and last and nx <= last)   # 那份名單的買進日已經過了（這一週的還沒算出來）：不能再叫人買
     rows, k = [], 0
     for r in K["rows"]:
         c = r["c"]
@@ -574,18 +550,19 @@ def boom_box(P: dict) -> dict | None:
             stt = "h"
         elif rec:
             stt = "b" if c in fill else "w"
+        elif old:
+            stt = "w"
         else:
             stt = "b" if k < free else "w"
             k += 1
         rows.append([c, r.get("n") or c, r.get("rs"), r.get("wk") or 1, "；".join(r.get("why") or []), r.get("px"), stt])
     from datetime import date, timedelta
-    last = K.get("last") or P.get("d")
     d0 = (date.fromisoformat(last) - timedelta(days=240)).isoformat()
     d1 = (date.fromisoformat(last) + timedelta(days=200)).isoformat()
     a, b, hol = _tw_days(d0, d1)
-    nx = PC.next_day("tw", K["d"]) if K.get("d") else None
     return {"d": K.get("d"), "last": last, "trial": bool(K.get("trial")), "fix": P.get("next_wk") if K.get("trial") else None,
             "buyd": PC.next_day("tw", P["next_wk"]) if K.get("trial") and P.get("next_wk") else nx, "top": slots, "free": free,
+            "past": old, "wait": "、".join(P.get("wait") or []) if old else "",
             "rows": rows, "hold": [[h["c"], h.get("n") or h["c"], h.get("out"), bool(h.get("sell"))] for h in P.get("hold") or []],
             "hr": {h["c"]: round(h["r"], 4) for h in P.get("hold") or [] if h.get("r") is not None},
             "px": K.get("px") or {}, "td": [a, b, hol], "hn": P.get("hold_n") or 60}
@@ -606,6 +583,10 @@ def _todo_box(P: dict, X: dict | None) -> str:
             if b and X.get("buyd"):
                 lines.append((f'{_mdw(X["buyd"])}開盤', f'<b class="up">買 {len(b)} 檔</b>（照 {_md(X["last"])} 收盤試算）：'
                               + "、".join(_e(r[1]) for r in b)))
+        elif X.get("past"):
+            fri = P.get("wk_today") and X.get("wait")
+            lines.append((f'{_mdw(X["last"])}收盤' if fri else "", (f'名單等{" " if X["wait"][0].isdigit() else ""}{_e(X["wait"])}到齊才定案' if X.get("wait") else "這一週的名單還沒算出來")
+                          + (f'，最晚 {_mdw(P["next"])}早上' if fri and P.get("next") else "") + f'；下面先列 {_md(X["d"])} 那份，買進的日子已經過了'))
         elif b and X.get("buyd"):
             lines.append((f'{_mdw(X["buyd"])}開盤', f'<b class="up">買 {len(b)} 檔</b>（{_md(X["d"])} 的名單）：' + "、".join(_e(r[1]) for r in b)))
         elif X.get("free", 0) <= 0:
@@ -621,23 +602,18 @@ def _todo_box(P: dict, X: dict | None) -> str:
 
 
 def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, held: list[dict] | None = None,
-              todo: list[dict] | None = None, sc: dict | None = None, W: dict | None = None) -> str:
+              todo: list[dict] | None = None, sc: dict | None = None) -> str:
     """新飆股（docs/lab_boom_v2_plan.md 第 8、9 節；docs/lab_pick_arch_plan.md 第一段、第 9 節；模板＝_card）：
     現在拿著（和別的策略同一張表）→ 接下來 → 我的（觀察／已買，存在這台裝置）→ 這週名單（8 格、為什麼是這幾檔、照規則排隊：
     上名單週數分段、排第幾、買完的位置一條虛線、標自己的狀態）→ 為什麼不等買點 → 規則（收起）→ 原本那一本（收起）。
     書上的買點不放在這張卡（原本的飆股名單在研究紀錄）。名單在瀏覽器畫（pkBoomDraw）；X＝boom_box（tw_view 算一次）。"""
-    W = w10() if W is None else W
-    if W.get("pick"):
-        a, c, t = W["pick"], W.get("cur") or {}, W.get("tr") or {}
-        past = (f'2019 年起照做一年 <b>{_pc(a["cagr"]["all"])}</b>、最慘時跌 {a["mdd"]["all"] * 100:.0f}%'
-                f'（同一段大盤一年 {_pc((t.get("cagr") or {}).get("all"))}、最慘時跌 {(t.get("mdd") or {}).get("all", 0) * 100:.0f}%；'
-                f'原本每檔 12.5%、最多 20 檔的買法一年 {_pc((c.get("cagr") or {}).get("all"))}、最慘時跌 {(c.get("mdd") or {}).get("all", 0) * 100:.0f}%）。'
-                "每一年只用之前幾年的資料找條件。")
-        y = (a.get("yearly") or {}).get("2026")
-        yc = (c.get("yearly") or {}).get("2026")
-        notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；2023 年起只比原本的買法多 "
-                 f'{((a["cagr"]["h2"] - (c.get("cagr") or {}).get("h2", 0)) * 100):.1f} 個百分點'
-                 + (f'，今年到 {_md(W.get("last"))} {_pc(y)}（原本的買法 {_pc(yc)}）' if y is not None and yc is not None else "") + "。",
+    G = BR.txt()
+    if G:
+        t = (((((bundle or {}).get("R") or {}).get("mk") or {}).get("tw") or {}).get("sc") or {}).get("plan", {}).get("boom", {}).get("hold") or {}
+        past = (f'2019 年起照做一年大約 <b>{G["yr"]}</b>（中間 {G["mid"]}）、最慘時跌 {G["mr"]}'
+                + (f'（同一段大盤一年 {_pc(t["cagr"]).lstrip("+")}、最慘時跌 {t["mdd"] * 100:.0f}%）' if t.get("cagr") is not None else "")
+                + f'。只抱 8 檔，名單差一點成績就差很多，所以寫範圍：找條件的資料換一份、名單隨機少一成，算 {G["n"]} 次、寫中間八成，{G["beat"]} 次贏大盤。每一年只用之前幾年的資料找條件。')
+        notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；和原本每檔 12.5%、最多 20 檔的買法差不多，差距在上面的範圍以內。",
                  "最多 8 檔：每年漲最多的股票買到的次數比原本少一半，但每一檔都放到一格的錢。",
                  "為什麼抱 60 天：條件是用「買進後 60 個交易日」的漲幅找出來的；到期還在名單上就續抱，試過多半比較差。",
                  "回測從 2019 年起，大多是上漲的年份；最慘時跌得比大盤深很多。"]
@@ -656,7 +632,7 @@ def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, 
         after += ('<h3 class="cfh3" id="pkbxh">這週名單<span class="sub">'
                   + (f'{_e(_md(X["last"]))} 收盤試算・{_e(_md(X["fix"]))} 收盤定案' if X["trial"] else f'{_e(_md(X["d"]))} 收盤')
                   + '</span></h3><div class="pkbx" id="pkbx"></div>'
-                  + f'<p class="pknw">{_e(nowait_txt(W))}</p>'
+                  + f'<p class="pknw">{_e(NOWAIT)}</p>'
                   '<div class="pkrl">原本的飆股名單（書上的買點）移到<a data-go="plan" data-pm="tw" data-at="cf-tw-sx">研究紀錄</a>。</div>')
     else:
         nw = P.get("next_wk")
@@ -884,15 +860,14 @@ def tw_view(data: dict, bundle: dict, today: str | None = None) -> dict:
     B = bench("tw")
     from . import ks as KS
     halt = KS.paused()
-    W10 = w10() if P else {}
     cards, score = [], []
     for k in main:
         if k == "boom":
             held, todo = boom_rows(P, B)
             cv = P.get("curve") or {}
             sc = score_of(held, curve_stat(cv.get("d"), cv.get("nav"), cv.get("tr")))
-            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], ((W10.get("pick") or {}).get("mdd") or {}).get("all"), 2019)
-            cards.append(boom_card(P, evs, bundle, X, col[k], held, todo, sc, W10))
+            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], None, 2019, BR.txt())
+            cards.append(boom_card(P, evs, bundle, X, col[k], held, todo, sc))
             name = NAMES["boom"]
         elif k in book:
             held, todo = adv_rows(A, k, B, cal["d"])
@@ -1288,7 +1263,7 @@ function pkMark(c,n,s){const M=pkMine(),X=pkBx()||{};
   pkMineSave(M);pkBoomDraw();if(typeof pkCalDraw==='function')pkCalDraw('tw');}
 function pkSt(r){const X=pkBx()||{};if(r[6]==='h'){const h=(X.hold||[]).find(x=>x[0]===r[0]);
     return h&&h[3]&&h[2]?`<span class="pkst s">${pkMd(h[2])} 開盤賣</span>`:'<span class="pkst h">拿著</span>';}
-  return r[6]==='b'?`<span class="pkst b">${pkMd(X.buyd)} 開盤${X.trial?'會':''}買</span>`:'<span class="pkst w">等空位</span>';}
+  return r[6]==='b'?`<span class="pkst b">${pkMd(X.buyd)} 開盤${X.trial?'會':''}買</span>`:`<span class="pkst w">${X.past?'等新名單':'等空位'}</span>`;}
 function pkRow(r,no){return `<tr class=pkqr><td class=l>${no?`<span class="pkno${r[6]==='b'?' b':''}">${no}</span>`:''}<a data-c="${esc(r[0])}" data-co="${esc(r[0])}"><b>${esc(r[1])}</b></a> <span class=cd>${esc(r[0])}</span>`+
     `<div class="sm2 pkwhy">${esc(r[4]||'')}</div><div class="sm2 mo">強度 ${f(r[2],0)}・收盤 ${fp(r[5])}</div></td>`+
     `<td class=hm>${f(r[2],0)}</td><td class=hm>${fp(r[5])}</td><td class=pkstc>${pkSt(r)}</td><td class=pkmc>${pkMarkBtns(r[0],r[1])}</td></tr>`;}
@@ -1300,9 +1275,9 @@ function pkSlots(X){const R=X.rows||[],B=R.filter(r=>r[6]==='b'),HL=X.hold||[],t
   const cells=K.map(h=>cell('h',h[0],h[1],h[2]?`${pkMd(h[2])} 賣`:'拿著',HR[h[0]]))      /* 手機一格約 70px：字要短；拿著的多一行買進後漲跌 */
     .concat(B.map(r=>cell('b',r[0],r[1],X.buyd?`${pkMd(X.buyd)} ${X.trial?'會買':'開盤買'}`:'會買')),Array.from({length:emp},()=>cell('e','','','空')));
   let t;
-  if(!K.length&&!SL.length)t=B.length?`<b>從現金開始</b>：${buy} ${B.length} 檔，每檔約 1/${top} 的錢。`:'從現金開始，這次沒有要買的。';
+  if(!K.length&&!SL.length)t=B.length?`<b>從現金開始</b>：${buy} ${B.length} 檔，每檔約 1/${top} 的錢。`:X.past?'從現金開始，等這一週的名單。':'從現金開始，這次沒有要買的。';
   else{t=[K.length?`<b>拿著 ${K.length} 檔</b>`:'',SL.length?`${SL[0][2]?pkMdw(SL[0][2]):''}開盤賣 ${SL.map(h=>esc(h[1])).join('、')}（抱滿 ${hn} 個交易日）`:'',
-      X.free>0?`<b>空 ${X.free} 格</b>：${B.length?`${buy} ${B.length} 檔`:'這次沒有要買的'}`:'<b>沒有空格</b>，這次不買'].filter(x=>x).join('・')+'。';
+      X.free>0?`<b>空 ${X.free} 格</b>：${B.length?`${buy} ${B.length} 檔`:X.past?'等這一週的名單':'這次沒有要買的'}`:'<b>沒有空格</b>，這次不買'].filter(x=>x).join('・')+'。';
     if(K.length&&K[0][2])t+=`下一次有空格：${pkMdw(K[0][2])}開盤賣 ${esc(K[0][1])}（抱滿 ${hn} 個交易日）。`;}
   return `<div class=pkslots>${cells.join('')}</div><div class=pksltx>${t}</div>`;}
 /* 照規則排隊：順序就是 boom_box 的列（上名單週數少的先、週數一樣比強度）。還在名單上、已經拿著的放最上面一段、不占號碼；
@@ -1312,7 +1287,7 @@ function pkBxDraw(){const box=$('#pkbx'),X=pkBx();if(!box||!X)return;const R=X.r
   const nw={};Q.forEach(r=>{nw[r[3]]=(nw[r[3]]||0)+1;});
   const lo=B.length?Math.min(...B.map(r=>r[2]==null?1e9:r[2])):null,S2=lo==null?[]:Q.slice(cut).filter(r=>r[2]!=null&&r[2]>lo);
   const ex=S2.slice().sort((a,b)=>b[2]-a[2]).slice(0,3).map(r=>`${esc(r[1])}（強度 ${f(r[2],0)}、第 ${r[3]} 週）`);
-  const cutRow=`<tr class=pkcut><td colspan=5><b>${B.length?(B.length>=top?`${top} 格買滿`:`空的 ${B.length} 格買滿`):X.free>0?'這次沒有要買的':`${top} 格都拿著`}：以下${X.trial?'照試算':''}這次不買。</b>`+
+  const cutRow=`<tr class=pkcut><td colspan=5><b>${B.length?(B.length>=top?`${top} 格買滿`:`空的 ${B.length} 格買滿`):X.past&&X.free>0?`這是 ${pkMd(X.d)} 的名單`:X.free>0?'這次沒有要買的':`${top} 格都拿著`}：以下${X.trial?'照試算':''}這次不買。</b>`+
     `等拿著的股票抱滿 ${hn} 個交易日賣掉、空出格子，下一份名單重新排。`+
     (S2.length?`<span class=pkcw>強度比買進的還高、但上名單比較久的有 ${S2.length} 檔，所以排在後面：${ex.join('、')}${S2.length>3?'等':''}。</span>`:'')+'</td></tr>';
   let h='',g=null;

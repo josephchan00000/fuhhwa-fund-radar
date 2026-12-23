@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 TW_TZ = timezone(timedelta(hours=8))          # 台北時間 UTC+8（台灣無日光節約）
 
@@ -25,3 +26,15 @@ def today_tw() -> date:
 def stamp_tw(fmt: str = "%Y-%m-%d %H:%M") -> str:
     """台北此刻的字串戳（預設 YYYY-MM-DD HH:MM）。"""
     return now_tw().strftime(fmt)
+
+
+def bar_day(meta: dict, default: int = -18000):
+    """Yahoo 日線的時間戳 → 交易所當地日期。一定要照每一天自己的時差：meta 的 gmtoffset 只是「現在」的，期貨（GC=F、ES=F）的時間戳是紐約 00:00，
+    冬天抓整段歷史時夏令那半年會全部早一天，星期一變成星期日被當週末丟掉；台幣匯率（TWD=X）是倫敦 00:00，用 UTC 日期夏天也會早一天。
+    查不到時區名稱才用 gmtoffset（再沒有＝default 秒）。"""
+    try:
+        tz = ZoneInfo(meta["exchangeTimezoneName"])
+    except (KeyError, TypeError, ValueError, OSError):
+        off = int(meta.get("gmtoffset") or default)
+        return lambda t: datetime.fromtimestamp(int(t) + off, timezone.utc).date()
+    return lambda t: datetime.fromtimestamp(int(t), tz).date()

@@ -492,7 +492,7 @@ def merge_one(old: dict | None, new: dict | None) -> dict | None:
     if old.get("date") and new.get("date") and str(new["date"]) < str(old["date"]):
         return old
     if old.get("date") and old["date"] == new.get("date"):
-        return _drop_fake_prev({**new, "prev": old.get("prev") or {},
+        return _drop_fake_prev({**new, "prev": _missed(old, new),
                                 "prev_date": old.get("prev_date"),
                                 "prev_src": old.get("prev_src"),
                                 "prev_fut": old.get("prev_fut")})
@@ -522,6 +522,16 @@ def merge_one(old: dict | None, new: dict | None) -> dict | None:
                             "prev_src": (old.get("src") if prev
                                          else old.get("prev_src")),
                             "prev_fut": (old.get("fut") if prev else old.get("prev_fut"))})
+
+
+def _missed(old: dict, new: dict) -> dict:
+    """同一來源、同一揭露日再抓一次多出來的列（其他列股數一模一樣）＝上一版解析漏掉的，不是新買的：前一揭露日也補同一列，
+    不然補好解析的那天會冒出假的「新增」（00986D 的 TLTW，2026-12-23）。"""
+    prev, a, b = old.get("prev") or {}, _index(old.get("holdings") or []), _index(new.get("holdings") or [])
+    if not prev or not a or old.get("src") != new.get("src") or any(b.get(k, {}).get("shares") != h.get("shares") for k, h in a.items()):
+        return prev
+    return {**prev, **{k: {"shares": h.get("shares"), "weight": h.get("weight"), "name": h.get("name") or None}
+                       for k, h in b.items() if k not in a and k not in prev}}
 
 
 def _drop_fake_prev(entry: dict) -> dict:
@@ -714,6 +724,7 @@ def contributions(entry: dict | None, quotes: dict[str, dict] | None,
         w = h.get("weight")
         sh = h.get("shares")
         p = prev.get(sid) or {}
+        # shortcut: 沒扣掉配股、面額變更：除權日那一次揭露會列成加碼（寶雅 8/10 一拆十）。升級：2027 年 6 月除權旺季前，用 data/lab/stkdiv.json 的配股數扣掉
         d_sh = (sh - p["shares"]) if (sh is not None and p.get("shares") is not None) else None
         d_w = (round(w - p["weight"], 2)
                if (w is not None and p.get("weight") is not None) else None)

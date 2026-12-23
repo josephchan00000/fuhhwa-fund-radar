@@ -343,3 +343,25 @@ def test_known_codes_includes_watchlist_and_upcoming():
     known = etfdiscover.known_codes()
     assert {"0050", "00991A", "00409A", "009829"} <= known      # 追蹤＋前瞻＋展示檔都算已知
     assert all(c for c in known)                                # 不含 None（未派碼 hint 條目）
+
+
+def test_offering_pages_down_keeps_last_list_and_says_so(tmp_path, monkeypatch):
+    """兩個募集頁都沒讀到＝沒檢查：沿用上一次、剔掉已登錄與已掛牌的，停太久頁面要講（2026-12-23）。"""
+    from datetime import date
+    prev = {"as_of": "2026-12-20 06:50", "items": [{"code": None, "name": "測試全球機器人主動式ETF基金", "kind": "offering", "stage": "approved"},
+                                                   {"code": "00998X", "name": "", "kind": "offering"},
+                                                   {"code": "00997X", "name": "掛牌漏網", "kind": "listed"}],
+            "pipeline": [{"code": None, "name": "測試量子運算ETF基金", "kind": "offering", "stage": "applied"},
+                         {"code": None, "name": "測試已掛牌高息ETF基金", "kind": "offering", "stage": "applied"}]}
+    seen = {"codes": {"00996X": {"name": "測試已掛牌高息"}}}
+    got = etfdiscover.carry_offering(prev, seen, {"別家名稱核心"}, {"00998X"})
+    assert [g["name"] for g in got] == ["測試全球機器人主動式ETF基金", "測試量子運算ETF基金"]
+    monkeypatch.setattr(etfdiscover, "GAP_FP", tmp_path / "gap.json")
+    etfdiscover.save_gap(got, sources_ok=True, offer_as_of="2026-12-20 06:50")
+    doc = etfdiscover.load_gap()
+    assert len(doc["pipeline"]) == 1 and etfdiscover.offer_stale(doc, date(2026, 12, 23)) == ""
+    assert etfdiscover.offer_stale(doc, date(2026, 12, 24)) == "2026-12-20"
+    monkeypatch.setattr(etfdiscover.clock, "today_tw", lambda: date(2026, 12, 24))
+    assert "12/20 之後沒抓到" in fund_dashboard._new_etf_chip()
+    etfdiscover.save_gap([], sources_ok=True)
+    assert fund_dashboard._new_etf_chip() == ""

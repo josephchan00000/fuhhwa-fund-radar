@@ -1,10 +1,9 @@
 """fuhhwa-fund-radar 的 data/lab 長歷史 → engine.Market（PROGRESS A8：FinMind 全量下載完成前，先用這份資料跑 P4）。
 
-資料：上一層 repo 的 data/lab（官方＋Yahoo＋FinMind 已下市股，2013-01 起），由 fuhhwa 的 arm.lab.bt3d.Panel 整理：
-  · 價格＝含息還原（向後還原、口徑連續化）。原始價＝v3px 的收盤（Yahoo 已還原股票股利、沒還原現金股利；
-    FinMind 已下市股為原始價），只拿來算張數與成交值級距。
-  · 成交值＝原始收盤 × 成交量（Yahoo）或成交金額（FinMind）。成交量 0 的日子當作沒交易（價格設成 NaN）。
-  · 名單只收「曾經月底市值 ≥40 億」的股票（fuhhwa 的回補範圍），所以合格條件另加「最近月底市值 ≥40 億」：
+資料：上一層 repo 的 data/lab（證交所、櫃買每日行情，含已下市股，2013-01 起），由 fuhhwa 的 arm.lab.bt3d.Panel 整理：
+  · 價格＝含息還原（向後還原、口徑連續化）。原始價＝v3px 的收盤（當時的成交價），只拿來算張數與成交值級距。
+  · 成交值＝官方成交金額。成交量 0 的日子當作沒交易（價格設成 NaN）。
+  · 名單只收「曾經月底市值 ≥40 億」的股票（bt3d.Panel 的範圍），所以合格條件另加「最近月底市值 ≥40 億」：
     更小的股票只有日後長大的才在資料裡，不加這條等於用未來挑樣本。
   · 沒有處置股資料 → 不擋處置期間進場、不加處置滑價。
   · 一價到底漲停／跌停：開＝高＝低＝收，且漲跌幅 ≥ 漲跌停 − 1.5 個百分點（SPEC §3.4；2015-06-01 前 7%、之後 10%）。
@@ -85,7 +84,7 @@ def fundamentals(cal: list[str], codes: list[str]):
 
 
 def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Market, dict]:
-    """→ (Market, extra)。extra：cap（月底市值，日期 × 股票）、src（資料來源）、cal（日期字串）。"""
+    """→ (Market, extra)。extra：cap（月底市值，日期 × 股票）、cal（日期字串）。"""
     bt3d, store = arm()
     P = bt3d.Panel(start=start, codes=codes)
     cal = P.cal
@@ -94,6 +93,7 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
     N = len(stocks)
     ix = {d: i for i, d in enumerate(cal)}
     O, H, L, C, V, RAW, VAL, CAP = (np.full((T, N), np.nan) for _ in range(8))
+    UN = np.ones((T, N))
     for j, c in enumerate(stocks):
         s = P.s[c]
         o, h, l, cl = (_col(s[k], T) for k in ("o", "h", "l", "c"))
@@ -103,6 +103,8 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
             a[dead] = np.nan
         O[:, j], H[:, j], L[:, j], C[:, j], V[:, j] = o, h, l, cl, v
         CAP[:, j] = _col(P.cap[c], T)
+        if c in P.mul:
+            UN[:, j] = P.mul[c]
         doc = store.read("v3px", c) or {}
         raw = np.full(T, np.nan)
         val = np.full(T, np.nan)
@@ -112,15 +114,11 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
                 continue
             x = doc["c"][k]
             raw[i] = np.nan if x is None else float(x)
-            if doc.get("src") != "yahoo" and doc.get("val"):
-                y = doc["val"][k]
-                val[i] = np.nan if y is None else float(y)
-        if doc.get("src") == "yahoo":
-            val = raw * v
+            y = doc["val"][k]
+            val[i] = np.nan if y is None else float(y)
         raw[dead] = np.nan
         val[dead] = np.nan
         RAW[:, j], VAL[:, j] = raw, val
-    src = dict(P.src)
     idx = pd.Series([np.nan if x is None else float(x) for x in P.idx], index=pd.DatetimeIndex(cal))
     tr = pd.Series([np.nan if x is None else float(x) for x in P.tr], index=pd.DatetimeIndex(cal))
     del P
@@ -129,6 +127,6 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
         F = np.where((RAW > 0) & (C > 0), C / RAW, np.nan)
     F = pd.DataFrame(F).ffill().bfill().fillna(1.0).to_numpy()
     lu, ld = locks(O, H, L, C, dates)
-    m = Market(dates, stocks, O, H, L, C, factor=F, value=VAL, volume=V, locked_up=lu, locked_down=ld,
+    m = Market(dates, stocks, O, H, L, C, factor=F, value=VAL, volume=V, locked_up=lu, locked_down=ld, unit=UN,
                index_level=idx.dropna(), index_tr=tr.dropna())
-    return m, {"cap": CAP, "src": src, "cal": cal}
+    return m, {"cap": CAP, "cal": cal}

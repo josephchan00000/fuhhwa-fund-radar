@@ -162,6 +162,14 @@ def test_boom_box_trial_statuses_and_card_sections():
     P2 = dict(P, hold=[{"c": f"{9000 + i}", "n": "x", "sell": False, "out": "2026-12-01"} for i in range(7)])     # 7 格滿了：只剩 1 格
     X2 = PP.boom_box(P2)
     assert [r[6] for r in X2["rows"]] == ["b", "w", "w", "w"] and X2["hold"][0] == ["9000", "x", "2026-12-01", False] and len(X2["hold"]) == 7
+    wait = {**P, "d": "2026-12-11", "next": "2026-12-14", "next_wk": "2026-12-18", "wk_today": True, "wait": ["11 月營收"],     # 這一週的名單在等營收
+            "pick": {**P["pick"], "trial": False, "d": "2026-12-04", "last": "2026-12-11"}}
+    X3 = PP.boom_box(wait)
+    assert X3["past"] and {r[6] for r in X3["rows"]} <= {"h", "w"}                                                 # 12/7 已經過了：不能叫人去買
+    t3 = PP._todo_box(wait, X3)
+    assert "名單等 11 月營收到齊才定案，最晚 12/14（一）早上" in t3 and "買 " not in t3 and "12/7" not in t3
+    X4 = PP.boom_box({**wait, "d": "2026-12-04", "wait": None, "pick": {**wait["pick"], "last": "2026-12-04"}})       # 名單當天晚上：照常列下週一要買的
+    assert not X4["past"] and X4["buyd"] == "2026-12-07" and "b" in {r[6] for r in X4["rows"]}
     V = PP.tw_view({"adv": _A(), "n8": P}, {"R": {}}, today="2026-10-28")
     from arm.lab import eqqueue as Q                    # 個股報告每天晚上那班讀同一份事件（10/30 名單改 7 欄時，舊的讀法漏改過一次）
     page = "const D=" + json.dumps({"pick": {"tw": V}}, ensure_ascii=False, separators=(",", ":")) + ";"
@@ -175,8 +183,8 @@ def test_boom_box_trial_statuses_and_card_sections():
     for w in BOOK:
         assert w not in c2, w
     assert V["pos"]["6870"][0]["k"] == "boom" and "試算" in V["pos"]["6870"][0]["t"]          # 個股卡也看得到「照規則會買」
-    if PP.w10():
-        assert "2019 年起照做一年" in c and "原本每檔 12.5%" in c
+    G = PP.BR.txt()                                                                        # 只抱 8 檔：寫範圍，不寫回測那一次的數字
+    assert f"2019 年起照做一年大約 <b>{G['yr']}</b>" in c and "原本每檔 12.5%" in c and "50.7%" not in c
 
 
 def test_calendar_lists_trial_buys_with_names():
@@ -247,13 +255,31 @@ def test_every_strategy_states_its_entry_condition_and_exit():
                 assert w not in m["cond"], (k, w)
 
 
-def test_nowait_text_from_the_backtests():
-    W = PP.w10()
-    t = PP.nowait_txt(W)
-    assert t.startswith("這條不等買點：名單出來，下一個交易日開盤就買。") and "到條件才買" in t
-    if W.get("pick") and W.get("skip") and W.get("book"):
-        assert "漲太遠先不買，一年" in t and "照書上的選股和買點，一年" in t and "2022 年" in t
-    assert PP.nowait_txt({}) == "這條不等買點：名單出來，下一個交易日開盤就買。之後會試「到條件才買」（開低、拉回、創新高），比較好才換。"
+def test_middle_run_is_not_used_for_another_plan(capsys):
+    """計畫改過版、只重跑了 run_core.py：不能拿舊計畫的 100 次來寫。"""
+    from arm.lab import boomrange as BR, core as CO
+    R = CO.load()
+    assert BR.mid(R)["mk"]["tw"]["sc"]["plan"]["plan"]["m"] == BR.load()["mid"]["plan"]["m"] != R["mk"]["tw"]["sc"]["plan"]["plan"]["m"]
+    Q = json.loads(json.dumps(R))
+    Q["mk"]["tw"]["sc"]["plan"]["core"] = 0.3
+    assert BR.mid(Q) is Q and "不是同一個計畫" in capsys.readouterr().out
+
+
+def test_next_buys_name_the_list_right_before_the_buy_day():
+    """8 格都滿、12/24 那份名單沒有要買：1/4 買的是 12/31 的名單，不是 12/24 的。"""
+    e = lambda d, act: {"k": "boom", "d": d, "at": "開盤" if act == "買進" else "收盤", "act": act, "items": []}      # noqa: E731
+    t = PP._next_buys([e("2026-12-24", "名單"), e("2026-12-31", "名單"), e("2027-01-04", "買進"), e("2027-01-08", "名單"), e("2027-01-11", "買進")], "boom")
+    assert t == "12/31 收盤名單・1/4（一）開盤買｜1/8 收盤名單・1/11（一）開盤買"
+
+
+def test_boom_range_comes_from_the_hundred_runs(monkeypatch, tmp_path):
+    d = PP.BR.load()
+    assert d["n"] == 100 and len(d["rules"]) == 8                                       # 四份各 25 次；重找的規則 2019～2026
+    for k in ("boom", "plan"):
+        lo, mid, hi = d[k]["cagr"]
+        assert 0 < lo < mid < hi and d[k]["mdd"][0] < d[k]["mdd"][1] < d[k]["mdd"][2] and 0 <= d[k]["beat"] <= d["n"]
+    monkeypatch.setattr(PP.BR, "FILE", tmp_path / "none.json")
+    assert PP.BR.txt() is None                                                          # 沒有檔案＝不寫成績，不回頭寫單次的數字
 
 
 def _P8h():

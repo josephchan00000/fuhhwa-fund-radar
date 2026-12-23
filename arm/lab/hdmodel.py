@@ -6,11 +6,8 @@
     沒有才照記並標 approx；「權」＝純配股、不算現金。
   · `data/lab/fin/{代號}.json.gz`：FinMind 單季 EPS ＋ 股利政策（上櫃股、有「權息」紀錄的上市股）。
 
-價格口徑（踩過的坑，2026-10-14）：價量序列是「官方分片（當時價、沒還原）＋缺的日子用 Yahoo（依目前股數還原）」
-拼起來的。面額變更（寶雅 2026-07-30 十比一）、配股之後，同一檔在兩種來源間會差好幾倍，股利也是「當時每股」——
-直接相除會算出 40%、50% 的假殖利率。這裡一律換算到「目前股數」口徑：
-  · 價格：相鄰兩個有價交易日的價格比超過 1.8 倍（台股漲跌幅限制 10%）＝口徑改變，更早的價格全部換到最新口徑。
-  · 股利：有除權息前收盤價（證交所表）→ 乘上「序列前一天收盤 ÷ 當時前收盤」；沒有就除以當天的口徑倍數。
+價格口徑：落檔都是當時的成交價，股利也是當時每股發的錢。一律換算到「目前股數」：價格乘上之後每一件減資、變更面額、配股的官方倍數
+（packtest._conv，和全站同一套），股利乘除息日前一天的同一個倍數；不換的話，面額變更（寶雅 2026-07-30 十比一）前後會算出 40%、50% 的假殖利率。
 """
 from __future__ import annotations
 
@@ -21,11 +18,14 @@ from datetime import date, timedelta
 
 from . import store
 
+
 def _d(s: str) -> date:
     return date.fromisoformat(s[:10])
 
 
 class HD:
+    _uev: dict | None = None             # epsunit.events()：股數變動
+
     def __init__(self, D):
         self.D = D
         tw: dict[str, list] = defaultdict(list)             # 代號 → [(除息日, 值, 類型, 前收盤)]
@@ -46,14 +46,28 @@ class HD:
                     fm[c] = rows
         self.raw: dict[str, list] = {}                         # 代號 → [(除息日, 當時每股現金股利, 前收盤或 None, approx)]
         self.approx: set[str] = set()
-        for c in set(tw) | set(fm):
+        # fin（FinMind）只在 2026-10-14 補過一次、不會再更新 → 之後的股利與財報接每天、每季自動更新的官方資料（2026-12-23 以前沒接：
+        # 12 月的預估還在用第二季的 EPS，也少了 10 月中以後的上櫃股利）
+        from . import bt3d, company, epsunit
+        off = company.dividends()
+        qe = bt3d.load_eps()
+        un = epsunit.table()
+        self.eps = {c: {**epsunit.fill(un.get(c), self.eps.get(c) or {}), **(qe.get(c) or {})} for c in set(self.eps) | set(qe)}
+        for c in set(tw) | set(fm) | set(off):
             pre_by = {d: pre for d, _, _, pre in tw.get(c, []) if pre}
             if c in fm:                                         # FinMind 現金股利（上櫃、或上市有配股的）
                 ev = [(d, v, pre_by.get(d), False) for d, v in fm[c]]
+                ev += [(d, v, pre_by.get(d), False) for d, v, _ in off.get(c, [])
+                       if v and d >= min((x for x, _ in fm[c]), default="") and not any(abs((_d(x) - _d(d)).days) <= 7 for x, _ in fm[c])]
+            elif c not in tw:                                   # 上櫃、沒有 FinMind 的：官方除權息的現金欄
+                ev = [(d, v, None, False) for d, v, _ in off.get(c, []) if v]
             else:
                 ev = []
+                cash = {d: v for d, v, t in off.get(c, []) if t == "權息"}
                 for d, v, t, pre in tw.get(c, []):
-                    if "息" in t and v:
+                    if "權" in t and cash.get(d):
+                        ev.append((d, cash[d], pre, False))
+                    elif "息" in t and v:
                         ev.append((d, float(v), pre, "權" in t))
                         if "權" in t:
                             self.approx.add(c)
@@ -63,10 +77,12 @@ class HD:
         self._div: dict = {}
 
     def _issued(self) -> tuple[dict, dict]:
+        from . import packtest as PT
         tw = tp = None
-        for d in reversed(store.dates("mkt")):
+        ds = store.dates("mkt")
+        for d in reversed(ds):
             doc = store.read("mkt", d) or {}
-            tw = tw or {c: r[1] for c, r in (doc.get("x_tw") or {}).items() if r and len(r) > 1 and r[1]}
+            tw = tw or (PT.issued_now(x, ds[-1], ds, lambda y: store.read("mkt", y)) if (x := doc.get("x_tw")) else None)
             tp = tp or {c: r[6] for c, r in (doc.get("q_tp") or {}).items() if r and len(r) > 6 and r[6]}
             if tw and tp:
                 break
@@ -74,46 +90,18 @@ class HD:
 
     # —— 價量（目前股數口徑）
     def ser(self, c: str) -> dict:
-        """→ {o, c: 開／收盤(目前股數口徑), raw: 原始收盤, src: 'o' 官方／'y' Yahoo, v, val, F: 口徑倍數, jumps}。
-        口徑連續化：相鄰兩個有價的交易日價格比超過 1.8 倍（台股單日漲跌幅限制 10%，不可能是真漲跌）＝口徑改變
-        （面額變更、減資、Yahoo 與官方口徑不同），之前的價格全部換到最新口徑。2026-10-14 實例：寶雅 7/30 十比一、
-        緯穎 6/3 前的 Yahoo 歷史價只有官方的三分之一。"""
+        """→ {o, c: 開／收盤(目前股數口徑), raw: 當時的成交價（收盤）, v, val, A: 換算後 ÷ 當時的成交價}。換算和全站同一套（packtest._conv）：
+        官方減資、變更面額、配股，再接相鄰收盤差 1.8 倍以上的（表上沒有、發行股數有跟著變的）。
+        2026-12-23 以前只認 1.8 倍以上的，配股與小幅減資沒換：市值（× 最新股數）、漲幅、殖利率都偏（國揚到 9/10 的 40 日漲幅 −14% → +5%）。"""
         if c in self._ser:
             return self._ser[c]
-        D = self.D
-        T = D.T
-        raw, ro, src, v, val = [None] * T, [None] * T, [None] * T, [None] * T, [None] * T
-        for i, d in enumerate(D.cal):
-            doc = D.mkt.get(d)
-            q = None
-            if doc:
-                for part in ("q_tw", "q_tp"):
-                    x = (doc.get(part) or {}).get(c)
-                    if x and x[3]:
-                        q = x
-                        break
-            if q:
-                raw[i], ro[i], src[i], v[i], val[i] = q[3], q[0], "o", q[4], q[5]
-                continue
-            if doc and doc.get("q_tw") and doc.get("q_tp"):
-                continue                                        # 官方兩市齊全卻沒有此檔＝當天沒交易
-            y = (D.yh.get(c) or {}).get(d)
-            if y and y[3]:
-                raw[i], ro[i], src[i], v[i] = y[3], y[0], "y", y[4]
-        F, jumps = [1.0] * T, []
-        f, later = 1.0, None
-        for i in range(T - 1, -1, -1):                          # 由新往舊：口徑跳動就把更早的價格換算
-            if raw[i] is not None:
-                if later is not None:
-                    r = raw[i] / raw[later]
-                    if r > 1.8 or r < 1 / 1.8:
-                        f *= r
-                        jumps.append((D.cal[later], round(r, 4)))
-                later = i
-            F[i] = f
-        cc = [None if raw[i] is None else raw[i] / F[i] for i in range(T)]
-        oo = [None if ro[i] is None else ro[i] / F[i] for i in range(T)]
-        self._ser[c] = {"o": oo, "c": cc, "raw": raw, "src": src, "v": v, "val": val, "F": F, "jumps": jumps[::-1]}
+        from . import packtest as PT
+        if not hasattr(self, "_off"):
+            self._off, self._ue, self._se = PT._off(self.D), PT.units(), PT.share_events()
+        S = PT._series(self.D, c, self._off)
+        u = PT._conv(self.D, c, S, self._ue.get(c), self._se.get(c))
+        now = lambda xs: [None if x is None else x * k for x, k in zip(xs, u.A)]             # noqa: E731
+        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "A": u.A}
         return self._ser[c]
 
     def mom(self, c: str, i: int | None, n: int = 40) -> float | None:
@@ -177,21 +165,21 @@ class HD:
 
     # —— 股利（目前股數口徑）
     def divs(self, c: str) -> list[tuple]:
-        """→ [(除息日, 目前股數口徑現金股利, approx)]。有除權息前收盤價（證交所表）→ 乘「序列前一天收盤 ÷ 當時前收盤」；
-        沒有（FinMind 上櫃股）→ 除以前一天的口徑倍數 F。"""
+        """→ [(除息日, 目前股數口徑現金股利, approx)]：當時每股發的錢 × 前一天的「換算後 ÷ 當時成交價」A。"""
         if c in self._div:
             return self._div[c]
-        s = self.ser(c)
+        if self._uev is None:
+            from . import epsunit
+            self._uev = epsunit.events()
+        s, ev = self.ser(c), self._uev.get(c) or []
         out = []
-        for d, v, pre, ap in self.raw.get(c, []):
+        for d, v, _, ap in self.raw.get(c, []):
             i = self._i((_d(d) - timedelta(days=1)).isoformat())
-            f = 1.0
+            f = math.prod(k for ex, k, _ in ev if ex >= d)                  # 價格序列開始以前的股利：之後每一件配股、減資的倍數
             if i is not None:
                 k = next((k for k in range(i, max(i - 5, -1), -1) if s["c"][k]), None)
                 if k is not None:
-                    f = s["c"][k] / pre if pre else 1.0 / s["F"][k]
-                    if not 0.005 < f < 50:
-                        f = 1.0
+                    f = s["A"][k]
             out.append((d, v * f, ap))
         self._div[c] = out
         return out

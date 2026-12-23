@@ -18,11 +18,14 @@ import json
 import re
 
 from .. import fund_intro as FI
+from ..clock import today_tw
 from . import board as BD
+from . import boomrange as BR
 from . import corepage as CPG
 from . import corespec as S
 from . import uscardpage as UCP
 from . import ussxspec as QX
+from . import ytdspec
 
 PLAN_MK = {"tw": "tw", "us": "spx"}             # 配置頁的市場 → 交易計畫的市場鍵
 SHORT = {"s3": "臺灣50", "v3l": "財報驚喜", "s5": "長線", "s1": "共識加碼", "v7l": "月營收大型", "v3m": "財報中型",
@@ -123,6 +126,10 @@ def perf_line(mk: str, bundle: dict) -> str:
     txt = (f'{CPG.yr0(s["a"])} 起 100 萬變 <b>{CPG._wan(p["m"])}</b>（{etf} 抱著 {CPG._wan(h["m"])}）・最慘跌 <b>{CPG._ab(p["mdd"])}</b>'
            f'（{CPG._ab(h["mdd"])}）・年化 {_pc((p.get("cagr") or 0), 1).lstrip("+")}（{_pc((h.get("cagr") or 0), 1).lstrip("+")}）')
     out = f'<div class="cfperf">{txt}</div>'
+    rg = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
+    if rg:                                                 # 新飆股那一半：名單差一點成績就差很多（boomrange）
+        out += (f'<div class="cfperf cfq">新飆股只抱 8 檔，名單差一點成績就差很多。上面是同一個計畫算 {rg["n"]} 次、報酬排中間的那一次；'
+                f'一年八成落在 {rg["yr"]}，最慘跌八成落在 {rg["mr"]}</div>')
     b = (CPG._qm_plan("spx", bundle.get("qm")).get("base")) if mk == "us" and CPG.qm_on("spx", bundle.get("qm")) else None
     if b and S.core_of("spx") <= 0:                       # ussxspec VER 5：判定跟原本在用的計畫比
         out += (f'<div class="cfperf cfq">原本的計畫（七成長抱 S&amp;P 500＋三成強勢品質股）同一段：100 萬變 {CPG._wan(b["plan"]["m"])}'
@@ -204,9 +211,10 @@ def boom_html(stk: dict, bundle: dict, pos: dict | None = None) -> str:
     how = ("名單上的股票分 8 格，新上名單的先買、8 格有空才買" if B.get("slots") else "依強勢排")   # corespec VER 5：新飆股＝N8
     line = (f'每週五（休市就看那一週最後一個交易日）收盤，用之前幾年的資料找出來的條件挑股票，{how}；'
             f'下一個交易日開盤買，每檔約占全部資金 {_wp(slot)}，抱 {hn} 個交易日再賣。')
-    if bm.get("cagr") is not None:
+    rg = BR.txt()
+    if bm.get("cagr") is not None and rg:
         tk = B.get("take")
-        line += (f' {CPG.yr0(bm["a"])} 年起照做每年賺 {_pc(bm["cagr"]).lstrip("+")}、最慘時跌 {bm["mdd"] * 100:.0f}%'
+        line += (f' {CPG.yr0(bm["a"])} 年起照做一年大約 {rg["yr"]}（中間 {rg["mid"]}）、最慘時大約跌 {rg["mdd"]}'
                  + (f'（{_md(tk)} 收盤照回測那本帳的持股接手，之後每週記錄驗證中）。' if tk else
                     '（2026/10/30 收盤第一次下單、從現金開始，之後每週記錄驗證中）。'))
     h = f'<h2 class="cfh">新飆股名單<span class="sub">{_e(sub)}</span></h2><div class="cfsxl">{line}</div>' + boom_spot(B, pos)
@@ -687,9 +695,9 @@ def past_note(mk: str, data: dict, bundle: dict) -> str:
             if x.get("k") in HIND_TW:
                 grp.setdefault(HIND_TW[x["k"]], []).append(_lbl(x["k"], x.get("name")))
         hs = "，".join(f"{'、'.join(ns)}看過{' ' if per[:1].isdigit() else ''}{per}的資料" for per, ns in grp.items())
-        t1 = ("這些數字會比以後真的照做好看：三個警訊、警訊解除滿兩週才買回、0050 留兩成，是看過包含今年的資料才挑的"
+        t1 = ("這些數字會比以後真的照做好看：三個警訊、警訊解除滿兩週才買回、0050 留兩成，是看過包含 2026 年的資料才挑的"
               + (f"；個股策略的主要設定也一樣（{hs}）" if hs else "")
-              + "。新飆股每年只用以前的資料找規則，比較接近真的照做（找規則的方法是今年才定的）。")
+              + "。新飆股每年只用以前的資料找規則，沒有這個問題（找規則的方法是 2026 年才定的），但運氣的影響很大，所以寫範圍。")
         starts = []
         tk = (stk.get("boom") or {}).get("take")
         if tk:
@@ -702,7 +710,7 @@ def past_note(mk: str, data: dict, bundle: dict) -> str:
         if w0:
             starts.append(f"警訊 {_md(w0)}")
     else:
-        t1 = ("這些數字會比以後真的照做好看：強勢品質股的五個條件、8 檔、跌破 50 日線就賣，是看過 2010 年到今年的成績、"
+        t1 = ("這些數字會比以後真的照做好看：強勢品質股的五個條件、8 檔、跌破 50 日線就賣，是看過 2010 到 2026 年的成績、"
               "從 2,016 種做法裡挑的；原本的比法沒過，改成跟當時在用的計畫比、成本改用海外券商才採用；"
               "一次性收入的修正、三個警訊和「總經策略全部空手」也是看過結果才加的。"
               "每年只用以前的資料挑做法的話，平均只比 S&P 500 好一點、跌得深很多。")
@@ -730,6 +738,13 @@ def _ycell(v, lab: str = "今年") -> str:
 
 
 def ytd_html(Y: dict | None, mk: str) -> str:
+    """今年那張表；過了年、新一年的還沒做好（ytdspec YEAR）＝表停在年底，標題與說明的「今年」「去年」改寫成年份。"""
+    s = _ytd_html(Y, mk)
+    y = ytdspec.YEAR
+    return s.replace("今年", f"{y} 年").replace("去年", f"{y - 1} 年") if today_tw().year > y else s
+
+
+def _ytd_html(Y: dict | None, mk: str) -> str:
     """配置頁「現在的錢」下面：今年每個月、每一筆（不偷看、一直抱著、上線後）。Y＝ytd.tw()／ytd.us()；沒有＝一行「還沒算出來」。"""
     if not Y:
         return '<h2 class="cfh">今年</h2><p class="cfwhy">今年每個月的成績還沒算出來。</p>'
@@ -795,7 +810,8 @@ def ytd_trades(Y: dict, mk: str) -> str:
             ent = f'{_md(t["ent"])} 買' + (f' {px(t["bpx"])}' if t.get("bpx") else "")
         ex = "還拿著" if not t.get("exit") else f'{_md(t["exit"])} 賣' + (f' {px(t["spx"])}' if t.get("spx") else "")
         m0 = 1 if t["ent"] <= yd else int(t["ent"][5:7])
-        m1 = int((t.get("exit") or last)[5:7])
+        x = t.get("exit") or last
+        m1 = 12 if x[:4] > last[:4] else int(x[5:7])          # 跨年才賣的：12 月也算拿著
         rr = t.get("ret")
         rows.append(f'<tr data-k="{_e(k)}" data-m=",{",".join(str(m) for m in range(m0, m1 + 1))},"><td>{who}{sub}</td>'
                     f'<td>{ent}<div class=cd>{ex}</div></td>'
@@ -824,8 +840,8 @@ def tw_parts(data: dict, bundle: dict) -> dict:
     perf = ('<h2 class="cfh">過去照做</h2>' + perf_line("tw", bundle) + past_note("tw", data, bundle) + detail_html("tw", bundle))
     use = [s["k"] for s in stk.get("st") or []]
     bm = ((((bundle.get("R") or {}).get("mk") or {}).get("tw") or {}).get("sc") or {}).get("plan", {}).get("boom") or {}
-    bx = (f'過去照做：{CPG.yr0(bm["a"])} 年起每年賺 {_pc(bm["cagr"]).lstrip("+")}、最慘時跌 {bm["mdd"] * 100:.0f}%'
-          if bm.get("cagr") is not None else "")
+    rg = BR.txt()
+    bx = f'過去照做：{CPG.yr0(bm["a"])} 年起一年大約 {rg["yr"]}、最慘時大約跌 {rg["mdd"]}' if bm.get("cagr") is not None and rg else ""
     return {"card": card, "hold": tw_hold(G, stk, N), "sched": tw_sched(G, stk, N), "bx": bx,
             "warn": (warn_html("tw", N) if N else '<h2 class="cfh">警訊</h2><p class="cfwhy">今天的讀數還沒算出來。</p>') + ks_html("tw"),
             "perf": perf, "boom": boom_html(stk, bundle, data.get("sx_pos")), "d": d0, "nx": nx,
@@ -1246,7 +1262,7 @@ def board_html(B: dict) -> str:
         rs = [r for r in rows if r["st"] == s]
         body.append(f'<tr class="g" data-st="{s}"><td colspan="6"><span class="bpill b{s}">{BD.ST_NAMES[s]}</span>{_e(BD.ST_NOTE[s])}</td></tr>')
         if not rs:
-            body.append(f'<tr class="bnone" data-st="{s}"><td colspan="6">{"目前沒有；第一批在每週日新找之後出現" if s == "cand" else "目前沒有"}</td></tr>')
+            body.append(f'<tr class="bnone" data-st="{s}"><td colspan="6">{"目前沒有；第一批在每週一新找之後出現" if s == "cand" else "目前沒有"}</td></tr>')
             continue
         for r in rs:
             nm = (f'<a href="{_e(r["href"])}">{_e(r["name"])}</a>' if r.get("href") else

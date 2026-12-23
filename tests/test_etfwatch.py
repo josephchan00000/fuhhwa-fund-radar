@@ -519,6 +519,7 @@ def _no_network_day_quotes(monkeypatch):
     「官方表不可得」，需要它的測試自行 setattr 覆寫。
     """
     monkeypatch.setattr(etfwatch, "_official_day_quotes", lambda: {})
+    monkeypatch.setattr(etfwatch, "_official_closes", lambda iso: {})     # 不讀真的每日行情（少掉的交易日會被補上）
     _exch(monkeypatch)                     # 證交所／櫃買除權除息預告表（2026-11-01 起 fetch() 會抓）也回空
     from arm.connectors import gnews
     monkeypatch.setattr(gnews, "search", lambda *a, **k: [])   # 預估配息的新聞備援也不打網路
@@ -1315,6 +1316,31 @@ def test_anchor_missing_is_noop():
     s = _ser(date(2026, 9, 21))
     assert etfwatch._anchor_series(s, None) == s
     assert etfwatch._anchor_series(s, {"date": "2026-09-22", "close": None}) == s
+
+
+def test_missing_days_are_filled_from_the_official_quotes(monkeypatch):
+    """2026-12-23：Yahoo 少了 12/21，47 檔裡 45 檔的週／月報酬停在 12/18（0050 一週 +4.47%，實際 +6.41%）。"""
+    s = _ser(date(2026, 9, 22))
+    off = {d: {"0050": x, "0052": x * 7} for d, x in s.items()}
+    y = {d: x for d, x in s.items() if d not in ("2026-09-22", "2026-09-21", "2026-09-10")}
+    monkeypatch.setattr(etfwatch, "_official_closes", lambda iso: off.get(iso, {}))
+    got = etfwatch._fill_official("0050", y, "2026-09-22")
+    assert got == {d: x for d, x in s.items() if d != "2026-09-22"}                      # 最後一天由收盤價那格接
+    out = etfwatch._anchor_series(got, {"date": "2026-09-22", "close": s["2026-09-22"]})
+    assert out == s
+    assert etfwatch._fill_official("0052", y, "2026-09-22") == y                         # 分割過：兩邊價格不同單位，不補
+    assert etfwatch._fill_official("0056", y, "2026-09-22") == y and etfwatch._fill_official("0050", y, None) == y
+
+
+def test_anchor_across_an_official_holiday():
+    s = _ser(date(2026, 9, 24))                           # 9/25 中秋、9/28 教師節休市
+    assert "2026-09-29" in etfwatch._anchor_series(s, {"date": "2026-09-29", "close": 1.0})
+
+
+def test_return_cell_says_so_when_it_ends_before_the_close():
+    from arm import fund_dashboard as fd
+    i = {"ret_1w": 4.47, "ret_1w_base": "2026-12-11=86.15", "perf_asof": "2026-12-18", "as_of": "2026-12-22", "close_px": 90.45}
+    assert "⚠ 截至 12/18" in fd._ret_cell(i, "ret_1w") and "⚠" not in fd._ret_cell({**i, "perf_asof": "2026-12-22"}, "ret_1w")
 
 
 def test_fetch_returns_uses_anchor(monkeypatch):

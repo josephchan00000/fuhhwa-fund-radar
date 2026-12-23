@@ -682,7 +682,8 @@ def calendar(picks: list, live: dict, gmap: dict, order: dict, bk: dict, s3: dic
         nx = L.get("next") or {}
         if ok(k) and nx.get("ent") and not any(e["k"] == k and e["act"] == "買進" for e in ev):
             ev.append({**base(k, L.get("name")), "d": nx["ent"], "at": "開盤", "act": "買進", "items": [], "pending": True,
-                       "fix": nx.get("d"), "sell": _sell(k, live, s3), "exp": (bk.get(k) or {}).get("exp")})
+                       "fix": nx.get("d"), "sell": _sell(k, live, s3), "exp": (bk.get(k) or {}).get("exp"),
+                       **({"note": nx["wait"]} if nx.get("wait") else {})})
     p = (s3 or {}).get("plan") or {}                    # ④ 臺灣50：名單還沒進操作清單時列下一次；有部位時列截止日調整
     if ok("s3") and p:
         has = any(e["k"] == "s3" for e in ev)
@@ -784,15 +785,13 @@ def trade_book(data: dict, live: dict, keys: set) -> tuple[dict, dict]:
         out["hd"] = {"kind": "rev", "unit": "次", "res": flow.pop("tr"),
                      "since": ((((data.get("idx") or {}).get("hd") or {}).get("alert") or {}).get("since"))}
     from . import trades
-    try:                                              # 既有策略：Yahoo 補的價格換回當時實際價（trades.reprice）
+    try:                                              # 既有策略：價格換回當時的成交價（trades.reprice）
         raw = trades.Raw()
         for k in ("s1", "s3", "s5", "hd"):
             if out.get(k):
-                out[k]["rp"] = trades.reprice(out[k].get("res"), raw)
+                trades.reprice(out[k].get("res"), raw)
     except Exception as e:                            # noqa: BLE001 —— 換不回來就照原價顯示
-        for k in ("s1", "s3", "s5", "hd"):
-            if out.get(k):
-                out[k]["rp"] = {"err": f"{type(e).__name__}: {e}"}
+        print(f"[lab] 逐筆交易換回當時價格失敗：{type(e).__name__}: {e}")
     codes = {r[0] for t in out.values() for part in ("res", "fwd") for r in ((t.get(part) or {}).get("tr") or [])}
     nm = {**(store.read_json("names_hist.json", {}) or {}), **(store.read_json("names_mkt.json", {}) or {}),
           **(store.read_json("names.json", {}) or {})}
@@ -844,7 +843,7 @@ def build_v3(v3: dict, ex: dict, last: str | None) -> dict:
                         "act": "持有中" if now.get("entered") else "佈局", "d": now.get("d"), "ent": now.get("ent"),
                         "entry": p.get("entry"), "now": p.get("now"), "now_r": p.get("now_r"), "out": now.get("out"),
                         "px": px, "stop": None, "stop_how": "不設停損，依日期換股",
-                        "ent_how": f"{_md(now.get('d'))} 收盤決定，隔天開盤買進；開盤漲停買不到就不買",
+                        "ent_how": now.get("late") or f"{_md(now.get('d'))} 收盤決定，隔天開盤買進；開盤漲停買不到就不買",
                         "out_how": "下一次換股日收盤賣出；仍在新名單的續抱" if v["src"] == "p7" else "持有 60 個交易日後收盤賣出",
                         "exp": _exp3(r.get("dist") or {}, v["unit"]), "hold": V3_HOLD[v["src"]], "why": p.get("why") or [],
                         "size": size(g["grade"], px, None), "oos": True,

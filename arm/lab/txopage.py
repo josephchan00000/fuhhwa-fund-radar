@@ -227,6 +227,7 @@ def render(data: dict | None = None, pm: dict | None = None) -> str:
     from . import appnav
     from . import premkpage
     from . import earnpage
+    from . import cosmospage
     from . import txostrat
     from .heatpage import _CSS as HCSS
     if data is None and DATA.exists():
@@ -234,8 +235,8 @@ def render(data: dict | None = None, pm: dict | None = None) -> str:
     if pm is None and PM.exists():
         pm = json.loads(PM.read_text(encoding="utf-8"))
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    page = (_HTML.replace("{{CSS}}", HCSS + appnav.CSS + CSS + premkpage.CSS + txostrat.CSS + earnpage.CSS).replace("{{APPTAB}}", appnav.bar(""))
-            .replace("{{TABS}}", _tabs()).replace("{{PM}}", premkpage.block(pm)).replace("{{ST}}", txostrat.block())
+    page = (_HTML.replace("{{CSS}}", HCSS + appnav.CSS + CSS + premkpage.CSS + txostrat.CSS + cosmospage.CSS + earnpage.CSS).replace("{{APPTAB}}", appnav.bar(""))
+            .replace("{{TABS}}", _tabs()).replace("{{PM}}", premkpage.block(pm)).replace("{{ST}}", cosmospage.block() + txostrat.block())
             .replace("{{FACTS}}", _facts(data)).replace("{{DATA}}", blob).replace("{{JS}}", JS).replace("{{TABJS}}", TAB_JS).replace("{{ERN}}", earnpage.block()).replace("{{ERNJS}}", earnpage.JS))
     return appnav.finish(page)
 

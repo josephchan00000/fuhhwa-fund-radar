@@ -26,7 +26,7 @@
 3. **日期**（Google News RSS 的 pubDate 不可信）：①**`_title_stale_year()`**：標題自帶「年＋月/年度」日期式樣（民國 1xx 年 +1911／西元 20xx 年）且最近年份早於前年 → 舊文重收、剔除
    （「創2020年以來新高」式引述不受影響——年後接「以來」非月份）；②台帳 `data/fund_news_seen.json`（**必須入庫**，.gitignore 例外＋daily.yml add 皆已設）記每標題「最早見過的日期」——
    同標題再被重標新日期也拉回最早值，出 7 天窗即剔除；③CI 端 `gnews.verify_published()`（`arm/connectors/gnews.py`）解原文頁驗真實刊出日（每輪限 `VERIFY_BUDGET`=24 篇新項目、結果入台帳不重驗），
-   驗出窗外→剔除、窗內較早→改標並把連結換成原文 URL。`gnews.resolve()` 走 Google 內部 batchexecute 端點（版式會漂移）——失效時 fail-open 沿用 pubDate、CI 日誌印原因（grep `[gnews]`／`[fundnews]`），
+   驗出窗外→剔除、窗內較早→改標並把連結換成原文 URL。`gnews.resolve()` 走 Google 內部 batchexecute 端點（版式會漂移）——失效時 fail-open 沿用 pubDate（最多試 3 輪；原文頁打不開但網址有日期就用網址的日期），換成原文網址後再認一次是不是報價頁、CI 日誌印原因（grep `[gnews]`／`[fundnews]`），
    屆時只修 gnews 解析層、策略層（date_verify）不動。
 4. **負面詞**（2026-08-12 使用者重申「不要抓負面的文章」）：司法弊案之外補市況/績效負面（慘賠/套牢/跌破/重挫/暴跌/腰斬/清算/下市/贖回潮/規模縮水…），品牌/產品/基金/社群全適用。
 
@@ -35,7 +35,7 @@
 相關性判準＝品牌詞**或**自家 ETF 代碼獨立詞（`_code_hit`，00929 討論串常不寫「復華」）。社群清單上方 `#socbar` chips＝全部／ETF／主動ETF／基金／市場趨勢（帶數量、空分組不渲染）：
 **全部社群項目**（官方/相關/熱門/PTT/強基金）都經 `fundnews.social_group()` 掛 `data-fcat`（etf/active/fund/trend/other；other 僅「全部」可見），點 chip 前端 toggle `.fnit.fhide`——CSS 三處已一起加（隱藏規則/chip 樣式 `.sg`/active 態，2026-07-31 教訓）。
 
-- **PTT＝股票板＋基金板雙板**（2026-08-07 使用者需求）：`fetch_ptt()` 依 `PTT_BOARDS` 兩板各抓 3 頁、跨板以網址去重、項目帶 `board` 供渲染標板名。
+- **PTT＝股票板＋基金板雙板**（2026-08-07 使用者需求）：`fetch_ptt()` 用**站內搜尋**找品牌詞（兩板）與自家 ETF 代碼（股票板），以網址去重、日期取自文章網址、只留近 7 天，項目帶 `board`。2026-12-23 前是抓各板最新 3 頁（股票板只有半天的量，常漏掉）；日誌印「站內搜尋 N 次（失敗 M）」，0 篇就是真的沒有；一個板連續兩次連不上就跳過（免得整站逾時把整支的時間用完）。
 - **YouTube**（社群＝PTT＋YouTube 與三層清單：2026-08-06 使用者需求與規劃）：`fundnews.fetch_youtube()` 走 YouTube Data API v3，金鑰＝Actions secret `YOUTUBE_API_KEY`（v0.12 舊金鑰未曾建成 repo secret、已隨舊容器佚失，2026-08-06 使用者重設一把；本機備援 `~/.fh_youtube_key`）。
   無金鑰／被擋回 []、只剩 PTT，fetch_fund_news.py 會印「未設 YOUTUBE_API_KEY」提示。三層清單共用 seen 去重、官方優先：
   1. **官方** `YT_OFFICIAL_CHANNELS`——**兩個頻道**（使用者提供）：@fhifund 主頻道（UCD3J90bNoHykt6Eru8YxUmQ，金管家系列在此）＋@fhetf ETF 專屬頻道（handle 執行期以 channels.list forHandle 解析；config 鍵吃 UC id 或 @handle 皆可）
@@ -49,6 +49,7 @@
      正規化＝去尾端「｜頻道名」段）→ **觀看門檻** `YT_PEER_MIN_VIEWS`=5000（全數未達才 fallback 取前 2、不留白）→ **分類配額**（`yt_topic` 七類：債券／高股息／主動式／市值型／基金／市場趨勢／綜合，
      **每類 2、總上限 10**——viewCount 排序易被單一題材洗版，配額保多樣性）；`cat` 一律寫入、儀表板章「熱門・{類別}」（綜合＝素「熱門」、舊落檔無 cat 顯示原「同業熱門」）。
   - 日文：`fundnews._is_japanese()`＝平/片假名**字母** ぁ-ゖ／ァ-ヺ（排除台灣商品名風格用字「の」），抓取端 `yt_relevant`/`yt_peer_relevant` 與讀取端 `_social_ok` 都接。
+  - 簡體中文：`_is_simplified()`（2026-12-23）＝標題有三個以上 Big5 沒有、GB2312 有的字；台灣標題偶爾寫「没、温」不受影響。官方頻道不檢查。
     讀取端 `sanitize()`：非官方且標題無漢字、黑名單 `YT_BLOCK_IDS` 一律剔除——舊落檔與 `_carry_social` 沿用款不必等重抓即消失。
   - **時長 ≤3 分標 Shorts**（連結走 /shorts/、來源標「YouTube Shorts」）。
   - **額度**：search 11 組 ×100（相關 4＋熱門 7）＋playlistItems 2＋channels 1＋videos.list **分批**（單次上限 50 支）數單位 ≈每輪 1,110 單位（日限 10,000）；配額於太平洋時間午夜（台北 15~16 時）重置。一天整輪超過約 9 次搜尋就會被拒（10/28 跑了 10 次）；升級時機見債務帳 `docs/code_debt.md`。
@@ -94,7 +95,7 @@
   **同日第二坑（使用者：「YouTube 影片怎麼都不見了」）：範圍不可含片假名「記號區」**——首版用整段 `[ぁ-ゟ゠-ヿ]`，把 **U+30FB「・」與 U+30FC「ー」**（台灣標題極常用的全形間隔號／長音符）當日文，**抓取端整批誤殺、YouTube 從 14 支砍到剩 1 支**；
   `_carry_social` 剩 1 支不觸發沿用，落檔直接被洗掉。修＝限縮到假名字母（當時只測了 4 個新造標題、沒掃既有 14 支）。
 - **單日多輪 CI 重跑把配額燒完（2026-08-17 實戰）**：連環修正日 dispatch 約 10 輪 → search 全 403 quotaExceeded，日誌型態＝「官方 1・相關 0・同業 0」（殘額 <100 單位時 search 被拒、1 單位的 playlist 仍過），
-  隔輪自癒，落檔靠 `_carry_social` 不會全滅但會縮水。修＝搜尋層錯誤印進 CI 日誌（`_search_all`）。
+  隔輪自癒。修＝搜尋層錯誤印進 CI 日誌（`_search_all`）；2026-12-23 起整層搜尋都失敗的那一層沿用上一次（`_yfail`），不再從 15 支縮成 2 支。
 - **強基金「都沒有在更新」＝三個結構性缺陷疊加（2026-09-01 使用者回報；同一組項目連掛一週以上）**：CI 日誌 `[fundhot]` 每天印三行失敗、卻沒人看得出原因。
   ①**取得範圍只剩總覽頁一頁**：舊種子的 `/forum/股票` 是舊 phpBB 版名、新站沒有此分類；改種子＋自尋後**當輪 CI 揭曉真正原因＝全部 403，不是網址寫錯**：`/forum` 總覽頁 200，
   但**每一支分類頁與舊站 feed.php／search.php 全部 HTTP 403**——站方對「不像瀏覽器」的請求擋動態路由；補 `FUNDHOT_HEADERS` **無效、第二輪照樣全 403**——**已確定是 UA／IP 層的擋機房行為**。

@@ -69,12 +69,15 @@ def _fm_cash() -> dict[str, dict[str, float]]:
     return out
 
 
-@store.memo("divtw", "v3div", "fin")
+@store.memo("divtw", "v3div", "fin", "stkdiv.json")
 def dividends() -> dict[str, list]:
     """{代號: [[除權息日, 現金股利(元/股) 或 None, 類型]]}：上市＝證交所除權息計算結果表（息／權／權息；權息的
-    金額含配股價值、現金部分表上沒有 → 用 FinMind 股利政策補，沒有就 None），上櫃＝櫃買除權息（現金欄）。"""
+    金額含配股價值、現金部分表上沒有 → 用 FinMind 股利政策、官方除權明細（stkdiv，2026-06 起）補，沒有就 None），上櫃＝櫃買除權息（現金欄）。"""
     out: dict[str, list] = {}
     fm = _fm_cash()
+    for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []:
+        if r[3]:
+            fm.setdefault(r[1], {}).setdefault(r[0], r[3])
     for y, doc in store.load("divtw"):
         for r in doc.get("rows") or []:
             if len(r) >= 4 and is_stock(r[1]):
@@ -94,11 +97,16 @@ def names() -> dict[str, str]:
             **(store.read_json("names.json", {}) or {})}
 
 
-def quarters(fs: dict, eps_fb: dict) -> dict[str, dict]:
-    """單季財報（fsq）；fsq 沒有的季用 v3isq 的 EPS 補（舊資料只有 EPS）。"""
+def quarters(fs: dict, eps_fb: dict, unit: dict | None = None) -> dict[str, dict]:
+    """單季財報（fsq）；fsq 沒有的季用 v3isq 的 EPS 補（舊資料只有 EPS）。
+    unit＝epsunit.table() 那一家（配股、改面額、減資過）→ 每股盈餘、每股淨值換成現在的股數；不給＝公布時的數字。"""
     out = {q: dict(v) for q, v in (fs or {}).items()}
     for q, e in (eps_fb or {}).items():
         out.setdefault(q, {}).setdefault("eps", e)
+    for q, d in out.items() if unit else ():
+        for k, t in (("eps", "eps"), ("bvps", "bv")):
+            if d.get(k) is not None and q in unit[t]:
+                d[k] = unit[t][q]
     return out
 
 
@@ -119,11 +127,46 @@ def fy_eps() -> dict[str, dict[str, float]]:
     return out
 
 
-def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv: list, ye: dict | None = None) -> dict:
+def fy_now() -> dict[str, dict[str, float]]:
+    """全年 EPS，配股、改面額、減資過的換成現在的股數（和法人預估、現在的股價放在一起比的時候用）。"""
+    from . import epsunit
+    un = epsunit.table()
+    return {c: {**v, **((un.get(c) or {}).get("fy") or {})} for c, v in fy_eps().items()}
+
+
+def unit_doc(ev: list | None, t: dict | None) -> dict | None:
+    """公司檔的 u：和公布時不一樣的每股數字，換成現在的股數 → {"e": {季底: 單季 EPS}, "b": {季底: 每股淨值}, "y": {年: 全年 EPS},
+    "k": [[日期, 倍數]…]（之前的股價、現金股利 × 倍數、股數 ÷ 倍數）}。ev、t＝epsunit.events()、table() 那一家。公布時的數字照樣留在 q、ye、dv（個股報告自己換算）。"""
+    if not ev:
+        return None
+    r2 = lambda d: {k: round(v, 2) for k, v in sorted(d.items())}                      # noqa: E731
+    t = t or {"eps": {}, "bv": {}, "fy": {}}
+    return {"e": r2(t["eps"]), "b": r2(t["bv"]), "y": r2(t["fy"]), "k": [[d, round(k, 6)] for d, k, _ in ev]}
+
+
+OWN = {"nip": "ni", "eqp": "eq"}      # 沒有子公司的（個體報表）：彙總表「歸屬母公司」那欄留白，本期淨利、權益總計就是（2026-12-23：寶雅等 145 家的 ROE 一直是空的）
+
+
+def _own(d: dict, k: str):
+    return d.get(k) if d.get(k) is not None else d.get(OWN.get(k))
+
+
+def _roe(fq: dict, q: str | None) -> float | None:
+    """近四季 ROE（同 superx.q_feats 的算法，個體報表的公司也算）：只給全市場表顯示；飆股規則讀的特徵不動（規格鎖定）。"""
+    from .superx import qprev
+    if q not in fq:
+        return None
+    ni = [_own(fq.get(qprev(q, k)) or {}, "nip") for k in range(4)]
+    e0, e4 = _own(fq[q], "eqp"), _own(fq.get(qprev(q, 4)) or {}, "eqp")
+    return sum(ni) / ((e0 + e4) / 2) if all(x is not None for x in ni) and e0 and e4 and e0 > 0 and e4 > 0 else None
+
+
+def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv: list, ye: dict | None = None,
+           u: dict | None = None) -> dict:
     qrows = []
     for q in sorted(qs):
         d = qs[q]
-        row = [q] + [(round(d[k], 2) if k in PER_SHARE else _amt(d[k])) if d.get(k) is not None else None for k in QK]
+        row = [q] + [(round(d[k], 2) if k in PER_SHARE else _amt(_own(d, k))) if _own(d, k) is not None else None for k in QK]
         if any(x is not None for x in row[1:]):
             qrows.append(_trim(row))
     yms = sorted(set(rv) | set(mp))
@@ -133,13 +176,13 @@ def co_doc(c: str, mk: str, nm: str, ind: str, qs: dict, rv: dict, mp: dict, dv:
         mo.append(_trim([ym, _amt(rv.get(ym)), px, round(sh / 1000) if sh else None]))
     return {"v": CO_VER, "c": c, "n": nm, "mk": mk, "ind": ind, "qk": list(QK), "q": qrows, "mo": mo,
             "dv": dv[-40:], "ye": {y: round(v, 2) for y, v in sorted((ye or {}).items())},
-            "asof": {"q": qrows[-1][0] if qrows else None, "mo": yms[-1] if yms else None}}
+            "asof": {"q": qrows[-1][0] if qrows else None, "mo": yms[-1] if yms else None}, **({"u": u} if u else {})}
 
 
 def build_co(out_dir: Path = CO_DIR) -> dict:
     """寫 dashboard/co/{代號}.json（內容沒變不改寫）＋ co/index.json（代號、名稱、市場，給「查公司」搜尋用）。"""
     from .. import stockmeta
-    from . import bt3d, v3data
+    from . import bt3d, epsunit, v3data
     from . import packtest as PT
     lst = listed_now()
     if not lst:
@@ -152,12 +195,13 @@ def build_co(out_dir: Path = CO_DIR) -> dict:
     nm = names()
     ind = stockmeta.industry_map()
     ye = fy_eps()
+    un, uev = epsunit.table(), epsunit.events()
     out_dir.mkdir(parents=True, exist_ok=True)
     st = {"n": 0, "write": 0}
     idx = []
     for c in sorted(lst):
         doc = co_doc(c, lst[c], nm.get(c, c), ind.get(c, ""), quarters(fs.get(c), eps.get(c)), rev.get(c) or {},
-                     mp.get(c) or {}, dv.get(c) or [], ye.get(c))
+                     mp.get(c) or {}, dv.get(c) or [], ye.get(c), unit_doc(uev.get(c), un.get(c)))
         st["n"] += 1
         idx.append([c, nm.get(c, c), lst[c]])
         if _write_if_changed(out_dir / f"{c}.json", _dump(doc)):
@@ -198,7 +242,7 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
     keep＝給一個 dict → 交出這次建好的物件（價量、特徵、基本面、月底市值快照），飆股前瞻記錄（sxlive）沿用、不再算一次。
     一年價格不夠算技術面的股票（多半是 40 億以下的小股票）只放基本面欄位。"""
     import bisect
-    from . import bt3d, v3data
+    from . import bt3d, epsunit, v3data
     from . import packtest as PT
     from . import superx as SX
     lst = listed_now()
@@ -218,7 +262,8 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
     fs = v3data.load_fs()
     eps = bt3d.mops_quarterly()
     rev = PT.load_rev()
-    funds = {c: SX.Fund(quarters(fs.get(c), eps.get(c)), rev.get(c) or {}) for c in P.codes}
+    un, uev = epsunit.table(), epsunit.events()
+    funds = {c: SX.Fund(quarters(fs.get(c), eps.get(c), un.get(c)), rev.get(c) or {}) for c in P.codes}
     qs, rf = SX.avail_index(cal)
     qitems = sorted((t, q) for q, t in qs.items())
     if keep is not None:
@@ -248,13 +293,14 @@ def market_table(DL, today_ix: int | None = None, rules: list | None = None, kee
         ttm = sum(e4) if len(e4) == 4 and all(v is not None for v in e4) else None
         last = fq[qq[-1]] if qq else {}
         bv, ta, tl, ca, cl = (last.get(k) for k in ("bvps", "ta", "tl", "ca", "cl"))
-        cash = sum(x[1] for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
+        cash = sum(x[1] * epsunit.upto(uev.get(c), x[0]) for x in dv.get(c, []) if x[0] >= d0 and x[0] <= cal[i] and x[1])
         cap_now = px * iss[c] if px and iss.get(c) else None
         rows[c] = [round(px, 2) if px else None, _pct(px / p0 - 1, 2) if px and p0 else None,
                    round(cap_now / 1e8, 1) if cap_now else None, f.get("tt_n"), f.get("rs"),
                    _pct(f.get("d52h")), _pct(f.get("r120")), _pct(f.get("ry")), _pct(f.get("ry3")),
                    _pct(f.get("racc")), f.get("rnh12"), _pct(f.get("ey")), _pct(f.get("eacc")), _pct(f.get("gm")),
-                   _pct(f.get("gmd")), _pct(f.get("om")), _pct(f.get("omd")), f.get("c33"), _pct(f.get("roe")),
+                   _pct(f.get("gmd")), _pct(f.get("om")), _pct(f.get("omd")), f.get("c33"),
+                   _pct(f["roe"] if f.get("roe") is not None else _roe(fq, q)),
                    round(px / ttm, 1) if px and ttm and ttm > 0 else None,
                    round(px / bv, 2) if px and bv and bv > 0 else None,
                    _pct(cash / px, 2) if px and cash else None,

@@ -26,8 +26,9 @@ def test_co_doc_units_rounding_and_trim():
 
 def test_build_co_writes_only_changed_and_removes_delisted(monkeypatch, tmp_path):
     from arm import stockmeta
-    from arm.lab import bt3d, v3data
+    from arm.lab import bt3d, store, v3data
     from arm.lab import packtest as PT
+    monkeypatch.setattr(store, "_MEMO", {})                          # 假資料算出來的東西不要留給後面的測試
     lst = {"1301": "tw", "6488": "tp"}
     monkeypatch.setattr(company, "listed_now", lambda: dict(lst))
     monkeypatch.setattr(v3data, "load_fs", lambda: {"1301": {"2026-06-30": {"rev": 1000.0, "eps": 1.0}}})
@@ -99,3 +100,13 @@ def test_company_js_runs_before_page_init():
     init = "{const m=location.hash.match(/^#s=(.+)$/);if(m)renderStock(decodeURIComponent(m[1]));}"
     assert max(js.index("const CO={},COP={}"), js.index("const MAC=D.mac||{}")) < js.index("go(v,at);") < js.index(init)
     assert "/*@@COPAGE@@*/" not in html
+
+
+def test_companies_without_subsidiaries_show_net_income_equity_and_roe():
+    """個體報表的公司，「歸屬母公司」兩欄是空的 → 用本期淨利、權益總計；有合併報表的照原本那兩欄。"""
+    qs = {q: {"rev": 1000.0, "ni": 100000.0, "eq": 2000000.0} for q in ("2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30")}
+    d = company.co_doc("5904", "tp", "寶雅", "", qs, {}, {}, [])
+    row = dict(zip(["q"] + d["qk"], d["q"][-1]))
+    assert row["nip"] == 100.0 and row["eqp"] == 2000.0 and company._roe(qs, "2026-06-30") == 0.2
+    both = company.co_doc("2330", "tw", "台積電", "", {"2026-06-30": {"ni": 9e3, "nip": 8e3, "eq": 5e3, "eqp": 4e3}}, {}, {}, [])
+    assert dict(zip(["q"] + both["qk"], both["q"][0]))["nip"] == 8.0 and company._roe(qs, None) is None
