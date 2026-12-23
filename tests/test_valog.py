@@ -182,7 +182,9 @@ def test_update_tr_recent_zero_requests_when_current(tmp_path, monkeypatch):
     monkeypatch.setattr(clock, "today_tw", lambda: date(2026, 10, 16))   # 固定「今天」：跨月之後本月／上個月會變（2026-11-01 起會紅）
     store.write("mkt", "2026-10-15", {"q_tw": {}})
     store.write_json("v3_tr.json", {"q": {"2026-10-15": 1.0}, "m": ["2026-09"]})
+    store.write_json("twii.json", {"q": {"2026-10-15": [1.0] * 4}, "m": ["2026-09"]})
     monkeypatch.setattr(market, "twse_tr_month", lambda y, m: pytest.fail("不該發請求"))
+    monkeypatch.setattr(market, "taiex_month", lambda y, m: pytest.fail("不該發請求"))
     assert v3data.update_tr_recent() == 0
     store.write_json("v3_tr.json", {"q": {"2026-10-14": 1.0}, "m": ["2026-09"]})
     calls = []

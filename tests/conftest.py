@@ -4,6 +4,7 @@ import glob
 import http.server
 import sys
 import threading
+import urllib.request
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -14,6 +15,29 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 CHROME = next(iter(sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"))), None)   # 2026-11-20 容器改成 chrome-linux64
+
+
+_open = urllib.request.OpenerDirector.open
+
+
+def _no_net(self, req, *a, **k):
+    """測試不連外面的網站（2026-12-23：兩個測試漏了擋，在 CI 上真的去連證交所）。程式會把連不上當成抓不到吞掉，所以記下來、等那個測試結束時才判失敗。"""
+    url = req if isinstance(req, str) else req.full_url
+    if "://127.0.0.1" in url or "://localhost" in url:
+        return _open(self, req, *a, **k)
+    _went.append(url)
+    raise OSError(f"測試不連網：{url[:120]}")
+
+
+_went: list[str] = []
+urllib.request.OpenerDirector.open = _no_net
+
+
+@pytest.fixture(autouse=True)
+def _offline():
+    _went.clear()
+    yield
+    assert not _went, f"這個測試連了外面的網站，要換成假資料：{_went[:3]}"
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):
