@@ -14,3 +14,8 @@ def test_shape():
     assert set(S.EQ) < set(S.ASSETS) and S.CAP_TREND + S.CAP_PULL == 2.0
     assert {*S.FRESH, *S.FRESH2, "gold"} == set(S.FRESH_YH) and S.FRESH2_MIN <= len(S.FRESH2)
     assert (S.LOOKS in S.GRID["LOOKS"]) and (S.VOL_T in S.GRID["VOL_T"]) and (S.CAP_TREND in S.GRID["CAP_TREND"]) and (S.BASE in S.GRID["BASE"])
+
+
+def test_live_spec_locked():
+    from arm.lab import cosmoslive as L
+    assert (L.LIVE_VER, L.LIVE_DATE, L.BASE, L.CHECK, L.RESERVE, L.MAIN_RES, L.STOP_X) == (1, "2026-12-23", "2026-12-23", 63, (0.1, 0.2), 0.2, 1.5)
