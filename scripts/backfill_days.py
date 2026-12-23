@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from arm import fileio                                                    # noqa: E402
+from arm import fileio, http                                                    # noqa: E402
 from arm.lab import market, store, trades                                 # noqa: E402
 from arm.lab.v3data import stock                                          # noqa: E402
 
@@ -31,6 +31,25 @@ KEYS = ("o", "h", "l", "c", "v", "val")
 
 def path(root: Path, mkt: str, d: str) -> Path:
     return root / mkt / f"{d}.json.gz"
+
+
+def gz(url: str, *, retries: int = 2, timeout: int = 25, use_cache: bool = False) -> bytes:
+    """同 arm.http.get_bytes，多要一份壓縮過的（櫃買一天約 1MB，不壓縮要十幾秒）。"""
+    b = http.get_bytes(url, retries=retries, timeout=timeout, use_cache=False, headers={"Accept-Encoding": "gzip"})
+    return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
+
+
+def pick_tpex(d: str) -> None:
+    """櫃買兩種日期寫法各問一次：量時間、看回應的是不是那一天，對的那個排前面（不然每天都先白問一次）。"""
+    ok, T = [], market.TPEX["quotes"]
+    for i, tmpl in enumerate(T):
+        t = time.time()
+        doc, st = market._get(tmpl.format(roc=market.roc(d), ad=market.ad(d)), sleep=1)
+        bad = market.tpex_date_mismatch(doc, d) if st == "ok" else st
+        n = len(market.parse_tp_quotes(doc)) if st == "ok" else 0
+        print(f"[行情 tp] 寫法 {i}：{time.time() - t - 1:.1f} 秒、{n} 檔、{bad or '日期對'}", flush=True)
+        ok.append((bool(bad) or not n, i))
+    market.TPEX["quotes"] = tuple(T[i] for _, i in sorted(ok))
 
 
 def line(root: Path, mkt: str, days: list[str], end: float) -> None:
@@ -82,7 +101,9 @@ def main() -> int:
     o = ap.parse_args()
     end = time.time() + o.budget_min * 60
     days = o.only.split(",") if o.only else [d for d in trades.twdays() if FROM <= d < TO]
-    ts = [threading.Thread(target=line, args=(o.cache, m, days, end)) for m in ("tw", "tp")]
+    market.get_bytes = gz
+    pick_tpex(days[-1])
+    ts = [threading.Thread(target=line, args=(o.cache, m, ds, end)) for m, ds in [("tw", days)] + [("tp", days[i::4]) for i in range(4)]]
     for t in ts:
         t.start()
     for t in ts:
