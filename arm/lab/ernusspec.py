@@ -5,6 +5,11 @@ VER 1（2026-11-20，第一次正式算之前寫定）
 三天裡 WMT、PANW、TJX、LOW、TGT、MSFT 的列（實際 EPS 都比預估高或差不多，PANW 低 11.5%），用來確認欄位；第 3 節的試算
 （美股 186 家：那斯達克高於 93、差不多 14、低於 19）也是更早看過的。下面的門檻不是照這些數字調的。
 
+VER 2（2026-12-24，使用者：「美股那邊的資料明顯嚴重不足跟失準」）——看過 VER 1 的結果才改，照實寫：
+第 6 點原本兩邊都用 Yahoo，但 Yahoo 有兩種口徑（近 4 季＝分析師口徑、更早的季＝財報口徑），同一家公司這一季和去年同季常常不是同一種，
+營收年增因此算錯：Cboe 寫 −37.6%（實際 +19.0%）、ICE −8.0%（+20.7%）、TRV −11.0%（−0.5%）；另外 21 家沒有去年同季。
+改成第 2、6 點現在的寫法（先用美國證監會的季報，兩邊一定同一個來源）；其他各點與門檻都沒動。
+
 1. 清單＝三個來源的美股聯集，每家記「誰持有」：
    (a) 復華基金月報前十大（data/funds/*.json 的 top_holdings），名稱經 config/holding_profiles.json 對到國別「美國」且有代號的；
    (b) 復華自家 ETF（arm/etfwatch.WATCHLIST 名稱有「復華」的）持股代號以「 US」結尾的（data/etf_holdings.json）；
@@ -14,6 +19,8 @@ VER 1（2026-11-20，第一次正式算之前寫定）
    Yahoo quoteSummary：近 4 季的期末日、公布時間（美東）、實際 EPS、當時的預估 EPS、營收、淨利；目前這一季的 EPS 與營收預估、家數；下次財報日。
    Yahoo 季資料（fundamentals-timeseries）：更早幾季的營收、淨利（算比去年同季）。Yahoo 日線。
    那斯達克財報行事曆：公布那一天的實際 EPS、預估、預估家數、會計季。
+   美國證監會 companyfacts（VER 2）：每一季的營收、淨利（10-Q、10-K 裡最新一次寫的數字，第四季＝全年 − 前三季）；新的一季公布、
+   還沒有那一季時每家一天看一次。
 3. 季的歸屬：期末日往前 QMAP_DAYS 天落在哪一個日曆季，就算那一季（10/31 結帳＝第三季、1/31＝前一年第四季）。
    這一季＝今天往前 SEASON_LAG 天之前，最近一個日曆季底所屬的季（11/20＝第三季；1/10 還是第三季、1/15 起第四季）。
    每家「這一季」＝歸屬這一季、已公布的那一季；還沒公布的照列「還沒公布」＋下次財報日（Yahoo；日期是估的照寫）。
@@ -23,7 +30,10 @@ VER 1（2026-11-20，第一次正式算之前寫定）
 5. 營收對預估（只有 Yahoo 一個來源，照寫）：實際營收 vs「公布前最後一版」的 Yahoo 單季營收預估。
    公布前最後一版＝CI 每天記目前這一季的預估，公布時間過了那一季就不再改。開始記之前就公布的季寫「沒有公布前的營收預估紀錄」。
    |實際 ÷ 預估 − 1| ≤ REV_FLAT%＝差不多。
-6. 比去年同季：營收、淨利（同台股 VER 2，用淨利不用每股盈餘）。去年同季的淨利 ≤ 0 或今年 ≤ 0 時不算百分比，寫「轉盈」「轉虧」「虧損」。
+6. 比去年同季：營收、淨利（同台股 VER 2，用淨利不用每股盈餘）。這一季和去年同季一定用同一個來源（VER 2），依序：
+   (a) 證監會季報——營收依 SEC_REV 的項目順序，取第一個兩邊都有、而且沒有比 Yahoo 財報口徑少 SEC_TOL 以上的（少＝那個項目只是一部分收入）；
+   (b) Yahoo 財報口徑（季資料）；(c) Yahoo 分析師口徑（近幾季，累積滿一年才會有）。三個都湊不齊＝不算、不寫百分比。
+   頁面寫的營收、淨利就是算年增用的那一個；第 5 點對預估照舊用分析師口徑，兩個口徑差 SEC_TOL 以上時另外寫出來。去年同季的淨利 ≤ 0 或今年 ≤ 0 時不算百分比，寫「轉盈」「轉虧」「虧損」。
    成長／差不多／衰退＝淨利年增 > +FLAT%／之間／< −FLAT%。
 7. 財報後股價：看公布時間（美東）：OPEN 以前＝前一個交易日收盤 → 當天收盤；CLOSE 以後＝當天收盤 → 下一個交易日收盤；
    盤中或沒有時間＝前一個交易日收盤 → 下一個交易日收盤。要用的那一天還沒收盤＝先不寫。
@@ -40,8 +50,8 @@ from __future__ import annotations
 import hashlib
 import json
 
-VER = 1
-SPEC_DATE = "2026-11-20"
+VER = 2
+SPEC_DATE = "2026-12-24"
 
 QMAP_DAYS = 45        # 期末日往前幾天決定歸哪一個日曆季
 SEASON_LAG = 15       # 季底過了幾天才換到下一季
@@ -53,12 +63,16 @@ SUSPECT_REV = 20.0
 UPCOMING_DAYS = 14
 PX1M = 21
 OPEN, CLOSE = "09:30", "16:00"
+SEC_TOL = 0.02        # 證監會的營收項目比 Yahoo 財報口徑少超過 2%＝只是一部分收入，不用（VER 2）
+SEC_REV = ("Revenues", "RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerExcludingAssessedTax",
+           "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense")
+SEC_END_D = 15        # 證監會和 Yahoo 的期末日差幾天以內算同一季
 NQ_DAYS = 1           # 那斯達克的公布日和 Yahoo 相差幾天以內算同一次
 ALIAS = {"GOOG": "GOOGL", "BRK.A": "BRK.B", "BRK-A": "BRK.B"}
 
 
 def fingerprint() -> str:
     keys = ("VER", "QMAP_DAYS", "SEASON_LAG", "FLAT_PCT", "FLAT_ABS", "REV_FLAT", "FLAT", "SUSPECT_REV", "UPCOMING_DAYS",
-            "PX1M", "OPEN", "CLOSE", "NQ_DAYS", "ALIAS")
+            "PX1M", "OPEN", "CLOSE", "NQ_DAYS", "ALIAS", "SEC_TOL", "SEC_REV", "SEC_END_D")
     g = globals()
     return hashlib.sha256(json.dumps({k: g[k] for k in keys}, sort_keys=True).encode()).hexdigest()[:12]

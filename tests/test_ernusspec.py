@@ -3,5 +3,5 @@ from arm.lab import ernusspec as S
 
 
 def test_spec_locked():
-    assert S.VER == 1 and S.SPEC_DATE == "2026-11-20"
-    assert S.fingerprint() == "afb19883cab6"
+    assert S.VER == 2 and S.SPEC_DATE == "2026-12-24"
+    assert S.fingerprint() == "48219a353e71"
