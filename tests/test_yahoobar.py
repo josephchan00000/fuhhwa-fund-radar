@@ -144,3 +144,26 @@ def test_no_hole_on_a_us_holiday():
     r = {"meta": {"exchangeTimezoneName": "America/New_York", "currentTradingPeriod": {"regular": {"start": at(27), "end": at(27, 16)}}},
          "timestamp": [at(25), at(26), at(27)], "indicators": {"quote": [{"close": [100.0, None, 101.0]}]}}
     assert Y.holes(r, at(27, 12)) == []                                                               # 11/26 感恩節
+
+
+def test_etf_holding_still_has_a_change_when_the_day_before_was_empty(monkeypatch):
+    """12/22 的收盤整天是空值：12/23 收盤後 ETF 裡的美股要有漲跌（以前只有收盤、沒有漲跌）；查不到就照舊只給收盤。"""
+    import json
+    from arm.connectors import yahooq as Q
+    D = doc([731.48, None, 729.5], 23, ts(23, 16), 729.5, days=(21, 22, 23))["chart"]["result"][0]
+    D["meta"]["currency"] = "USD"
+    one = doc([729.5], 23, ts(23, 16), 729.5, days=(23,))
+    one["chart"]["result"][0]["meta"]["chartPreviousClose"] = 728.7
+    asked = []
+    monkeypatch.setattr(Q, "_chart", lambda sym: copy.deepcopy(D))
+    monkeypatch.setattr(Q, "get_bytes", lambda u, **k: asked.append(u) or json.dumps(one).encode())
+    out, pend, st = Q.fetch_foreign_on({"MU US"}, "2026-12-23", ts(23, 17))
+    assert (out["MU US"]["close"], out["MU US"]["change"]) == (729.5, 0.8) and len(asked) == 1
+    out, pend, _ = Q.fetch_foreign_on({"MU US"}, "2026-12-24", ts(23, 17))                  # 隔天的還沒收盤：下面小字也要有
+    assert pend["MU US"] == ["2026-12-23", 0.11]
+
+    def down(u, **k):
+        raise OSError("timed out")
+    monkeypatch.setattr(Q, "get_bytes", down)
+    out, _, _ = Q.fetch_foreign_on({"MU US"}, "2026-12-23", ts(23, 17))
+    assert (out["MU US"]["close"], out["MU US"]["change"]) == (729.5, None)

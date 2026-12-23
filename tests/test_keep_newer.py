@@ -14,6 +14,9 @@ def test_last_day_reads_keys_and_values_but_not_made():
     b = lambda d: json.dumps(d).encode()                                       # noqa: E731
     assert K.last_day(b({"made": "2026-12-24", "nav": {"2026-12-22": 1}, "hold": [{"ent": "2026-12-21"}]}), "a.json", "2026-12-24") == "2026-12-22"
     assert K.last_day(gzip.compress(b({"s": {"2026-12-23": 1, "2027-01-05": 2}})), "a.json.gz", "2026-12-24") == "2026-12-23"      # 將來的日期不算
+    z = bytearray(gzip.compress(b({"d": "2026-12-23"})))
+    z[12] ^= 0xFF                                                             # 壞掉的壓縮檔：當成讀不懂，不能整支停掉
+    assert K.last_day(bytes(z), "a.json.gz", "2026-12-24") is None
     assert K.last_day(b"not json", "a.json", "2026-12-24") is None and K.last_day(b({"x": 1}), "a.json", "2026-12-24") is None
 
 

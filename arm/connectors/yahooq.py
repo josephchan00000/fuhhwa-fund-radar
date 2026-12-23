@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 
-from ..http import get_json
+from ..http import get_bytes, get_json
 
 # 彭博交易所碼 → Yahoo 尾碼（只列實際出現過＋常見者；未知碼跳過、不猜）
 _BBG2Y = {
@@ -231,6 +231,7 @@ def fetch_foreign_on(sids: set[str], day: str, now_ts: float | None = None
     與 fetch_today_all 同構（多帶 ccy 幣別與 date）；前收缺時 change 為 None（只給收盤）。
     統計 {ok, pend, none, fail}：fail＝Yahoo 抓不到（KS 抓不到補試 .KQ）。"""
     import time
+    from ..yahoobar import fill_prev
     now_ts = time.time() if now_ts is None else now_ts
     out: dict[str, dict] = {}
     pend: dict[str, list | None] = {}
@@ -245,6 +246,10 @@ def fetch_foreign_on(sids: set[str], day: str, now_ts: float | None = None
         if res is None:
             stat["fail"] += 1
             continue
+        try:                                              # 美股前一天的收盤是空值（2026-12-22 整天都是）：不補的話今天就沒有漲跌
+            fill_prev(res, sym, now_ts, lambda u: get_bytes(u, retries=1, timeout=15, use_cache=False))
+        except Exception:                                 # noqa: BLE001 —— 補不到＝照舊只給收盤
+            pass
         state, c, p = close_on(res, day, now_ts)
         stat[state] += 1
         if state == "pend":

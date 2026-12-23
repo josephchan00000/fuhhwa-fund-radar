@@ -496,6 +496,7 @@ def usgap() -> None:
     from arm.lab import heatfetch_us as HU
     from arm.clock import today_tw as tt
     print("   ", yahooq.fetch_foreign_on({"NVDA US", "AAPL US", "MU US", "8306 JP", "SAP GY", "ASML NA", "700 HK"}, os.environ.get("PDAY") or tt().isoformat()))
+    print("    12/22（日線的收盤整天是空值，用隔天的前收補）", yahooq.fetch_foreign_on({"NVDA US", "AAPL US", "MU US", "GOOGL US"}, "2026-12-22"))
     got = {}
     HU._merge = HU._replace = lambda n, s_, new: got.__setitem__(n, sorted(new.items())[-4:]) or 0
     for n, sym, adj in (("us_dxy", "DX-Y.NYB", False), ("us_vxn", "^VXN", False), ("us_spy", "SPY", True)):

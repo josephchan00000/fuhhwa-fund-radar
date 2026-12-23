@@ -107,3 +107,12 @@ def test_fill_gaps_writes_nothing_when_thin_or_out_of_time(monkeypatch):
     assert U.fill_gaps(fetch=lambda s, a: (s, h if int(s[1:]) < 400 else {})) == 0   # 八成有資料：不寫
     assert U.fill_gaps(budget_s=-1, fetch=lambda s, a: (s, h)) == 0                  # 時間到：不寫
     assert box["us_breadth"] == {"2026-12-16": [1]}
+
+
+def test_fill_gaps_skips_a_day_whose_previous_close_is_missing(monkeypatch):
+    """前一個交易日的收盤整批是空值（Yahoo 2026-12-22）：算出來是兩天的漲跌，不寫。"""
+    cal = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    box = _gap_env(monkeypatch, {"2026-12-15": [1]}, cal)
+    h = {d: (10.0 + i, 1.0, 1.0) for i, d in enumerate(cal) if d != "2026-12-17"}
+    assert U.fill_gaps(fetch=lambda s, a: (s, h)) == 1
+    assert sorted(box["us_breadth"]) == ["2026-12-15", "2026-12-16"]
