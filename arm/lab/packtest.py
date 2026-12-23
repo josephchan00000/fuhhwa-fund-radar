@@ -56,8 +56,8 @@ def deadline(period: str) -> str:
     return f"{y + dy:04d}-{m:02d}-{d:02d}"
 
 
-def _basis(cl: list) -> list[float]:
-    """口徑倍數 F：由新往舊，相鄰有價日收盤比超過 1.8 倍就把更早的價格換算（同 HD.ser）。"""
+def _basis(cl: list, c: str = "", cal: list | None = None) -> list[float]:
+    """口徑倍數 F：由新往舊，相鄰有價日收盤比超過 1.8 倍就把更早的價格換算（同 HD.ser）；給了代號和日曆就先看發行股數（_moved）。"""
     T = len(cl)
     F = [1.0] * T
     f, later = 1.0, None
@@ -66,10 +66,30 @@ def _basis(cl: list) -> list[float]:
             if later is not None:
                 r = cl[i] / cl[later]
                 if r > 1.8 or r < 1 / 1.8:
-                    f *= r
+                    f *= _moved(c, cal[i], cal[later], r) if cal else r
             later = i
         F[i] = f
     return F
+
+
+@store.memo("v3me_tw", "v3me_tp")
+def _me_shares() -> dict[str, list[tuple[str, int]]]:
+    """月底快照的發行股數（表上原本的數字）→ {代號: [(月底日, 股數)]}，照日期排。"""
+    out: dict[str, list] = {}
+    for d, c, n in sorted((x.get("d") or "", c, v[1]) for k in ("v3me_tw", "v3me_tp") for _, x in store.load(k) for c, v in (x.get("s") or {}).items() if v[1]):
+        out.setdefault(c, []).append((d, n))
+    return out
+
+
+def _moved(c: str, a: str, b: str, r: float) -> float:
+    """官方表上沒有、收盤卻從 a 到 b 差了 1.8 倍以上（r＝a ÷ b）：看月底的發行股數有沒有跟著變。跟著變＝照股數換（華冠 8101 2024 年停牌期間減資，
+    股數少 63%、恢復買賣又漲一倍）；三個月底都沒變＝真的漲跌，不換（鈞泰 6131 停牌 11 個月後從 13.35 掉到 3.42）；還看不出來先照股價換。"""
+    h = _me_shares().get(c) or []
+    n0, after = next((n for d, n in reversed(h) if d <= a), None), [n for d, n in h if d >= b][:ME_FAR]
+    if not n0 or not after:
+        return r
+    q = next((n / n0 for n in after if math.log(n / n0) / math.log(r) >= 0.5), None)
+    return q or (1.0 if len(after) >= 3 else r)
 
 
 @store.memo("unitchg.json")
@@ -269,7 +289,7 @@ def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = N
     un = unit_days(D.cal, raw, ev or [])
     ks = share_days(D.cal, raw, sh or [])
     M = _after(ks + un, T)
-    F = _basis([x and x * M[i] for i, x in enumerate(raw)])
+    F = _basis([x and x * M[i] for i, x in enumerate(raw)], c, D.cal)
     day = {bisect.bisect_left(D.cal, d): d for d, *_ in list(sh or []) + list(ev or [])}
     A = [m / f for m, f in zip(M, F)]
     return Unit(F, A if any(abs(a - 1) > 1e-12 for a in A) else None, A, [a / f for a, f in zip(_after(un, T), F)],

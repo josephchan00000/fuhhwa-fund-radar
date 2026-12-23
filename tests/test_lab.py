@@ -1447,10 +1447,16 @@ def test_packtest_deadline_sue_and_ttm():
     assert PT.ttm_eps({"2023-03-31": 1, "2023-06-30": 1, "2023-09-30": 1, "2024-06-30": 1}, "2025-01-01") is None
 
 
-def test_packtest_basis_rolling_and_mean():
+def test_packtest_basis_rolling_and_mean(monkeypatch):
     from arm.lab import packtest as PT
     F = PT._basis([100.0, 102.0, None, 10.4, 10.5])
     assert abs(F[0] - 102 / 10.4) < 1e-9 and F[2:] == [1.0, 1.0, 1.0]       # 十比一面額變更：更早的價格換到新口徑
+    # 官方表上沒有的大跳動先看月底的發行股數：股數跟著變＝照股數換；沒變＝真的漲跌；還看不出來＝照股價換
+    cal = [f"2026-01-{i + 1:02d}" for i in range(4)]
+    me = ["2025-12-31", "2026-01-31", "2026-02-28", "2026-03-31"]
+    monkeypatch.setattr(PT, "_me_shares", lambda: {"A": list(zip(me, [100, 100, 40, 40])), "B": list(zip(me, [100, 100, 101, 100])), "C": list(zip(me, [100, 100]))})
+    for c, want in (("A", 0.4), ("B", 1.0), ("C", 0.2), ("D", 0.2)):
+        assert PT._basis([2.0, 2.0, 10.0, 10.0], c, cal) == [want, want, 1.0, 1.0], c
     assert PT._roll([3, None, 5, 1, 2], 2, max) == [3, 3, 5, 5, 2]
     assert PT._roll([3, None, 5, 1, 2], 2, min) == [3, 3, 5, 1, 1]
     assert PT._rmean([1.0, None, 3.0, 5.0], 2, 1) == [1.0, 1.0, 3.0, 4.0]
