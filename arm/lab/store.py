@@ -92,7 +92,7 @@ def memo(*kinds: str):
         key = f"{fn.__module__}.{fn.__qualname__}"
 
         def sig() -> tuple:
-            out = [str(LAB)]
+            out = [str(LAB), load, read, read_json]              # 讀檔函式被換掉（測試的假資料）＝另一份，不沿用、也不留給後面
             for k in kinds:
                 d = LAB / k
                 if d.exists():
