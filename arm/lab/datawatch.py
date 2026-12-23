@@ -48,7 +48,12 @@ OTHER = {"ytd_us.json": ("今年美股表", lambda d: d.get("data_last"), 14), "
          "ks_live.json": ("策略熔斷", lambda d: min((max(x["d"]) for x in (d.get("ser") or {}).values() if x.get("d")), default=None), "td5"),
          "unitchg.json": ("減資與面額變更表", lambda d: min((str(v)[:10] for v in (d.get("at") or {}).values()), default=None), 5),
          "stkdiv.json": ("上市配股明細", lambda d: _stk_gap(d.get("rows") or []), 7),
+         "twii.json": ("加權指數開盤", lambda d: max(d.get("q") or {}, default=None), "td5"),
+         "v3_tr.json": ("加權報酬指數", lambda d: max(d.get("q") or {}, default=None), "td5"),
          "sxlive.json": ("新飆股前瞻記錄", lambda d: d.get("last"), 13)}
+# 一天、一週、一月一檔的：最後一檔的日期
+DIRS = {"tdcc": ("集保股權分散表", lambda: max(store.dates("tdcc"), default=None), 13), "indtw": ("台股產業指數", lambda: _indtw(), "td5"),
+        "fcst_y": ("台股個股分析師預估", lambda: max(store.dates("fcst_y"), default=None), 13)}
 # 一個檔裡好幾個市場各抓各的：分開看
 SPLIT = {"fwd_agg": {"tw": "台股分析師預估", "spx": "美股分析師預估"}}
 # 不會再更新的歷史段、名單與設定（沒有「最後一天」可看）
@@ -60,6 +65,11 @@ def _mid(xs) -> str | None:
     """中間那一筆：一兩家抓不到不算停住，一半以上停住才算。"""
     xs = sorted(x for x in xs if x)
     return xs[len(xs) // 2] if xs else None
+
+
+def _indtw() -> str | None:
+    from . import bubind
+    return bubind.indtw_last() or None
 
 
 def _stk_gap(rows: list) -> str:
@@ -129,8 +139,8 @@ def check(now) -> list[list[str]]:
     want = collect._rev_want(today)
     if want and not collect.rev_full(want):
         out.append(["rev", f"{int(want[5:7])} 月營收", (store.dates("rev") or ["—"])[-1]])
-    for f, (nm, get, lim) in OTHER.items():
-        v = get(store.read_json(f, {}) or {})
+    for f, nm, v, lim in [(f, nm, get(store.read_json(f, {}) or {}), lim) for f, (nm, get, lim) in OTHER.items()] + \
+                         [(k, nm, get(), lim) for k, (nm, get, lim) in DIRS.items()]:
         e = period_end(v) if v else None
         if e is None or (min(missed(e, today, k, 5) for k in ("tw", "us")) >= 5 if lim == "td5" else (today - e).days > lim):
             out.append([f, nm, str(v or "—")[:10]])

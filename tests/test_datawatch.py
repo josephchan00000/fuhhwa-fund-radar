@@ -89,3 +89,13 @@ def test_valog_carries_the_line():
 def test_check_reads_real_files():
     out = W.check(datetime(2026, 12, 22, 23, 0))
     assert all(len(x) == 3 for x in out)
+
+
+def test_one_file_per_day_folders_and_index_files_are_watched(monkeypatch):
+    """集保、產業指數、分析師預估（一天一檔）與兩張加權指數檔：抓不到時也要列出來（2026-12-23 加權指數開盤停在 10/13 兩個多月沒人發現）。"""
+    for k, (_, get, _n) in W.DIRS.items():
+        assert W.period_end(get()), k
+    late = {x[0] for x in W.check(datetime(2027, 3, 31, 12))}
+    assert set(W.DIRS) | {"twii.json", "v3_tr.json"} <= late
+    monkeypatch.setitem(W.DIRS, "tdcc", ("集保股權分散表", lambda: None, 13))
+    assert "tdcc" in {x[0] for x in W.check(datetime(2026, 12, 23, 12))}
