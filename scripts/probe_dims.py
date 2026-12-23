@@ -513,6 +513,25 @@ def usgap() -> None:
     print("   fwdfetch 裡 Yahoo 的入口：", [x for x in dir(F) if "ahoo" in x or x == "Y"][:10], flush=True)
 
 
+def prevclose() -> None:
+    """任何一天的收盤是空值時，從隔天開始查的 chartPreviousClose 是不是就是那一天的收盤？拿有收盤的日子對答案。只印不存。"""
+    import time
+    from arm.clock import bar_day
+    head("chartPreviousClose（從某一根的 1 小時前查起）對前一根的收盤")
+    for sym in ("SPY", "HYG", "IEF", "DX-Y.NYB", "^VXN", "^GSPC", "^TWII", "TWD=X", "GC=F"):
+        now = int(time.time())
+        u = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?period1={{}}&period2={{}}&interval=1d"
+        try:
+            r = json.loads(get(u.format(now - 16 * 86400, now), timeout=30)[1])["chart"]["result"][0]
+            day, ts, cl = bar_day(r["meta"]), r["timestamp"], r["indicators"]["quote"][0]["close"]
+            print("   ", sym, [(day(t).isoformat()[5:], None if c is None else round(c, 3)) for t, c in zip(ts, cl)][-6:])
+            for k in range(max(1, len(ts) - 6), len(ts)):
+                q = json.loads(get(u.format(ts[k] - 3600, now), timeout=30)[1])["chart"]["result"][0]
+                print("       ", day(ts[k - 1]), "收盤", cl[k - 1], "｜查到", q["meta"].get("chartPreviousClose"), "第一根", day((q.get("timestamp") or [0])[0]), flush=True)
+        except Exception as e:                                # noqa: BLE001
+            print("   ", sym, type(e).__name__, str(e)[:120])
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -529,6 +548,8 @@ def main(argv: list[str]) -> int:
         blocked()
     if "usgap" in groups:
         usgap()
+    if "prevclose" in groups:
+        prevclose()
     if "small" in groups:
         small_check()
     if "h41c" in groups:
