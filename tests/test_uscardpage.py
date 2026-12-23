@@ -494,3 +494,23 @@ def test_held_cards_who_and_table():
     assert n["hd"] == 1 and n["why"] == "" and all(_has(n["st"], t) for t in ("誰持有", "復華全球AI動力成長指數", "7.25%", "00409A", "不在選股名單上")) and "cal" not in n
     assert [r[0] for r in res["h"]] == ["NVDA", "KO"] and res["h"][0][5:] == [100.1, 150.0, 2]
     assert res["nm"] == {"SN": "SharkNinja"}
+
+
+def test_table_uses_the_same_quarter_as_the_card():
+    """財報分頁照「這一季」分期，美光那種季底在 12 月初的公司卡片已經有更新的一季：表上的年增率跟卡片走；公布日寫新聞稿那天。"""
+    q = [["2025-12-04", "2025-12-18", 100.0, None, None, 10.0, 1.0, 50.0, None, None, None],
+         ["2026-09-03", "2026-10-01", 300.0, None, None, 90.0, 9.0, 50.0, 60.0, 9.0, 0.9],
+         ["2026-12-03", "2026-12-18", 400.0, None, None, 100.0, 10.0, 50.0, 100.0, -5.0, -0.5]]
+    er = {"in": True, "end": "2026-08-31", "rt": "2026-09-30T16:01", "rev": 3e8, "rev_yoy": 400.0, "rev_src": "sec", "ni": 9e7, "ni_ly": 9e6, "ni_yoy": 900.0}
+    assert UCP._yoy_last({"q": q}, er, "2026-12-23") == [300.0, "轉盈"]
+    assert UCP._yoy_last({"q": q[:2]}, er, "2026-12-23") == [400.0, 900.0]
+    assert UCP._yoy_last({"q": q[:1]}, {}, "2026-12-23") == [None, None]         # 一年前的那一季：不寫
+    assert UCP.align({"q": q[:2]}, er)["q"][-1][1] == "2026-09-30"
+
+
+def test_us_label_prefers_the_name_people_use():
+    """簡介第一段的公司名：國名去掉、「…公司（SpaceX）」用括號裡那個；「美國銀行」「美國運通」是公司名不拆。"""
+    from arm.lab import corepage as C
+    for c, want in (("SPCX", "SpaceX"), ("BAC", "美國銀行"), ("NVDA", "輝達"), ("GOOGL", "Alphabet"), ("META", "Meta Platforms"), ("SPOT", "Spotify")):
+        assert C.us_label(c)[0] == want, c
+    assert C.us_label("GOOGL")[1] == "Google 母公司"

@@ -20,7 +20,7 @@ FYW = {"lo": "全年預估看起來偏低", "ok": "全年預估看起來合理",
 
 CSS = (
     ".ern-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:4px 0 10px}.ern-h h2{margin:0;font-size:20px}"
-    ".ern-h small{color:var(--mut);font-size:12.5px}"
+    ".ern-h small{color:var(--mut);font-size:12.5px}.ern-go{color:var(--acc)}"
     ".ern-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);"
     "border-radius:12px;padding:12px 14px;margin-bottom:12px}"
     ".ern-k{font-size:12px;color:var(--mut)}.ern-big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}"
@@ -320,7 +320,10 @@ def _when(rt: str | None) -> str:
 def us_card(c: str, r: dict) -> str:
     e = html.escape
     who, nw = _who(r.get("who") or [])
-    head = (f'<header><b>{e(r.get("n") or c)}</b><small>{c}</small>'
+    nm = f'<b>{e(r.get("n") or c)}</b>'
+    if not r.get("nodata"):                                    # 有財報資料的都有個股卡（uscardpage）：點公司名過去看
+        nm = f'<a class="ern-go" href="x9.html#us={e(c)}">{nm}</a>'
+    head = (f'<header>{nm}<small>{c}</small>'
             f'<button type="button" class="ern-my" aria-label="加入我的清單" title="我的清單">☆</button></header>'
             f'<div class="ern-who">{e(r.get("ind") or "")}{"・" if r.get("ind") and who else ""}{e(who)}</div>')
     rt = r.get("rt") or ""

@@ -203,6 +203,8 @@ def us_label(c: str, names: dict | None = None) -> tuple[str, str]:
         tail = re.search(r"（([^（）]*)）\s*$", nm)
         if tail and not what:                                    # 「Alphabet（Google 母公司）A 股；…」
             what = tail.group(1)
+        if tail and what and nm[:tail.start()].endswith("公司") and re.fullmatch(r"[A-Za-z][\w .&'-]*", tail.group(1)):
+            nm = tail.group(1)                                   # 「太空探索技術公司（SpaceX）」：大家叫的是括號裡那個
         nm = re.sub(r"（[^（）]*）\s*$", "", nm).strip()
         if nm:
             return nm, what
