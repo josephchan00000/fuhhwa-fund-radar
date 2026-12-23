@@ -488,6 +488,7 @@ def test_share_unit_changes_are_not_returns():
     G = bt3d._unit_jumps(h, l, c)
     assert G[7:] == [1.0] * 5 and abs(c[7] / (c[2] * G[2]) - 1) < 0.02 and G[0] == G[2]
     assert bt3d._unit_jumps(h, l, [x and (10.5 if x > 14 else x) for x in c]) is None            # 停牌後只漲 5%：真的漲
+    assert bt3d._unit_jumps(h, l, c, None, 8) is None and bt3d._unit_jumps(h, l, c, None, 7) == G  # 官方表已經看過那天、上面沒有＝真的漲跌（冷門股好幾天沒成交）
     d = [10.0, 13.0, 13.1]                                                                   # 沒停牌的大漲（剛上市沒有漲跌限制）：不動
     assert bt3d._unit_jumps(d, d, d) is None
 
@@ -549,7 +550,7 @@ def test_share_dividend_ratio_comes_from_the_official_detail(tmp_path, monkeypat
     ask = []
     ans = {"2614": [1080.0, 0.4, 305.6, 12.8], "6225": [0.0, 0.0, 868.7, 17.65]}
     assert collect.update_stkdiv(fetch=lambda c, d: ask.append((c, d)) or ans.get(c)) == (2, 1)
-    assert ask == [("2614", "2026-10-06"), ("3135", "2026-09-01"), ("6225", "2026-08-18")]          # 新的先抓；純現金股利不抓
+    assert ask == [("2614", "2026-10-06"), ("6225", "2026-08-18"), ("3135", "2026-09-01")]          # 最新、最舊輪流（最新的一直抓不到時舊的才輪得到）；純現金股利不抓
     assert collect.update_stkdiv(fetch=lambda c, d: None) == (0, 1)
     H = {c: [(d, k and round(k, 4)) for d, _, k in v] for c, v in PT.share_events().items()}
     assert H == {"2614": [("2026-10-06", 0.4808)], "3135": [("2026-09-01", None)], "6225": [("2026-08-18", 1.0)],
@@ -595,6 +596,17 @@ def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):
     assert [x[0] for x in ask] == [3]                                                      # 同一個時段不重抓
     collect.update_units(datetime(2026, 12, 23, 9), lambda k, a, b: [])
     assert store.read_json("unitchg.json")["rows"] == doc["rows"]                           # 整段突然變成沒有：沿用
+    more = {0: [["2026-12-18", "6108", 33.6, 43.71, "退還股款"], ["2026-12-21", "2431", 7.91, 10.87, "彌補虧損"]]}
+    collect.update_units(datetime(2026, 12, 23, 13), lambda k, a, b: more.get(k))
+    collect.update_units(datetime(2026, 12, 23, 19), lambda k, a, b: {0: [["2026-12-22", "2431", 7.91, 10.87, "彌補虧損"]]}.get(k))
+    assert [r[:2] for r in store.read_json("unitchg.json")["rows"]] == [["2026-10-19", "6173"], ["2026-12-18", "6108"], ["2026-12-22", "2431"]]    # 只回一部分：6108 留著；2431 改日期：換掉
+    tw["data"] = [["說明：…"], *tw["data"]]
+    assert len(market.parse_units(tw, True)) == 1                                           # 多一列說明文字：跳過
+    assert market.parse_units({**tw, "fields": tw["fields"][:-1] + ["備註"]}, True) is None  # 減資表少了原因：退還股款會被當成彌補虧損 → 當成抓不到
+    assert market.parse_units({**tw, "data": [["2026-12-18", *tw["data"][1][1:]]]}, True) is None                 # 日期換了寫法：不能當成沒有
+    (tmp_path / "unitchg.json").write_text("{壞掉", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        collect.update_units(datetime(2026, 12, 24, 9), fetch)                              # 檔案壞了：不能當成空的、只寫回最近幾筆
 
 
 def test_trial_waits_for_both_boards_and_the_index(tmp_path, monkeypatch):

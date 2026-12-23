@@ -65,17 +65,18 @@ JUMP = 0.11                          # 台股一天最多漲跌 10%：超過就�
 HALT = 4                             # 減資、換股面額一定先停牌：中間至少少這麼多個交易日
 
 
-def _unit_jumps(h: list, l: list, c: list, offd: list[bool] | None = None) -> list[float] | None:
+def _unit_jumps(h: list, l: list, c: list, offd: list[bool] | None = None, n0: int = 0) -> list[float] | None:
     """備援：官方減資、變更面額表（packtest.units）還沒抓到的，停牌後第一天、除權息都算進去之後還跳超過漲跌停＝股數單位變了，
     不是漲跌 → 更早的價格換到新的單位，參考價用「漲跌停 ±10% 裝得下當天最高、最低價」的範圍中點估。沒有這種日子＝None。
-    offd＝那天官方收盤（上市、上櫃）都有：只有這種日子沒有價格才算停牌，官方檔缺幾天不算。"""
+    offd＝那天官方收盤（上市、上櫃）都有：只有這種日子沒有價格才算停牌，官方檔缺幾天不算。n0＝官方表還沒看到的第一天：更早的一律以官方表為準
+    （2026-12-23 審查：138 天命中 4 件，全是冷門股好幾天沒成交之後真的跌 12～16%，被當成換單位抹掉）。"""
     G, hit, g, later = [1.0] * len(c), False, 1.0, None
     for i in range(len(c) - 1, -1, -1):
         if c[i] is None:
             G[i] = g
             continue
         halt = later is not None and (later - i if offd is None else 1 + sum(offd[i + 1:later])) >= HALT
-        if halt and abs(c[later] / c[i] - 1) > JUMP:
+        if halt and later >= n0 and abs(c[later] / c[i] - 1) > JUMP:
             hi, lo = h[later] or c[later], l[later] or c[later]
             g *= (hi / 1.1 + lo / 0.9) / 2 / c[i]
             hit = True
@@ -83,15 +84,18 @@ def _unit_jumps(h: list, l: list, c: list, offd: list[bool] | None = None) -> li
     return G if hit else None
 
 
-def _official(P) -> list[bool]:
+def _official(P) -> tuple[list[bool], int]:
+    """_unit_jumps 的 (offd, n0)：官方收盤齊不齊、四張減資與面額表都抓到哪一天了（之後的第一天）。"""
     mk = getattr(getattr(P, "D", None), "mkt", None) or {}
-    return [bool((mk.get(d) or {}).get("q_tw") and (mk.get(d) or {}).get("q_tp")) for d in P.cal]
+    at = (store.read_json("unitchg.json", {}) or {}).get("at") or {}
+    seen = min(str(x)[:10] for x in at.values()) if len(at) >= 4 else ""
+    return [bool((mk.get(d) or {}).get("q_tw") and (mk.get(d) or {}).get("q_tp")) for d in P.cal], bisect.bisect_right(P.cal, seen)
 
 
-def tr_series(P, c: str, ev: list[tuple], offd: list[bool] | None = None) -> tuple[dict, list[float] | None]:
+def tr_series(P, c: str, ev: list[tuple], offd: tuple | None = None) -> tuple[dict, list[float] | None]:
     """一檔的含息開高低收（試用紀錄、前瞻帳戶、新飆股那本帳共用）→ (價量, 乘上去的倍數；沒有換算＝None)。
     價格起點是 Px（減資、變更面額、配股已換算）：換算過的配股（P.shr）只再乘剩下的現金部分。被口徑連續化（_basis，1.8 倍以上的
-    跳動）換算過的，那天漲跌會變成 0：乘回「官方倍數 × 那一跳的倍數」，那天的漲跌才是真的。"""
+    跳動）換算過的，那天漲跌會變成 0：乘回「官方倍數 × 那一跳的倍數」，那天的漲跌才是真的。offd＝_official(P)。"""
     from .sxlive import jump_at
     s, bas, d0 = P.s[c], (getattr(P, "basis", {}) or {}).get(c), P.cal[0] if P.cal else ""
     e, shr = [], (getattr(P, "shr", {}) or {}).get(c) or {}
@@ -101,7 +105,7 @@ def tr_series(P, c: str, ev: list[tuple], offd: list[bool] | None = None) -> tup
     F = factor_events(P.cal, e) if e else None
     mul = lambda s, F: {**s, **{k: [None if x is None else x * F[i] for i, x in enumerate(s[k])] for k in ("o", "h", "l", "c")}}   # noqa: E731
     s = mul(s, F) if F else s
-    G = _unit_jumps(s["h"], s["l"], s["c"], offd)
+    G = _unit_jumps(s["h"], s["l"], s["c"], *(offd or ()))
     if G:
         s, F = mul(s, G), [g * (F[i] if F else 1.0) for i, g in enumerate(G)]
     return s, F
@@ -148,11 +152,11 @@ class Panel(PT.Px):
         snaps = month_end_caps()
         sd = [d for d, _ in snaps]
         kof = [bisect.bisect_right(sd, d) - 1 for d in cal]           # 每天用的月底快照
-        ev, U = events(), PT.units()
+        ev, U, H = events(), PT.units(), PT.share_events()
         if codes is None:                                              # 市值門檻最低 40 億：從來沒到過的不會合格，不必載入
             big = v3data.me_caps()
             codes = [c for c in store.dates("v3px") if stock(c) and big.get(c, 0.0) >= v3data.CAP_FETCH]
-        self.s, self.cap, self.liq = {}, {}, {}
+        self.s, self.cap, self.liq, self.mul = {}, {}, {}, {}      # mul＝現在的股數單位 ÷ 當時的（同 Px.mul）；沒有換過的不列
         for c in codes:
             doc = store.read("v3px", c)
             if not doc or not doc.get("t"):
@@ -166,11 +170,11 @@ class Panel(PT.Px):
             if sum(1 for y in X["c"] if y) < min_days:
                 continue
             un = PT.unit_days(cal, X["c"], U.get(c) or [])
+            K = PT._after(PT.share_days(cal, X["c"], H.get(c) or []) + un, T)      # 股數的倍數（配股、減資、面額；不含現金股利）：量要除它，單位才和最近一天一樣
             F = factor_events(cal, sorted([(d, f) for d, f, _ in ev.get(c) or []] + [(cal[i], m) for i, m in un]))
-            G = _unit_jumps(*([y and y * F[i] for i, y in enumerate(X[k])] for k in ("h", "l", "c")))
-            if G:
-                F = [f * g for f, g in zip(F, G)]
-            self.s[c] = {**{k: [None if y is None else y * F[i] for i, y in enumerate(X[k])] for k in ("o", "h", "l", "c")}, "v": X["v"]}
+            self.s[c] = {**{k: [None if y is None else y * F[i] for i, y in enumerate(X[k])] for k in ("o", "h", "l", "c")}, "v": [None if y is None else y / K[i] for i, y in enumerate(X["v"])]}
+            if any(k != 1.0 for k in K):
+                self.mul[c] = K
             self.cap[c] = [snaps[k][1].get(c) if k >= 0 else None for k in kof]
             self.liq[c] = PT._rmean(X["val"], 20, 10)
         self.codes = sorted(self.s)

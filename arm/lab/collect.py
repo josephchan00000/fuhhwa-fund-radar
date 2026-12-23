@@ -619,10 +619,11 @@ UNIT_FROM = "2026-06-01"             # 每天更新只問這天之後；更早�
 
 def update_units(now: datetime | None = None, fetch=None) -> int:
     """官方減資、變更面額恢復買賣參考價（四張表各一請求）→ unitchg.json {"rows": [[日, 代號, 停牌前收盤, 參考價, 第幾張表, 減資原因]], "at": {表: 抓到的時間}}（2013 年起；歷史由 scripts/backfill_units.py 補）。
-    平常只看最近 30 天；一天四個時段各抓一次（當天恢復買賣的可能白天才上表）。抓不到、或整段變成沒有＝沿用既有的。→ 新增或改了幾筆。"""
+    平常只看最近 30 天；一天四個時段各抓一次（當天恢復買賣的可能白天才上表）。抓不到＝沿用既有的；表上少了以前有的也留著（可能只回一部分），
+    同一檔改了日期或數字的才換掉。→ 新增或改了幾筆。"""
     now = now or clock.now_tw()
     fetch = fetch or market.fetch_units
-    doc = store.read_json("unitchg.json", {}) or {}
+    doc = store.read_json("unitchg.json", {}, strict=True) or {}
     rows, at = [list(r) for r in doc.get("rows") or []], dict(doc.get("at") or {})
     today, slot = now.date().isoformat(), f"{now.date().isoformat()} {now.hour // 6}"
     n = 0
@@ -637,7 +638,8 @@ def update_units(now: datetime | None = None, fetch=None) -> int:
             continue
         new = [[*r[:4], k, *r[4:]] for r in got if d0 <= r[0] <= today]
         n += sum(1 for r in new if r not in old)
-        rows = [r for r in rows if r not in old] + new
+        cs = {r[1] for r in new}
+        rows = [r for r in rows if r not in old or r[1] not in cs] + new
         at[str(k)] = slot
     if rows or at:
         store.write_json("unitchg.json", {"rows": sorted(rows), "at": at})
@@ -653,12 +655,13 @@ def stkdiv_want(rows: list) -> list[tuple[str, str]]:
 
 def update_stkdiv(limit: int = 8, fetch=None) -> tuple[int, int]:
     """上市「權」「權息」的官方明細 → stkdiv.json {"rows": [[除權日, 代號, 每千股無償配股, 每股現金股利, 股東每千股認購, 認購價]]}。
-    divtw 有、這裡還沒有的一筆一個請求，新的先抓、一次最多 limit 筆；連續兩筆抓不到就停、下一班再來。→ (新增幾筆, 還差幾筆)"""
+    divtw 有、這裡還沒有的一筆一個請求，最新與最舊輪流抓、一次最多 limit 筆；連續兩筆抓不到就停、下一班再來。→ (新增幾筆, 還差幾筆)"""
     fetch = fetch or market.twse_exright_detail
-    rows = [list(r) for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or []]
+    rows = [list(r) for r in (store.read_json("stkdiv.json", {}, strict=True) or {}).get("rows") or []]
     want = stkdiv_want(rows)
     n = bad = 0
-    for d, c in want[:limit]:
+    turn = list(dict.fromkeys(x for p in zip(want, reversed(want)) for x in p))      # 最新、最舊輪流：最新的幾筆官網一直給不出來時，後面的才輪得到
+    for d, c in turn[:limit]:
         x = fetch(c, d)
         time.sleep(0 if fetch is not market.twse_exright_detail else market.UA_SLEEP_TWSE)
         if x is None:

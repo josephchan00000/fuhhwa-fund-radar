@@ -321,16 +321,18 @@ INDEX = {"v3_tr.json": "twse_tr_month", "twii.json": "taiex_month"}        # 含
 
 
 def _index(fn: str, months: list[tuple[int, int]], left=lambda: True) -> int:
-    """指數月表補進去；過完的月份抓到就記下來不再抓（報酬指數 2003 年才開始，更早查無也算）。→ 新增天數"""
+    """指數月表補進去；過完的月份抓齊（到那個月最後一個交易日）就記下來不再抓（報酬指數 2003 年才開始，更早查無也算）。→ 新增天數"""
     from .. import clock
-    doc = store.read_json(fn, {}) or {}
+    from .trades import twdays
+    doc = store.read_json(fn, {}, strict=True) or {}
+    ends = {d[:7]: d for d in twdays()}                                                    # 每個月最後一個交易日（2013 年起）
     q, done = dict(doc.get("q") or {}), set(doc.get("m") or [])
     n0, cur = len(q), clock.today_tw().isoformat()[:7]
     for y, m in months:
         ym = f"{y:04d}-{m:02d}"
         rows = getattr(market, INDEX[fn])(y, m) if ym not in done and left() else None
         q.update(rows or {})
-        if ym < cur and (rows or (rows is not None and y < 2003)):
+        if ym < cur and (rows is not None and y < 2003 or rows and max(rows) >= ends.get(ym, "")):
             done.add(ym)
     if len(q) > n0 or done != set(doc.get("m") or []):
         store.write_json(fn, {"q": q, "m": sorted(done)})

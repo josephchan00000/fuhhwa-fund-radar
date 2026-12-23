@@ -358,11 +358,34 @@ def test_month_end_market_cap_uses_the_share_count_of_that_day(monkeypatch):
     caps = dict(bt3d.month_end_caps())
     assert abs(caps["2026-09-30"]["6669"] / 1.158e12 - 1) < 0.01                                   # 緯穎 9/2 除權，快照的股數還是舊的（3,884 億）
     monkeypatch.setattr(store, "_MEMO", {})
-    monkeypatch.setattr(PT, "share_events", lambda: {"1101": [("2024-08-05", 0.8, 0.8)], "1102": [("2024-08-05", 0.8, 0.8)]})
-    monkeypatch.setattr(PT, "units", lambda: {"1103": [("2024-08-20", 1.25, 10)], "1104": [("2024-08-20", 1.25, 10)]})
-    n = {"2024-05": (100, 100, 100, 100), "2024-06": (100, 100, 100, 100), "2024-07": (100, 100, 100, 80), "2024-08": (100, 125, 100, 80), "2024-09": (125, 125, 80, 80)}
-    docs = [(ym, {"d": ym + "-28", "s": {str(1101 + i): [10.0, x] for i, x in enumerate(v)}}) for ym, v in n.items()]
+    monkeypatch.setattr(PT, "share_events", lambda: {c: [("2024-04-05", 0.8, 0.8)] for c in ("1101", "1102", "1105")})
+    monkeypatch.setattr(PT, "cut_shares", lambda: {"1103": [("2024-04-20", 1.25)], "1104": [("2024-04-20", 1.25)]})
+    monkeypatch.setattr(PT, "units", lambda: {})
+    ms = [f"2024-{m:02d}" for m in range(1, 13)] + ["2025-01", "2025-02", "2025-03"]
+    n = {"1101": [100] * 11 + [125] * 4,                       # 第 8 個月底才跟上
+         "1102": [100] * 3 + [125] * 12,                       # 當月就跟上
+         "1103": [100] * 4 + [80] * 11,                        # 減資：晚一個月
+         "1104": [100] * 2 + [80] * 13,                        # 減資：停牌以前表就先換了（那個月底股價還是舊的）
+         "1105": [100] * 15,                                   # 配股和註銷庫藏股抵掉了，一直沒動
+         "1106": [100] * 6 + [10] * 3 + [100] * 6,             # 官方表少打一個零，三個月後改回來
+         "1107": [100] * 2 + [1000] * 13}                      # 前兩個月才是打錯的那一邊（聯嘉投控）：不能反過來改之後的
+    docs = [(ym, {"d": ym + "-28", "s": {c: [10.0, v[j]] for c, v in n.items()}}) for j, ym in enumerate(ms)]
     monkeypatch.setattr(PT.store, "load", lambda kind, **k: docs if kind == "v3me_tw" else [])
-    got = {ym: [round(x["s"][c][1], 6) for c in ("1101", "1102", "1103", "1104")] for ym, x in PT.me_load("v3me_tw")}
-    assert got == {"2024-05": [100] * 4, "2024-06": [100] * 4, "2024-07": [100, 100, 100, 80], "2024-08": [125, 125, 80, 80], "2024-09": [125, 125, 80, 80]}
+    got = {c: [round(x["s"][c][1], 6) for _, x in PT.me_load("v3me_tw")] for c in n}
+    assert got == {"1101": [100] * 3 + [125] * 12, "1102": n["1102"], "1103": [100] * 3 + [80] * 12, "1104": [100] * 3 + [80] * 12, "1105": n["1105"],
+                   "1106": [100] * 15, "1107": n["1107"]}
     assert docs[3][1]["s"]["1101"] == [10.0, 100]                                                  # 讀進來的原檔沒被改到
+    docs[:] = docs[:6]                                                                             # 才過三個月、還沒跟上：還在等，先換
+    monkeypatch.setattr(store, "_MEMO", {})
+    assert [round(x["s"]["1101"][1], 6) for _, x in PT.me_load("v3me_tw")] == [100] * 3 + [125] * 3
+
+
+def test_index_month_is_done_only_when_the_last_trading_day_is_in(tmp_path, monkeypatch):
+    """指數月表：過完的月份只抓到前幾天，不能記成抓完（之後就永遠缺）。"""
+    from arm.lab import market, store, trades, v3data
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    monkeypatch.setattr(trades, "twdays", lambda: ["2024-05-30", "2024-05-31", "2024-06-03"])
+    got = [{"2024-05-30": [1, 1, 1, 1]}, {"2024-05-30": [1, 1, 1, 1], "2024-05-31": [2, 2, 2, 2]}]
+    monkeypatch.setattr(market, "taiex_month", lambda y, m: got.pop(0))
+    assert v3data._index("twii.json", [(2024, 5)]) == 1 and store.read_json("twii.json")["m"] == []
+    assert v3data._index("twii.json", [(2024, 5)]) == 1 and store.read_json("twii.json")["m"] == ["2024-05"]

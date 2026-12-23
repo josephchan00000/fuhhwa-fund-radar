@@ -1023,8 +1023,9 @@ UNIT_SRC = (                                              # 減資、變更面�
     ("上櫃面額", "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate={a}&endDate={b}&response=json", "/"))
 
 
-def parse_units(doc: dict) -> list[list] | None:
-    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價, 減資原因]]（彌補虧損、退還股款＝櫃買寫現金減資；面額表沒有原因＝空字串）；看不懂表頭＝None（不當成沒有）。"""
+def parse_units(doc: dict, why: bool = False) -> list[list] | None:
+    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價, 減資原因]]（彌補虧損、退還股款＝櫃買寫現金減資；面額表沒有原因＝空字串）；
+    看不懂表頭、減資表（why）少了原因、有列卻一個日期都看不懂＝None（不當成沒有）。"""
     tabs = [doc] if doc.get("fields") else (doc.get("tables") or [])
     out, seen = [], False
     for t in tabs:
@@ -1033,14 +1034,19 @@ def parse_units(doc: dict) -> list[list] | None:
         kd, kc, kb, kr = at("恢復買賣日期"), at("代號"), at("收盤價格"), at("參考價")
         if None in (kd, kc, kb, kr):
             continue
-        seen, kw = True, at("原因")
-        for r in t.get("data") or []:
+        kw = at("原因")
+        if why and kw is None:
+            return None
+        seen, rows, ok = True, [r for r in t.get("data") or [] if len(r) == len(f)], 0                # 長度不對的是說明文字
+        for r in rows:
             m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
-            b, x = num(r[kb]), num(r[kr])
+            b, x, ok = num(r[kb]), num(r[kr]), ok + bool(m)
             if m and b and x and b > 0 and x > 0:
                 e = [f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x, _TAG.sub("", str(r[kw])).strip() if kw is not None else ""]
                 if e not in out:                          # 證交所的表同一件會重複列（南亞科 2014-09-09 兩列、3536 三列）：重複算就變成換兩次
                     out.append(e)
+        if rows and not ok:
+            return None
     return out if seen else None
 
 
@@ -1109,7 +1115,7 @@ def fetch_units(k: int, d0: str, d1: str) -> list[list] | None:
         return None
     if not doc.get("fields") and not doc.get("tables"):       # 這段期間沒有資料：證交所只回一句話
         return [] if "沒有符合" in str(doc.get("stat") or "") else None
-    return parse_units(doc)
+    return parse_units(doc, k in (0, 2))
 
 
 def probe_fs() -> None:

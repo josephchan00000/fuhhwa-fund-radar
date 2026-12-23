@@ -93,6 +93,7 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
     N = len(stocks)
     ix = {d: i for i, d in enumerate(cal)}
     O, H, L, C, V, RAW, VAL, CAP = (np.full((T, N), np.nan) for _ in range(8))
+    UN = np.ones((T, N))
     for j, c in enumerate(stocks):
         s = P.s[c]
         o, h, l, cl = (_col(s[k], T) for k in ("o", "h", "l", "c"))
@@ -102,6 +103,8 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
             a[dead] = np.nan
         O[:, j], H[:, j], L[:, j], C[:, j], V[:, j] = o, h, l, cl, v
         CAP[:, j] = _col(P.cap[c], T)
+        if c in P.mul:
+            UN[:, j] = P.mul[c]
         doc = store.read("v3px", c) or {}
         raw = np.full(T, np.nan)
         val = np.full(T, np.nan)
@@ -124,6 +127,6 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
         F = np.where((RAW > 0) & (C > 0), C / RAW, np.nan)
     F = pd.DataFrame(F).ffill().bfill().fillna(1.0).to_numpy()
     lu, ld = locks(O, H, L, C, dates)
-    m = Market(dates, stocks, O, H, L, C, factor=F, value=VAL, volume=V, locked_up=lu, locked_down=ld,
+    m = Market(dates, stocks, O, H, L, C, factor=F, value=VAL, volume=V, locked_up=lu, locked_down=ld, unit=UN,
                index_level=idx.dropna(), index_tr=tr.dropna())
     return m, {"cap": CAP, "cal": cal}

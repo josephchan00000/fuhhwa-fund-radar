@@ -106,40 +106,81 @@ def _me_before(c: str, ym: str, xs: dict, n: int = 3) -> list:
     """ym 之前 n 個月底快照上的發行股數（xs＝讀過的快照）。"""
     out = []
     for _ in range(n):
-        ym = f"{int(ym[:4]) - (ym[5:7] == '01')}-{(int(ym[5:7]) - 2) % 12 + 1:02d}"
+        ym = last_ym(ym)
         if ym not in xs:
             xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
         out.append((xs[ym].get(c) or [None, None])[1])
     return out
 
 
-ME_LAG = 4          # 月底快照：配股、減資之後的股數最慢第 4 個月底跟上
+def cut_shares() -> dict[str, list[tuple]]:
+    """減資、變更面額的股數倍數（舊 ÷ 新）→ {代號: [(恢復買賣日, 倍數)]}。退還股款的參考價含退回的錢，股數倍數要另外解（epsunit.cut_ratio）；還解不出來的先用參考價的。"""
+    from . import epsunit
+    k = {(c, d): x for c, v in epsunit.events().items() for d, x, kind in v if kind != "stk"}
+    return {c: [(d, k.get((c, d), f)) for d, f, _ in v] for c, v in units().items()}
 
 
-@store.memo("v3me_tw", "divtw", "v3div", "stkdiv.json", "unitchg.json")
+ME_FAR = 10         # 月底快照：配股、減資之後的股數最慢幾個月底內跟上（一般 1～4 個，鐿鈦 2021 要 8 個；再遠會看到隔年的配股）
+
+
+@store.memo("v3me_tw", "divtw", "v3div", "stkdiv.json", "unitchg.json", "fin")
 def me_fix() -> dict[str, dict[str, float]]:
-    """上市月底快照的發行股數還沒跟上配股、減資的 → {月: {代號: 要乘的倍數}}。股價在除權日就換了單位，股數要等變更登記完成（2013 年起 1,300 多次配股，
-    八成在第一個月底還是舊的）→ 市值少算那一次配股的比例（緯穎 2026-09-30 只剩三分之一）。和 issued_now 同一個判斷：表上還和除權前一樣的才換，
-    一跟上就停；上櫃的股數和行情在同一張表、當天就對。"""
+    """上市月底快照的發行股數和股價不同單位的 → {月: {代號: 要乘的倍數}}。股價在除權日就換了單位，股數要等變更登記完成（2013 年起 1,300 多次配股，
+    八成在第一個月底還是舊的）→ 市值少算那一次配股的比例（緯穎 2026-09-30 只剩三分之一）；減資有時反過來，停牌以前表就先換了。
+    找表上跳了這個倍數的那個月底，它和除權日之間的都換；ME_FAR 個月底都沒跳＝同時註銷庫藏股抵掉了，不換；還沒滿、也還沒跳的＝還在等，先換。
+    上櫃的股數和行情在同一張表、當天就對。"""
     docs = [(ym, x.get("d") or "", x.get("s") or {}) for ym, x in store.load("v3me_tw")]
     dd, out = [d for _, d, _ in docs], {}
-    n = lambda j, c: (docs[j][2].get(c) or [None, None])[1] if 0 <= j < len(docs) else None      # noqa: E731
-    ev = [(c, ex, k, False) for c, v in share_events().items() for ex, _, k in v] + [(c, ex, f, True) for c, v in units().items() for ex, f, _ in v]
+    ev = [(c, ex, k, False) for c, v in share_events().items() for ex, _, k in v] + [(c, ex, k, True) for c, v in cut_shares().items() for ex, k in v]
     for c, ex, k, cut in ev:
         i = bisect.bisect_left(dd, ex)
-        b = n(i - 1, c)
-        if not b or not k or abs(k - 1) < 0.0005:
+        if not k or abs(k - 1) < 0.0005 or not 0 < i < len(docs):
             continue
-        half = 0.5 * abs(math.log(k))
-        if cut and any(abs(math.log(b / q)) >= half for j in (2, 3, 4) if (q := n(i - j, c))):
-            continue                                                                         # 停牌前表就先換了
-        for j in range(i, i + ME_LAG):
-            a = n(j, c)
-            if not a or abs(math.log(a / b)) >= half:
-                break
+        lo, hi, g = max(i - 5, 0), min(i + ME_FAR, len(docs)), -math.log(k)
+        n = [(docs[j][2].get(c) or [None, None])[1] for j in range(lo, hi)]
+        step, last = {}, None                                                                # 第 j 個月底比前一個（有數字的）月底變了幾倍這一件的倍數
+        for j, x in enumerate(n, lo):
+            if x:
+                if last:
+                    step[j] = math.log(x / last) / g
+                last = x
+        hit = [j for j, r in step.items() if r >= 0.5 and (j >= i or cut and abs(g) > 0.03)]
+        z = next((j for j in hit if 0.75 <= step[j] <= 1.25), hit[0] if hit else None)
+        if z is None:
+            if hi - i >= ME_FAR or not any(n[:i - lo]):
+                continue
+            z = hi
+        for j in (j for j in range(min(i, z), max(i, z)) if n[j - lo]):
             m = out.setdefault(docs[j][0], {})
-            m[c] = m.get(c, 1.0) / k
+            m[c] = m.get(c, 1.0) * (1 / k if j >= i else k)
+    cut = {(c, y) for c, v in units().items() for d, *_ in v for y in (d[:7], last_ym(d[:7]))}
+    ser: dict[str, list] = {}
+    for ym, _, s in docs:
+        for c, x in s.items():
+            if x[1]:
+                ser.setdefault(c, []).append((ym, x[1]))
+    for c, r in ser.items():
+        i = 3
+        while i < len(r):
+            b = r[i - 1][1]
+            if typo(r[i][1], b) and typo(r[i][1], r[i - 3][1]) and (c, r[i][0]) not in cut:
+                z = next((j for j in range(i, len(r)) if not typo(r[j][1], b)), len(r))
+                if z - i <= 12:                                                              # 一年內改回來的（或還沒改回來）才算打錯
+                    for ym, n in r[i:z]:
+                        m = out.setdefault(ym, {})
+                        m[c] = m.get(c, 1.0) * b / n
+                i = z
+            i += 1
     return out
+
+
+def typo(n: float, b: float | None) -> bool:
+    """官方表的發行股數少打、多打一個零（駐龍 4572 2025-08～12、台產 2832 2023-06…9 次）：和之前差 5～20 倍，又沒有減資、變更面額。"""
+    return bool(b) and 5 < max(n / b, b / n) < 20
+
+
+def last_ym(ym: str) -> str:
+    return f"{int(ym[:4]) - (ym[5:7] == '01')}-{(int(ym[5:7]) - 2) % 12 + 1:02d}"
 
 
 def me_load(kind: str) -> list[tuple[str, dict]]:
@@ -152,12 +193,12 @@ def me_load(kind: str) -> list[tuple[str, dict]]:
 def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) -> dict[str, int]:
     """上市發行股數 → d 那天的股數單位。xt＝d 或之前最新的外資持股表 {代號: [持股比, 發行股數]}；配股要晚 10～54 個交易日才反映在表上，
     減資、變更面額多半停牌期間就更新（20 件裡 18 件），股價在除權日、恢復買賣日就換了單位 → 表上還和之前一樣的，照官方倍數換。
-    退還現金的減資官方倍數含退回的錢，換出來會差幾個百分點，等表更新就對。days＝有分片的交易日；read(日)＝那天的分片；se＝share_events()。"""
+    days＝有分片的交易日；read(日)＝那天的分片；se＝share_events()。"""
     out = {c: q[1] for c, q in xt.items() if q and len(q) > 1 and q[1]}
     i = bisect.bisect_right(days, d)
     near, xs = days[max(0, i - ISS_LAG)] if i else d, {}
     ev = [(c, ex, k, 0) for c, v in (share_events() if se is None else se).items() for ex, _, k in v]
-    ev += [(c, ex, f, HALT) for c, v in units().items() for ex, f, _ in v]
+    ev += [(c, ex, k, HALT) for c, v in cut_shares().items() for ex, k in v]
     for c, ex, k, halt in sorted(ev, key=lambda x: x[1]):
         n0 = (xt.get(c) or [None, None])[1]
         if not n0 or not k or abs(k - 1) < 0.0005 or not near <= ex <= d:
@@ -170,7 +211,7 @@ def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) 
                 break
         if not b:                                                                            # 這張表 2026-09-10 才開始 → 之前最近一次的月底快照
             e = days[j] if halt and j < len(days) else ex
-            ym = f"{int(e[:4]) - (e[5:7] == '01')}-{(int(e[5:7]) - 2) % 12 + 1:02d}"
+            ym = last_ym(e[:7])
             if ym not in xs:
                 xs[ym] = (store.read("v3me_tw", ym) or {}).get("s") or {}
             b = (xs[ym].get(c) or [None, None])[1]
@@ -180,6 +221,12 @@ def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) 
                         for q in _me_before(c, days[min(j, len(days) - 1)][:7], xs) if q):
             continue                                                                         # 停牌前一兩個月表就先換了（訊映 4155：9/10 就是減資後的股數、10/19 才恢復買賣）
         out[c] = round(out[c] / k)
+    ym = next((y for y in reversed(store.dates("v3me_tw")) if y < d[:7]), None)              # 表上少打、多打一個零的用上個月底的
+    me, fx = ((store.read("v3me_tw", ym) or {}).get("s") or {}, me_fix().get(ym) or {}) if ym else ({}, {})
+    moved = {c for c, v in units().items() if any(near <= x[0] for x in v)}
+    for c, n in out.items():
+        if typo(n, b := ((me.get(c) or [None, None])[1] or 0) * fx.get(c, 1.0)) and c not in moved:
+            out[c] = round(b)
     return out
 
 
@@ -199,6 +246,11 @@ def unit_days(cal: list[str], raw: list, ev: list[tuple]) -> list[tuple]:
     return out
 
 
+def share_days(cal: list[str], raw: list, sh: list[tuple]) -> list[tuple]:
+    """配股（share_events()）落在日曆上的第幾天 → [(第幾天, 倍數)]；第一筆行情以前的不算。"""
+    return [(i, k) for d, _, k in sh if k and k < 0.9995 and 0 < (i := bisect.bisect_left(cal, d)) < len(cal) and any(raw[:i])]
+
+
 class Unit(NamedTuple):
     """一檔台股換成現在股數單位的倍數，都對齊交易日曆（_conv）。"""
     F: list                          # 口徑倍數（_basis：官方表上沒有、相鄰收盤差 1.8 倍以上的）
@@ -215,7 +267,7 @@ def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = N
     官方明細還沒抓到的配股先不換算（下一班就有）。Px 和 analyze.Data 共用。"""
     raw, T = S["c"], len(S["c"])
     un = unit_days(D.cal, raw, ev or [])
-    ks = [(i, k) for d, _, k in sh or [] if k and k < 0.9995 and 0 < (i := bisect.bisect_left(D.cal, d)) < T and any(raw[:i])]
+    ks = share_days(D.cal, raw, sh or [])
     M = _after(ks + un, T)
     F = _basis([x and x * M[i] for i, x in enumerate(raw)])
     day = {bisect.bisect_left(D.cal, d): d for d, *_ in list(sh or []) + list(ev or [])}

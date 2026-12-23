@@ -47,10 +47,12 @@ def cut_ratio(b: float, ref: float, why: str, x: float | None = None, paid: bool
 
 
 def _cut_shares(mp: dict, ex: str) -> float | None:
-    """減資前後的月底發行股數比：前＝兩個月前（停牌以前），後＝當月底或之後第一個；看不出變少＝None。"""
-    a, z = [y for y in sorted(mp) if y < ex[:7]], [y for y in sorted(mp) if y >= ex[:7]]
-    s0, s1 = (mp[a[-2] if len(a) > 1 else a[-1]][1] if a else None), (mp[z[0]][1] if z else None)
-    return s0 / s1 if s0 and s1 and s0 / s1 > 1.005 else None
+    """減資前後的月底發行股數比：前＝兩個月前（停牌以前），後＝當月底或之後第一個；那時表還沒換的，看之後 10 個月底裡第一個少了 5% 以上的
+    （和成 1810 2022-10 恢復買賣，表到 2023-05 才換）；看不出變少＝None。"""
+    a, z = [y for y in sorted(mp) if y < ex[:7]], [y for y in sorted(mp) if y >= ex[:7]][:11]
+    s0 = mp[a[-2] if len(a) > 1 else a[-1]][1] if a else None
+    r = [s0 / mp[y][1] for y in z if s0 and mp[y][1]]
+    return next((x for i, x in enumerate(r) if x > (1.05 if i else 1.005)), None)
 
 
 # shortcut: 上市櫃以前改過面額的約 10 家（康霈、惠特、愛普…），那之前的每股數字沒換。升級：要用到那幾家上市前的歷史 EPS 時，照淨值的跳動補進 HALTED
@@ -208,21 +210,25 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
             wy.update({j: i for j in range(i, min(i + 5 - ks[i][1], len(ks)))})
     out: dict = {"eps": {}, "fy": {}, "bv": {}, "k": dict(zip(qe, K))}
 
-    def own(j):                                               # 事件前最近一份看得出來的股數（現在的單位），兩年內
+    def own(j, w):                                            # 事件前最近一份看得出來的股數（現在的單位），兩年內
         i = wy[j]
         z = next((x for x in range(i - 1, max(i - 9, -1), -1) if N[x] and x not in wy), None)
-        return N[z] / K[z] if z is not None else B[j] / KB[j] if B[j] else None
+        if z is None:
+            return B[j] / KB[j] if B[j] else None
+        r = w / W[z] if w and W[z] else 1.0                   # 之後又合併、現金增資（敦泰 2015、同欣電 2020）：照帳上股數多了多少補上去；w＝這段期間的平均帳上股數
+        return N[z] / K[z] * (r if abs(math.log(r)) > 0.1 else 1.0)
     for j, z in enumerate(ks):
         e, n1 = cum[z].get("eps"), cum[z].get("n")
         if e is not None:
-            sh = own(j) if j in wy and n1 is not None else None
+            pair = [x for x in cur[max(j - 1, 0):j + 1] if x]
+            sh = own(j, sum(pair) / len(pair) if pair else None) if j in wy and n1 is not None else None
             p = cum[ks[j - 1]] if z[1] > 1 and j and ks[j - 1] == (z[0], z[1] - 1) else None
             if z[1] == 1:
                 out["eps"][qe[j]] = round(n1 / sh if sh else e * K[j], 4)
             elif p and p.get("eps") is not None:
                 out["eps"][qe[j]] = round((n1 - p["n"]) / sh if sh and p.get("n") is not None else e * K[j] - p["eps"] * K[j - 1], 4)
             if z[1] == 4:
-                out["fy"][str(z[0])] = round(n1 / sh if sh else e * K[j], 4)
+                out["fy"][str(z[0])] = round(n1 / own(j, W[j]) if sh else e * K[j], 4)
         if cum[z].get("bv") is not None:
             out["bv"][qe[j]] = round(cum[z]["bv"] * KB[j], 4)
     return out

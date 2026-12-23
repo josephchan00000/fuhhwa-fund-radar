@@ -163,3 +163,12 @@ def test_a_refund_near_ten_dollars_waits_for_the_month_end_share_count(monkeypat
     monkeypatch.setattr(store, "_MEMO", {})
     mp["1234"]["2026-12"] = (10.0, 80)
     assert E.events()["1234"] == [("2026-12-21", 1.25, "cut")]
+
+
+def test_a_merger_in_the_same_year_as_a_reduction_adds_its_shares():
+    """減資那年的當年累計是加權平均、不能直接相減，要用股數除；同一年又合併（敦泰 2015、同欣電 2020），股數要跟著帳上變多。
+    和成 1810：股價 10 元附近的退還股款、股數表七個月後才換，也要換到。"""
+    T = E.table()
+    for c, q, x in (("3545", "2015-09-30", 0.97), ("3545", "2015-12-31", 0.14), ("6271", "2020-09-30", 1.86), ("6271", "2020-12-31", 2.35)):
+        assert abs(T[c]["eps"][q] / x - 1) < 0.1, (c, q, T[c]["eps"][q])
+    assert abs(E.events()["1810"][0][1] - 1.2195) < 0.001 and abs(T["1810"]["eps"]["2022-03-31"] - 0.26 * 1.2195) < 0.001
