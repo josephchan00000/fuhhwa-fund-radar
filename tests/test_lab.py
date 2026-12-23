@@ -909,7 +909,7 @@ def test_workflows_that_build_pages_install_numpy():
     builders = []
     for p in sorted(wf.glob("*.yml")):
         text = p.read_text("utf-8")
-        if "gen_fund_dashboard.py" in text or "daily_fund.sh" in text:
+        if re.search(r"(python3|bash|sh) scripts/(gen_fund_dashboard\.py|daily_fund\.sh)", text):
             builders.append(p.name)
             pip = [ln for ln in text.splitlines() if "pip install" in ln]
             assert any(re.search(r"\bnumpy\b", ln) for ln in pip), p.name
