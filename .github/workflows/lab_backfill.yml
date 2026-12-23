@@ -281,11 +281,11 @@ jobs:
             # 2013 年起每一個交易日的官方全市場行情 → data/lab/twpx（約 5 小時；沒抓完再派一次會接著抓，每天一檔放在快取）；pxfill:日期,日期＝只試這幾天
             ONLY="${MODE#pxfill}"; ONLY="${ONLY#:}"
             timeout 20000 python3 scripts/backfill_days.py --cache /tmp/twpx --budget-min 315 ${ONLY:+--only $ONLY} || true
-          elif [ "${MODE#unitfill}" != "$MODE" ]; then
-            # 官方減資、變更面額表與上市除權明細補回 2013 年（wiki/lab/chip-data.md；只跑一次、可接著跑）→ unit_hist.json、stkdiv_hist.json；
-            # unitfill:units＝只抓前兩張表（幾分鐘）、unitfill:detail＝只抓除權明細（約兩小時）
-            ONLY="${MODE#unitfill}"; ONLY="${ONLY#:}"
-            timeout 14400 python3 scripts/backfill_units.py --budget-min 220 ${ONLY:+--only $ONLY} || true
+          elif [ "${MODE#unitfill:}" != "$MODE" ]; then
+            # 官方減資、變更面額表與上市除權明細補回 2013 年（scripts/backfill_units.py）→ unitchg.json、stkdiv.json；
+            # unitfill:units[:2016-2016]＝減資與面額、unitfill:ann＝股利公告彙總表、unitfill:detail＝公告對不上的逐筆抓證交所明細
+            REST="${MODE#unitfill:}"; YRS="${REST#*:}"; [ "$YRS" = "$REST" ] && YRS="2013-2026"
+            timeout 14400 python3 scripts/backfill_units.py --budget-min 220 --only "${REST%%:*}" --years "$YRS" || true
           elif [ "${MODE#indfill}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --ind-hist --budget-min 50
           elif [ "$MODE" = "icfill" ]; then

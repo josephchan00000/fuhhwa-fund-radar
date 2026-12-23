@@ -708,7 +708,7 @@ UNIT_FROM = "2026-06-01"             # 官方收盤分片從 2026-06-03 起；�
 
 
 def update_units(now: datetime | None = None, fetch=None) -> int:
-    """官方減資、變更面額恢復買賣參考價（四張表各一請求）→ unitchg.json {"rows": [[日, 代號, 停牌前收盤, 參考價, 第幾張表]], "at": {表: 抓到的時間}}。
+    """官方減資、變更面額恢復買賣參考價（四張表各一請求）→ unitchg.json {"rows": [[日, 代號, 停牌前收盤, 參考價, 第幾張表, 減資原因]], "at": {表: 抓到的時間}}（2013 年起；歷史由 scripts/backfill_units.py 補）。
     平常只看最近 30 天；一天四個時段各抓一次（當天恢復買賣的可能白天才上表）。抓不到、或整段變成沒有＝沿用既有的。→ 新增或改了幾筆。"""
     now = now or clock.now_tw()
     fetch = fetch or market.fetch_units
@@ -725,7 +725,7 @@ def update_units(now: datetime | None = None, fetch=None) -> int:
         old = [r for r in rows if r[4] == k and d0 <= r[0] <= today]
         if got is None or (old and not got):
             continue
-        new = [[*r, k] for r in got if d0 <= r[0] <= today]
+        new = [[*r[:4], k, *r[4:]] for r in got if d0 <= r[0] <= today]
         n += sum(1 for r in new if r not in old)
         rows = [r for r in rows if r not in old] + new
         at[str(k)] = slot

@@ -1043,8 +1043,8 @@ UNIT_SRC = (                                              # 減資、變更面�
     ("上櫃面額", "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate={a}&endDate={b}&response=json", "/"))
 
 
-def parse_units(doc: dict, *, why: bool = False) -> list[list] | None:
-    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價]]；看不懂表頭＝None（不當成沒有）。why＝多一欄減資原因（彌補虧損、退還股款…；面額表沒有這一欄＝空字串）。"""
+def parse_units(doc: dict) -> list[list] | None:
+    """減資、變更面額表 → [[恢復買賣日, 代號, 停牌前收盤, 恢復買賣參考價, 減資原因]]（彌補虧損、退還股款＝櫃買寫現金減資；面額表沒有原因＝空字串）；看不懂表頭＝None（不當成沒有）。"""
     tabs = [doc] if doc.get("fields") else (doc.get("tables") or [])
     out, seen = [], False
     for t in tabs:
@@ -1058,8 +1058,7 @@ def parse_units(doc: dict, *, why: bool = False) -> list[list] | None:
             m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
             b, x = num(r[kb]), num(r[kr])
             if m and b and x and b > 0 and x > 0:
-                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x]
-                           + ([_TAG.sub("", str(r[kw])).strip() if kw is not None else ""] if why else []))
+                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x, _TAG.sub("", str(r[kw])).strip() if kw is not None else ""])
     return out if seen else None
 
 
@@ -1080,23 +1079,27 @@ def twse_exright_detail(code: str, d: str) -> list[float] | None:
                                             f"除權息明細 {code} {d}"))
 
 
+# 股利公告彙總表每一列的欄數 → [盈餘配股, 公積配股, 除權日, 盈餘現金, 公積現金, 除息日, 認股比率, 認購價, 公告日, 面額] 在第幾欄（2013～2015 有員工紅利、2016～2018、2019 起多一欄參加分派總股數）
+_ANN = {23: (4, 5, 6, 11, 12, 13, 17, 18, 20, 22), 18: (4, 5, 6, 7, 8, 10, 13, 14, 15, 17), 19: (4, 5, 6, 7, 8, 10, 13, 14, 16, 18)}
+
+
 def parse_divann(h: str) -> list[list] | None:
     """公開資訊觀測站「公司股利分派公告資料彙總表」（t108sb27，一年一市場）→ [[代號, 除權日, 每千股配股, 除息日, 每股現金股利, 每千股認購, 認購價, 公告日, 面額]]
     （沒有的日期＝None、沒有的數字＝0）。配股寫「元／股」，除以面額才是比例。表頭對不上＝None。"""
     rows = [[_TAG.sub("", c).replace("&nbsp;", "").strip() for c in _TD.findall(tr)] for tr in _TR.findall(h)]
-    head = [c for r in rows if r and ("公司代號" in r[0] or "盈餘轉增資配股" in r[0]) for c in r]
-    if [w for w in ("盈餘轉增資配股", "法定盈餘公積、資本公積轉增資", "除權交易日", "股東現金股利", "發放之現金", "特別股", "除息交易日", "認股比率", "認購價", "面額") if not any(w in x for x in head)]:
+    head = [c for r in rows if r and ("公司代號" in r[0] or r[0].startswith(("盈餘轉增資配股", "股東配發內容"))) for c in r]
+    if [w for w in ("盈餘轉增資配股", "法定盈餘公積、資本公積轉增資", "除權交易日", "股東現金股利", "發放之現金", "除息交易日", "認股比率", "認購價", "面額") if not any(w in x for x in head)]:
         return None
     day = lambda x: (f"{int(m[1]) + 1911}-{m[2]}-{m[3]}" if (m := re.fullmatch(r"(\d{2,3})/(\d{2})/(\d{2})", x)) else None)    # noqa: E731
     out = []
     for r in rows:
-        if len(r) != 18 or not re.fullmatch(r"\d{4}", r[0]):
+        if not re.fullmatch(r"\d{4}", r[0] if r else "") or len(r) not in _ANN:
             continue
-        n = lambda i: num(r[i]) or 0.0                                    # noqa: E731, B023
-        par = num(re.sub(r"[^\d.]", "", r[17])) or 10.0
-        x = [r[0], day(r[6]), round((n(4) + n(5)) / par * 1000, 6), day(r[10]), round(n(7) + n(8), 8), round(n(13) * 10, 6), n(14), day(r[15]), par]
-        if x[1] or x[3]:
-            out.append(x)
+        v = [r[i] for i in _ANN[len(r)]]
+        n = lambda i: num(v[i]) or 0.0                                    # noqa: E731, B023
+        par = num(re.sub(r"[^\d.]", "", v[9])) or 10.0                    # 「無面額」：早年的公告漏填，照 10 元
+        if day(v[2]) or day(v[5]):
+            out.append([r[0], day(v[2]), round((n(0) + n(1)) / par * 1000, 6), day(v[5]), round(n(3) + n(4), 8), round(n(6) * 10, 6), n(7), day(v[8]), par])
     return out
 
 
@@ -1112,8 +1115,7 @@ def fetch_divann(y: int, mkt: str) -> list[list] | None:
     h = _decode(b)
     out = parse_divann(h)
     if not out:
-        rows = [[_TAG.sub("", c).replace("&nbsp;", "").strip() for c in _TD.findall(tr)] for tr in _TR.findall(h)]
-        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）：{[r for r in rows if len(r) > 2][:3] + [r for r in rows if len(r) > 2][-2:]}")
+        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）")
     return out
 
 
