@@ -280,11 +280,11 @@ def us_rows(G: dict, B: Bench | None = None) -> tuple[list[dict], list[dict], li
         why = (f'這週名單第 {r["rk"]} 名' + (f'、強度 {r["rs"]:.0f}（漲勢勝過 {r["rs"]:.0f}% 的美股）' if r.get("rs") is not None else "")) \
             if r.get("rk") else ""
         w = f'占這條策略的錢 {_w(r["w"])}' if r.get("w") is not None else ""
-        if r.get("new"):
+        if r.get("new") and r.get("epx") is None:
             held.append(dict(it, ent=r.get("ent"), new=True, r=None, bm=None, sell=sell, why=why, w=w))
             continue
-        epx = (wk.get(c) or {}).get("epx")
-        held.append(dict(it, ent=r.get("ent"), epx=epx, px=epx * (1 + r["r"]) if epx and r.get("r") is not None else None,
+        epx = r.get("epx") or (wk.get(c) or {}).get("epx")
+        held.append(dict(it, ent=r.get("ent"), epx=epx, px=r.get("px") or (epx * (1 + r["r"]) if epx and r.get("r") is not None else None),
                          r=r.get("r"), bt=bool(r.get("bt")), rl=r.get("rl"), since=CFP.QX.QM_LIVE,
                          bm=B.ret(r.get("ent"), G.get("d")) if B else None, sell=sell, why=why, w=w))
     for x in G.get("todo") or []:

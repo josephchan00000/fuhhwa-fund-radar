@@ -923,6 +923,7 @@ def us_state(bundle: dict) -> dict:
     nx = n.get("next")
     upd = bool(W.get("d") and n.get("d") and W["d"] > n["d"])
     wl = {x["c"]: x for x in W.get("hold") or []}
+    wn = {x["c"]: x for x in W.get("new") or [] if x.get("epx")}      # 這週開盤剛買的：每天的檢查有買進價就照它
     rank = {x["c"]: (i + 1, x.get("rs")) for i, x in enumerate(n.get("list") or [])}
     wsold = {x["c"]: x for x in W.get("sell") or [] if x.get("on")}
     Lw = ((qm or {}).get("L") or {}).get("weeks") or {}               # 開始照做那一週（QM_LIVE）週末的收盤：上線以來的起點
@@ -958,7 +959,12 @@ def us_state(bundle: dict) -> dict:
         rk, rs = rank.get(c) or (None, None)
         it = {"c": c, "v": wb, "d": nx, "rk": rk, "rs": rs}
         if bought and wb > 1e-6:                                # 買進日已經過了：算持有
-            rows.append(dict(it, ent=nx, r=None, pct=None, sell=None, trig=None, new=True))
+            x, s0 = wn.get(c) or {}, wsold.get(c) or {}
+            if s0 and last and s0["on"] <= last:                    # 買進後站上、又跌破，已經賣了
+                gone.append({"c": c, "on": s0["on"], "trig": s0.get("trig")})
+                continue
+            rows.append(dict(it, ent=x.get("ent") or nx, r=x.get("r"), pct=x.get("pct"), ab=x.get("above", True), v=wb * (1 + (x.get("r") or 0.0)),
+                             sell=s0.get("on"), trig=s0.get("trig"), new=True, epx=x.get("epx"), px=x.get("px")))
             idle -= wb
         elif not bought:
             todo.append(it)

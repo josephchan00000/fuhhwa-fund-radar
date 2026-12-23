@@ -639,22 +639,32 @@ def watch(L: dict | None = None, fetch=None, made: str | None = None, prev: dict
     """最新一週紀錄的持股，逐檔抓 Yahoo 日線（ussxdata.fetch_since，從買進前約 150 天起）檢查。只是頁面提醒，帳以每週重跑為準。
     prev＝上一次的檢查（load_watch）：同一週紀錄、這一檔這次抓不到 → 沿用上一次那一檔（含已經觸發的賣出），標 carried；
     日期 d 留上一次的（過期標記）。docs/code_ponytail_audit.md 第 2 條。這次的日線比上一次還早（Yahoo 偶爾少給一根）→ 也沿用上一次的；
-    上一次已經觸發賣出、這次的日線卻少了觸發的那一天（收盤是空值）→ 賣出照上一次的，不能因為少一天就不見或晚一天。"""
+    上一次已經觸發賣出、這次的日線卻少了觸發的那一天（收盤是空值）→ 賣出照上一次的，不能因為少一天就不見或晚一天。
+    這週開盤剛買的（now.buy，買進日的日線出來以後）放在 new：多記買進日 ent、開盤價 epx、含息漲跌 r；跌破 50 日線一樣進 sell
+    （2026-12-24 起，之前要等週六的紀錄，那一週沒有價格、也不會提醒賣）。"""
     from datetime import timedelta
     from . import ussxdata as UD
     L = L if L is not None else load_live()
     now = L.get("now") or {}
     fetch = fetch or (lambda c, st: UD.fetch_since(c, st, timeout=20))    # 每天的檢查最多 8 檔：一檔最多等 20 秒（整支 180 秒內跑完）
-    out = {"ver": X.VER, "made": made or today_tw().isoformat(), "base": now.get("d"), "hold": [], "sell": [], "err": []}
+    out = {"ver": X.VER, "made": made or today_tw().isoformat(), "base": now.get("d"), "hold": [], "new": [], "sell": [], "err": []}
     same = bool(prev) and prev.get("base") == now.get("d")
-    last = {w["c"]: w for w in (prev or {}).get("hold") or [] if same and not w.get("err")}
-    for h in now.get("hold") or []:
+    last = {w["c"]: w for w in [*((prev or {}).get("hold") or []), *((prev or {}).get("new") or [])] if same and not w.get("err")}
+    nx = now.get("next") or ""
+    fresh = [{"c": c, "ent": nx, "above": False, "new": True} for c in now.get("buy") or [] if nx]
+    for h in [*(now.get("hold") or []), *fresh]:
         start = (date.fromisoformat(h["ent"]) - timedelta(days=150)).isoformat()
         try:
             _, s, msg = fetch(h["c"], start)
         except Exception as e:                               # noqa: BLE001 —— 抓不到只少那一檔的提醒
             s, msg = None, f"{type(e).__name__}: {e}"
-        w = watch_one(h, now.get("d") or "", s)
+        i = next((k for k, d in enumerate((s or {}).get("d") or []) if d >= nx), None) if h.get("new") else None
+        if h.get("new") and i is None and s and s.get("d") and h["c"] not in last:
+            continue                                         # 買進日的日線還沒出來：還沒買
+        w = watch_one(h, now.get("d") or "" if i is None else (date.fromisoformat(s["d"][i]) - timedelta(days=1)).isoformat(), s)
+        if i is not None and not w.get("err"):
+            tr = UD.total_return_close(s)
+            w.update({"ent": s["d"][i], "epx": s["o"][i], "r": tr[-1] / tr[i] * s["c"][i] / s["o"][i] - 1})
         if w.get("err"):
             out["err"].append({"c": h["c"], "msg": msg if msg != "ok" else w["err"]})
             if h["c"] in last:
@@ -663,17 +673,19 @@ def watch(L: dict | None = None, fetch=None, made: str | None = None, prev: dict
             w = last[h["c"]]
         elif (t := (last.get(h["c"]) or {}).get("trig")) and t not in s["d"] and (not w.get("trig") or w["trig"] > t):
             w.update({"trig": t, "on": last[h["c"]]["on"]})
-        out["hold"].append(w)
+        if not (h.get("new") and w.get("err")):              # 剛買的抓不到：頁面照舊寫「等這週六的紀錄」
+            out["new" if h.get("new") else "hold"].append(w)
         if w.get("trig"):
             out["sell"].append({"c": h["c"], "trig": w["trig"], "on": w["on"]})
-    ds = [w["d"] for w in out["hold"] if w.get("d")]
+    ds = [w["d"] for w in [*out["hold"], *out["new"]] if w.get("d")]
     out["d"] = max(ds) if ds else None
     return out
 
 
 def watch_failed(W: dict) -> bool:
     """每一檔都抓不到日線（沿用上一次的也算）。"""
-    return bool(W.get("hold")) and len(W.get("err") or []) >= len(W["hold"])
+    bad = {e["c"] for e in W.get("err") or []}
+    return bool(W.get("hold")) and all(w["c"] in bad for w in W["hold"])
 
 
 def save_watch(W: dict, path: Path | None = None) -> bool:
