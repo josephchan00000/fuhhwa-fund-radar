@@ -52,7 +52,7 @@ def test_board_rows_status_today_and_perf():
     a = rows["cand:c001"]
     assert a["st"] == "cand" and a["today"] == "過關，等你決定" and a["type"] == "指數型" and a["mkk"] == "us"
     assert a["perf"] == "年化 9.1%" and a["ref"] == "一直抱著 8.6%" and a["mdd"] == "23%" and a["mddr"] == "57%"
-    assert a["sub"] == "放進計畫：100 萬變 2,100 萬（現在 2,020 萬）" and a["href"] == "x9r.html#cand-c001"
+    assert a["sub"] == "放進計畫：最後的錢比現在多 4%" and a["href"] == "x9r.html#cand-c001"
     assert a["src"] == "https://example.org/faber"
     b = rows["cand:c002"]
     assert b["st"] == "obs" and b["today"] == "試用中・記了 2 天" and b["type"] == "個股" and b["mkk"] == "tw"
