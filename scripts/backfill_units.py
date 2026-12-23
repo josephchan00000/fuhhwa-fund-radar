@@ -5,8 +5,9 @@
   ② ann：公開資訊觀測站「股利分派公告彙總表」（一年一市場一請求）→ 上市「權」「權息」每一筆的配股、現金、認購 → data/lab/stkdiv.json；
      算出來的參考價要和證交所公布的對得上才收（差一檔升降單位加 0.3% 以內），對不上、沒有公告（已下市）的留給 ③
   ③ detail：剩下的逐筆抓證交所除權明細（TWT49UDetail，一筆一請求；證交所擋得兇，連續 5 筆抓不到就停、下一輪接著抓）
+  ④ taiex：加權指數每天的開高低收（一個月一請求，約 168 請求）→ data/lab/twii.json；之後每天 v3data.update_tr_recent 接著補
 
-用法：TZ=Asia/Taipei python3 scripts/backfill_units.py --only units|ann|detail [--years 2013-2026] [--budget-min 60]
+用法：TZ=Asia/Taipei python3 scripts/backfill_units.py --only units|ann|detail|taiex [--years 2013-2026] [--budget-min 60]
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from arm import clock                                                     # noqa: E402
-from arm.lab import market, store, trades                                 # noqa: E402
+from arm.lab import market, store, trades, v3data                                 # noqa: E402
 
 COOL = 60
 
@@ -121,7 +122,7 @@ def detail(end: float) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget-min", type=int, default=60)
-    ap.add_argument("--only", choices=("units", "ann", "detail"), required=True)
+    ap.add_argument("--only", choices=("units", "ann", "detail", "taiex"), required=True)
     ap.add_argument("--years", default="2013-2026")
     o = ap.parse_args()
     y0, _, y1 = o.years.partition("-")
@@ -130,5 +131,8 @@ if __name__ == "__main__":
         units(ys)
     elif o.only == "ann":
         ann(ys)
+    elif o.only == "taiex":
+        end = time.time() + o.budget_min * 60
+        print(f"[加權指數] 新增 {v3data.fill_index(ys[0], left=lambda: time.time() < end)} 天", flush=True)
     else:
         detail(time.time() + o.budget_min * 60)

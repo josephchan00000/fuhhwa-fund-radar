@@ -85,7 +85,7 @@ def fundamentals(cal: list[str], codes: list[str]):
 
 
 def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Market, dict]:
-    """→ (Market, extra)。extra：cap（月底市值，日期 × 股票）、src（資料來源）、cal（日期字串）。"""
+    """→ (Market, extra)。extra：cap（月底市值，日期 × 股票）、cal（日期字串）。"""
     bt3d, store = arm()
     P = bt3d.Panel(start=start, codes=codes)
     cal = P.cal
@@ -112,15 +112,11 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
                 continue
             x = doc["c"][k]
             raw[i] = np.nan if x is None else float(x)
-            if doc.get("src") != "yahoo" and doc.get("val"):
-                y = doc["val"][k]
-                val[i] = np.nan if y is None else float(y)
-        if doc.get("src") == "yahoo":
-            val = raw * v
+            y = doc["val"][k]
+            val[i] = np.nan if y is None else float(y)
         raw[dead] = np.nan
         val[dead] = np.nan
         RAW[:, j], VAL[:, j] = raw, val
-    src = dict(P.src)
     idx = pd.Series([np.nan if x is None else float(x) for x in P.idx], index=pd.DatetimeIndex(cal))
     tr = pd.Series([np.nan if x is None else float(x) for x in P.tr], index=pd.DatetimeIndex(cal))
     del P
@@ -131,4 +127,4 @@ def load(start: str = "2013-01-01", codes: list[str] | None = None) -> tuple[Mar
     lu, ld = locks(O, H, L, C, dates)
     m = Market(dates, stocks, O, H, L, C, factor=F, value=VAL, volume=V, locked_up=lu, locked_down=ld,
                index_level=idx.dropna(), index_tr=tr.dropna())
-    return m, {"cap": CAP, "src": src, "cal": cal}
+    return m, {"cap": CAP, "cal": cal}

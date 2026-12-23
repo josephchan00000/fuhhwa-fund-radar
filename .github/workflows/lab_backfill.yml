@@ -259,14 +259,10 @@ jobs:
             python3 scripts/backfill_lab.py --probe3
           elif [ "$MODE" = "growth" ] || [ "${MODE#growth}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --growth --budget-min 50
-          elif [ "$MODE" = "yahoo" ]; then
-            python3 scripts/backfill_lab.py --yahoo
           elif [ "${MODE#ytd0050}" != "$MODE" ]; then
             # 配置頁「今年」表要的 0050 今年每天收盤（官方分片 2026-06-03 以前沒有 ETF；ytdspec，docs/lab_review_plan.md 第 9.2 節）
             pip install --quiet numpy || true
             timeout 600 python3 scripts/run_ytd.py --tw-bench
-          elif [ "$MODE" = "yhl" ] || [ "${MODE#yhl}" != "$MODE" ]; then
-            python3 scripts/backfill_lab.py --yhl --budget-min 45
           elif [ "$MODE" = "hd" ] || [ "${MODE#hd}" != "$MODE" ]; then
             python3 scripts/backfill_lab.py --hd --budget-min 45
           elif [ "$MODE" = "names" ]; then
@@ -283,7 +279,7 @@ jobs:
             timeout 20000 python3 scripts/backfill_days.py --cache /tmp/twpx --budget-min 315 ${ONLY:+--only $ONLY} || true
           elif [ "${MODE#unitfill:}" != "$MODE" ]; then
             # 官方減資、變更面額表與上市除權明細補回 2013 年（scripts/backfill_units.py）→ unitchg.json、stkdiv.json；
-            # unitfill:units[:2016-2016]＝減資與面額、unitfill:ann＝股利公告彙總表、unitfill:detail＝公告對不上的逐筆抓證交所明細
+            # unitfill:units[:2016-2016]＝減資與面額、unitfill:ann＝股利公告彙總表、unitfill:detail＝公告對不上的逐筆抓證交所明細、unitfill:taiex＝加權指數每天的開高低收
             REST="${MODE#unitfill:}"; YRS="${REST#*:}"; [ "$YRS" = "$REST" ] && YRS="2013-2026"
             timeout 14400 python3 scripts/backfill_units.py --budget-min 220 --only "${REST%%:*}" --years "$YRS" || true
           elif [ "${MODE#indfill}" != "$MODE" ]; then

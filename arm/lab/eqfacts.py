@@ -217,73 +217,12 @@ def months(co: dict) -> list[dict]:
 _EXR: dict = {}
 
 
-def _ex_tables() -> tuple[dict, dict, dict]:
-    """官方除權息表：證交所（權／權息列：日期、代號、權值＋息值、類型、前收盤、參考價）、櫃買（日期、代號、前收盤、參考價、現金、每千股配股），
-    與 company.dividends() 的現金股利（證交所權息列的現金部分）。"""
-    if "t" not in _EXR:
-        from . import company
-        tw: dict = {}
-        tp: dict = {}
-        for _, doc in store.load("divtw"):
-            for r in doc.get("rows") or []:
-                if len(r) >= 6 and r[3] in ("權", "權息"):
-                    tw.setdefault(r[1], []).append(r)
-        for _, doc in store.load("v3div"):
-            for r in doc.get("rows") or []:
-                if len(r) >= 6 and r[5]:
-                    tp.setdefault(r[1], []).append(r)
-        cash = {(c, x[0]): x[1] for c, rows in company.dividends().items() for x in rows}
-        _EXR["t"] = (tw, tp, cash)
-    return _EXR["t"]
-
-
-def _shares_around(mo: list[dict], d: str) -> tuple:
-    """除權日那個月（含）以前最後一個股數，與之後 3 個月內第一個不同的股數。"""
-    ym = d[:7]
-    before = [o["sh"] for o in mo if o.get("sh") and o["ym"] <= ym]
-    if not before:
-        return None, None
-    sh0 = before[-1]
-    after = [o["sh"] for o in mo if o.get("sh") and ym < o["ym"] <= _add_months(ym, 3) and o["sh"] != sh0]
-    return sh0, (after[0] if after else None)
-
-
-def _add_months(ym: str, n: int) -> str:
-    y, m = int(ym[:4]), int(ym[5:]) + n
-    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
-    return f"{y:04d}-{m:02d}"
-
-
-# shortcut: 個股報告的近四季 EPS、每股淨值只換配股，沒換減資與改面額。升級：恢復個股報告之前，改用公司檔的 u（epsunit）
-@store.memo("stkdiv.json", "unit_old.json")
-def rights() -> set[tuple[str, str]]:
-    """證交所的「權」列其實是現金增資的（代號, 除權日）：到 2026-05 看 data/lab/unit_old.json 的 cash（scripts/run_unit_old.py），之後看官方明細 stkdiv。"""
-    return ({(r[1], r[0]) for r in (store.read_json("stkdiv.json", {}) or {}).get("rows") or [] if not r[2]}
-            | {(c, d) for d, c in (store.read_json("unit_old.json", {}) or {}).get("cash") or []})
-
-
-def stock_events(code: str, mo: list[dict] | None = None, raw: bool = False) -> list[list]:
-    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4）。現金增資不算（2026-12-23 實作更正：表上只寫「權」，
-    原本 480 件現金增資也被當成配股換算，啟碁 2023-11、嘉聯益 2023-12）；raw＝連現金增資一起列（run_unit_old 用）。"""
-    tw, tp, cash = _ex_tables()
-    out, no = [], set() if raw else rights()
-    for r in tp.get(code, []):
-        x = S.ratio_tpex(r[5])
-        if x:
-            out.append([r[0], round(x, 6), "櫃買每千股配股數"])
-    for r in tw.get(code, []):
-        d, amt, prev, ref = r[0], r[2], r[4], r[5]
-        if (code, d) in no:
-            continue
-        cs = 0.0 if r[3] == "權" else cash.get((code, d))
-        x, how = S.ratio_twse(prev, ref, cs), "證交所參考價"
-        if x is None and cs is None:
-            sh0, sh1 = _shares_around(mo or [], d)
-            x, how = S.ratio_from_shares(prev, ref, amt, sh0, sh1), "除權前後股數比"
-        if x is None and cs is not None:
-            continue                                             # 現金股利查得到、算出來不到 MIN_STK＝只配息
-        out.append([d, round(x, 6) if x else None, how if x else "查不到配股率，不調整"])
-    return sorted(out)
+def stock_events(code: str) -> list[list]:
+    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4；現金增資不算）。2026-12-23 起一律看官方明細的每千股配股數
+    （packtest.share_events：證交所除權明細、櫃買除權息表，2013 年起）；以前證交所的用參考價或股數比反推，480 件現金增資也被當成配股。"""
+    from . import packtest as PT
+    return [[d, round(1 / k, 6) if k else None, "每千股配股數" if k else "官方明細還沒抓到，不調整"]
+            for d, _, k in PT.share_events().get(code) or [] if k is None or k < 1 / (1 + S.MIN_STK)]
 
 
 def adj_factor(ev: list | None, after: str | None, upto: str | None) -> float:
@@ -628,7 +567,7 @@ def tw_pack(code: str, D=None, pos=None, asof: str | None = None, peers: list[st
     qs = quarters(co)
     yrs = annual(qs, co.get("ye") or {}, co.get("dv") or [])
     mo = months(co)
-    ev = stock_events(code, mo)
+    ev = stock_events(code)
     bd = bands(mo, qs, asof[:7], ev)
     cons = consensus(fx.get(code), int(asof[:4]))
     f12 = f12m_eps(cons, mo, qs, asof)
@@ -664,7 +603,7 @@ def tw_pack(code: str, D=None, pos=None, asof: str | None = None, peers: list[st
     me["n"] = co.get("n")
     for p in prow + [me]:                                        # 季底、公布之後配股過的標出來；本益比、淨值比 x9t 已經是現在的股數（epsunit），不再換
         pco = co if p["c"] == code else (_read(DASH / "co" / f"{p['c']}.json") or {})
-        pev = ev if p["c"] == code else stock_events(p["c"], months(pco))
+        pev = ev if p["c"] == code else stock_events(p["c"])
         pqs = qs if p["c"] == code else quarters(pco)
         lq = _co_lastq(p["c"], asof) if p["c"] != code else next((q["q"] for q in reversed(qs) if q.get("eps") is not None), None)
         f = adj_factor(pev, lq, asof)

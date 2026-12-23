@@ -30,66 +30,45 @@ def _days(a: str, b: str) -> int:
     return (date.fromisoformat(b) - date.fromisoformat(a)).days
 
 
-def cut_ratio(b: float, ref: float, x: float | None, bv: float | None = None) -> float:
-    """減資的股數倍數。彌補虧損＝參考價 ÷ 停牌前收盤；退還現金（每股退 10 元 × 減資比）的參考價少了退回的錢，要另外算。
-    x＝實際的前後股數比（月底發行股數或兩份財報的股本）→ 挑近的那一個（同時有增資的，股數比會偏小）；參考價比停牌前還低的（中環：同一天還發股利）直接用股數比；
-    還沒有股數 → 每股淨值 10 元以上的沒有虧損可以彌補，當退還現金。"""
+REFUND = ("退還", "現金減資")          # 減資原因欄：證交所寫「退還股款」、櫃買寫「現金減資」；其他＝彌補虧損（同時辦的寫在一起，照股數比）
+
+
+def cut_ratio(b: float, ref: float, why: str, x: float | None = None, paid: bool = True) -> float:
+    """減資的股數倍數（舊 ÷ 新）。彌補虧損＝參考價 ÷ 停牌前收盤；退還股款（每股退 10 元 × 減資比 q）的參考價少了退回的錢：
+    參考價＝(停牌前收盤 − 10q) ÷ (1 − q) → 倍數＝1 ÷ (1 − q)。三種情況改用 x＝月底發行股數的前後比（整數股，最準）：股價在 10 元附近解不出 q；
+    x 和算出來的只差參考價的進位；那一年的除息表上沒有現金股利（paid＝False）——多半和減資同一天發，參考價把股利也扣掉了（中環 2022、奇偶 2024）。"""
     f = ref / b
-    q = (ref - b) / (ref - 10) if ref > 10 and b < ref else 0          # ref＝(b − 10q) ÷ (1 − q)
-    k = 1 / (1 - q) if 0 < q < 0.95 else f
-    if x and x > 1.005:
-        return x if f < 1 else min((f, k), key=lambda v: abs(math.log(x / v)))
-    return k if (bv or 0) >= 10 else f
+    if not any(w in (why or "") for w in REFUND):
+        return f
+    q = (ref - b) / (ref - 10) if abs(ref - 10) > 0.5 else 0
+    k = 1 / (1 - q) if 0 < q < 0.95 else None
+    return x if x and (k is None or not paid or abs(1 - 1 / x - q) < 0.002 + 0.006 / abs(ref - 10)) else k or f
 
 
-def _cut_shares(mp: dict, cap: list, ex: str) -> float | None:
-    """減資前後的股數比：恢復買賣日前後的月底發行股數（前＝兩個月前，停牌以前；後＝當月底或之後第一個）；
-    月底還沒到就看最近兩份財報的股本（cap＝[(季底, 股本)]）。"""
-    ys = sorted(mp)
-    a = [y for y in ys if y < ex[:7]]
-    z = [y for y in ys if y >= ex[:7]]
+def _cut_shares(mp: dict, ex: str) -> float | None:
+    """減資前後的月底發行股數比：前＝兩個月前（停牌以前），後＝當月底或之後第一個；看不出變少＝None。"""
+    a, z = [y for y in sorted(mp) if y < ex[:7]], [y for y in sorted(mp) if y >= ex[:7]]
     s0, s1 = (mp[a[-2] if len(a) > 1 else a[-1]][1] if a else None), (mp[z[0]][1] if z else None)
-    if s0 and s1 and s0 / s1 > 1.005:
-        return s0 / s1
-    c = [v for d, v in cap if d < ex and _days(d, ex) < 200 and v]
-    return c[-2] / c[-1] if len(c) > 1 and c[-2] / c[-1] > 1.005 else None
+    return s0 / s1 if s0 and s1 and s0 / s1 > 1.005 else None
 
 
-# shortcut: 2026-06 以前的減資、改面額是用月底股數與 Yahoo 推出來的（unit_old.json）。升級：要用到小公司的歷史 EPS 時，補證交所、櫃買 2013 年起的減資與面額變更表
-@store.memo("divtw", "v3div", "stkdiv.json", "unitchg.json", "unit_old.json", "fin", "fsq")
+HALTED = {"3073": ("2020-10-05", 1.447), "8101": ("2024-11-19", 5.0)}      # 停止交易期間減資，不在恢復買賣參考價表上：倍數＝前後月底發行股數比
+
+
+@store.memo("divtw", "v3div", "stkdiv.json", "fin", "unitchg.json", "v3me_tw", "v3me_tp")
 def events() -> dict[str, list[tuple]]:
-    """{代號: [(日期, k, 'stk'|'par'|'cut')]}，2013 年起。配股：官方除權息表；減資、改面額：官方表（unitchg，2026-06 起），
-    更早的與官方表查不到倍數的配股用 unit_old.json（scripts/run_unit_old.py，兩個來源對出來的固定歷史）。"""
-    from . import company, eqfacts
+    """{代號: [(日期, k, 'stk'|'par'|'cut')]}，2013 年起：配股＝packtest.share_events()；減資、變更面額＝官方參考價表（unitchg）。"""
+    from . import company
     from . import packtest as PT
-    old = store.read_json("unit_old.json", {}) or {}
-    out: dict[str, dict] = {}
-    for d, c, k, kind, _ in old.get("rows") or []:
-        out.setdefault(c, {})[d] = (k, kind)
-    tw, tp, _ = eqfacts._ex_tables()
-    off = {(c, d): k for c, v in PT.share_events().items() for d, _, k in v}
-    for c in set(tw) | set(tp):
-        for d, x, _ in eqfacts.stock_events(c):
-            k = off.get((c, d))
-            k = k if k is not None else 1 / x if x and d < "2026-06" else None    # 2026-06 起看官方明細；還沒抓到的下一班再算
-            if k and abs(k - 1) > 0.0005:
-                out.setdefault(c, {}).setdefault(d, (k, "stk"))
-    mp, caps, bv = company.month_px(), {}, {}
-    un = [r for r in (store.read_json("unitchg.json", {}) or {}).get("rows") or [] if r[2] and r[3]]
-    need = {r[1] for r in un}
-    for key, doc in store.load("fsq"):
-        if key >= "2026":                                                 # 官方表 2026-06 起，只要今年以後的財報
-            for m in ("sii", "otc"):
-                for c, d in (doc.get(f"bs_{m}") or {}).items():
-                    if c in need:
-                        q = f"{key[:4]}-{QEND[int(key[5])]}"
-                        caps.setdefault(c, []).append((q, d.get("cap")))
-                        bv.setdefault(c, []).append((q, d.get("bvps")))
-    for d, c, b, ref, kind in un:
-        x = _cut_shares(mp.get(c) or {}, sorted(caps.get(c) or []), d)
-        v = [y for q, y in sorted(bv.get(c) or []) if q < d]
-        out.setdefault(c, {})[d] = (ref / b, "par") if kind in (1, 3) else (cut_ratio(b, ref, x, v[-1] if v else None), "cut")
-    return {c: sorted((d, k, kind) for d, (k, kind) in v.items()) for c, v in out.items()}
+    out: dict[str, dict] = {c: {d: (k, "stk") for d, _, k in v if k and k < 0.9995} for c, v in PT.share_events().items()}
+    mp, paid = company.month_px(), {(c, x[0][:4]) for c, v in company.dividends().items() for x in v if x[1] != 0}
+    for d, c, b, ref, kind, *why in (store.read_json("unitchg.json", {}) or {}).get("rows") or []:
+        if b and ref:
+            out.setdefault(c, {})[d] = (ref / b, "par") if kind in (1, 3) else (
+                cut_ratio(b, ref, why[0] if why else "", _cut_shares(mp.get(c) or {}, d), (c, d[:4]) in paid), "cut")
+    for c, (d, k) in HALTED.items():
+        out.setdefault(c, {})[d] = (k, "cut")
+    return {c: sorted((d, k, kind) for d, (k, kind) in v.items()) for c, v in out.items() if v}
 
 
 def locate(days: list[str], N: list, ex: str, k: float, *, cut: bool = False, weigh: bool = False, late: int = NEAR, early: int = 0, err: list | None = None) -> tuple[int, bool] | None:
@@ -173,26 +152,34 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
     S = [ratio(cum[k].get("n"), cum[k].get("eps"), 0.03) for k in ks]
     er = [0.005 / abs(cum[k]["eps"]) if cum[k].get("eps") else None for k in ks]
 
-    def jump(j, k):                                           # 第 j 份的股數跳了這個倍數的幾成
-        return math.log(S[j] / S[j - 1]) / -math.log(k) if 0 < j < len(ks) and S[j] and S[j - 1] else None
+    def ytd(v, j):                                            # 當年到第 j 份那一季底的平均帳上股數
+        v = [v[x] for x in range(max(j - ks[j][1], 0), j + 1) if ks[x][0] == ks[j][0] or ks[x] == (ks[j][0] - 1, 4)]
+        return v and (sum((a + c) / 2 for a, c in zip(v, v[1:])) / (len(v) - 1) if len(v) > 1 and all(v) else v[-1])
     K, KB, wy, pos = [1.0] * len(ks), [1.0] * len(ks), {}, []
+    Bn, Sn = list(B), list(S)                                 # 處理過的事件先換掉，後一件才不會認到前一件跳的那一格（中和 1417：2019 彌補虧損、2020 退還股款）
     for ex, k, kind in ev:
-        cut = kind == "cut"
-        hit = locate(qe, B, ex, k, cut=cut, late=REG if kind == "stk" else 0, early=130 if cut else REG)      # 減資、改面額：恢復買賣以前就登記完了
+        cut, g = kind == "cut", abs(math.log(k))
+        hit = locate(qe, Bn, ex, k, cut=cut, late=REG if kind == "stk" else 0, early=160 if cut else REG)      # 減資、改面額：恢復買賣以前就登記完了
         b = hit[0] if hit else next((j for j, d in enumerate(qe) if d >= ex), len(qe))
-        ref = None if hit else next((x for x in B[b:b + 3] if x), None)       # 看不出跳在哪一份：和事件後的股數一樣多的就是換過了
-        while ref and b and B[b - 1] and _days(qe[b - 1], ex) <= 130 and abs(math.log(k)) > 0.05 and abs(math.log(abs(B[b - 1] / ref))) < 0.3 * abs(math.log(k)):
+        ref = None if hit else next((x for x in Bn[b:b + 3] if x), None)       # 看不出跳在哪一份：和事件後的股數一樣多的就是換過了
+        while ref and b and Bn[b - 1] and _days(qe[b - 1], ex) <= 130 and g > 0.05 and abs(math.log(abs(Bn[b - 1] / ref))) < 0.3 * g:
             b -= 1
-        if not hit and 1 < b < len(ks) and B[b - 1] and B[b - 2] and abs(math.log(B[b - 1] / B[b - 2])) < 0.3 * abs(math.log(k)):
-            b = next((j for j, d in enumerate(qe) if d >= ex), len(qe))    # 退回去的那一格前後一樣多：不是在那裡換的（是同一季有現金增資，看起來像）
+        if not hit and 0 < b < len(ks) and Bn[b] and Bn[b - 1] and abs(math.log(Bn[b] / Bn[b - 1])) < 0.3 * g:
+            b = next((j for j, d in enumerate(qe) if d >= ex), len(qe))    # 退回去的那一格和前一格一樣多：不是在那裡換的（是同一季有現金增資，看起來像）
         for j in range(min(b, len(ks))):
             KB[j] *= k
-        if cut and hit:                                       # 減資：帳上哪一季換了股數看得到 → 前一份就追溯、那一份追溯，不然就是加權
-            x, y = jump(b - 1, k), jump(b, k)
-            got = (b - 1, True) if x and 0.8 < x < 1.25 else (b, True) if y and 0.9 < y < 1.1 else (b, False)
+            Bn[j] = Bn[j] and Bn[j] / k
+        if cut and hit:                                       # 減資：帳上哪一季換了股數看得到 → 那一份或前一份的當年累計也換了＝追溯；不然就是加權
+            def new(j):                                       # 第 j 份的「淨利 ÷ 每股盈餘」＝當年平均的新股數，或剛好跳了這個倍數
+                w = ytd(Bn, j) if 0 < j < len(ks) else None
+                r = math.log(Sn[j] / Sn[j - 1]) / -math.log(k) if w and Sn[j] and Sn[j - 1] else 0
+                return bool(w and Sn[j] and abs(math.log(Sn[j] / w)) + er[j] < 0.2 * g or (0.9 < r < 1.1 if j == b else 0.8 < r < 1.25))
+            got = (b - 1, True) if new(b - 1) else (b, new(b))
         else:
-            got = locate(dl, S, ex, k, cut=cut, weigh=cut, err=er)
+            got = locate(dl, Sn, ex, k, cut=cut, weigh=cut, err=er)
         i, back = got or (min(b, by_date(dl, ex)) if cut else by_date(dl, ex), not cut)
+        for j in range(min(i, len(ks))):
+            Sn[j] = Sn[j] and Sn[j] / k
         pos.append([i, back, b])
     cur = [B[j] / KB[j] if B[j] else None for j in range(len(ks))]          # 帳上股數，現在的單位
     W, mv = [], []
@@ -237,7 +224,7 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
     return out
 
 
-@store.memo("fsq", "v3isq", "divtw", "v3div", "stkdiv.json", "unitchg.json", "unit_old.json", "fin")
+@store.memo("fsq", "v3isq", "divtw", "v3div", "stkdiv.json", "fin", "unitchg.json", "v3me_tw", "v3me_tp")
 def table() -> dict[str, dict]:
     """有配股、改面額、減資的公司 → {代號: convert() 的結果}；其他公司不在表上（原本的數字就對）。"""
     ev = events()

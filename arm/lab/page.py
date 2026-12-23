@@ -1382,7 +1382,7 @@ function riskOf(b){const k=b.k,e=b.exp||{},A=b.all||{},X=b.exb,L=LV[k];
    使用者：「我希望每個策略都會有像是 0050 策略的逐筆歷史交易，我才能去驗證」。每條策略同一個元件，放在策略卡裡、預設收起：
    每期（或每次審核）表＋逐筆表、年份、搜尋股票、下載 CSV。資料＝ADV.trades（緊湊陣列，日期＝2013-01-01 起第幾天）。
    表上「本期報酬」（或每次平均、逐筆報酬）的平均、中位、正的比例＝卡片上方的數字；價格是當時的實際成交價。 ---------- */
-const TRB=Date.UTC(2013,0,1),TRC=['c','d','bd','bp','sd','sp','r','mk','st','hd','how','so','np','rk','sc','info','dv','mul','kc','ap','why','g'],
+const TRB=Date.UTC(2013,0,1),TRC=['c','d','bd','bp','sd','sp','r','mk','st','hd','how','so','np','rk','sc','info','dv','mul','kc','why','g'],
   PRC=['d','bd','ed','r','mk','pk','new','drop','skip','sc','end','nu'];
 const HOWT={d:'不在新名單・開盤賣',l:'鎖跌停・順延收盤賣',e:'期末收盤賣',el:'期末遇鎖跌停・順延賣',bt:'回測資料到此結算'},WHYT={lim:'漲停開盤，沒買到',noopen:'沒有開盤價，沒買到'};
 function tpx(x){if(x==null)return '—';const d=x>=500?0:x>=50?1:2;const s=f(x,d);return d?s.replace(/\.?0+$/,''):s;}   // 價格：照升降單位的位數，去掉尾端 0
@@ -1432,7 +1432,6 @@ function trWhy(k,t,X){const I=t.info||[],rk=t.rk?`・第 ${t.rk} 名／${X.nu[t.
 function trDiv(t){const D=t.dv||[];let s=D.length?D.map(x=>`${esc(x[1])} ${f(x[2],2)}`).join('、'):'';
   if(t.mul!=null&&t.st==='c')s+=` <span class=mu>×${f(t.mul,3)}</span>`;
   if(t.kc===1)s+=(s?'；':'')+'減資或分割';
-  if(t.kc===2)s+=(s?' ':'')+`<span class=mu title="回測價格在這段期間和官方資料有出入（Yahoo 補的價格已依之後的配股、減資換算），報酬照回測計算；還原倍數 ×${f(trMul(t),4)}">※</span>`;
   return s||'<span class=mu>—</span>';}
 function trMul(t){return t.mul==null?1:t.mul;}
 function trSellWhy(t){return t.st==='o'?'':esc(HOWT[t.how]||t.how||'');}
@@ -1477,10 +1476,10 @@ function trTrRows(k,X,rows,mob){
   const hold=t=>t.hd==null?'—':`${t.hd} 日${t.np>1?`・${t.np} 期`:''}`;
   if(mob)return rows.map(t=>`<div class="trl${t.st==='s'?' grey':''}${t.fw?' fw':''}"><div class=trh><span>${nm(t)}</span><span class=trr>${ret(t)}${t.st==='c'?`<span class=sm2> 大盤 ${pctT(t.mk)}</span>`:''}</span></div>`+
     `<div class=sm2>${t.d} 決定｜${esc(trWhy(k,t,X))}</div>`+(t.st==='s'?'':`<div class=trp2>買 ${t.bd} 開盤 <b>${tpx(t.bp)}</b> → ${t.st==='o'?'持有中':'賣'} ${t.st==='o'?(t.sp!=null?`最新 <b>${tpx(t.sp)}</b>`:''):`${t.sd} ${t.so?'開盤':'收盤'} <b>${tpx(t.sp)}</b>`}</div>`+
-    `<div class=sm2>${t.st==='o'?`已持有 ${hold(t)}`:`持有 ${hold(t)}`}${(t.dv||[]).length||t.kc?`｜除權息 ${trDiv(t)}`:''}${t.st==='c'&&trSellWhy(t)?`｜${trSellWhy(t)}`:''}${t.ap?'｜價格為約略值':''}</div>`)+`</div>`).join('');
+    `<div class=sm2>${t.st==='o'?`已持有 ${hold(t)}`:`持有 ${hold(t)}`}${(t.dv||[]).length||t.kc?`｜除權息 ${trDiv(t)}`:''}${t.st==='c'&&trSellWhy(t)?`｜${trSellWhy(t)}`:''}</div>`)+`</div>`).join('');
   return `<div class=tw><table class=trt><thead><tr><th class=l>股票</th><th class=l>入選（決定日・依據）</th><th class=l>買進</th><th class=l>賣出</th><th>持有</th><th class=l>除權息</th><th>報酬</th><th>同期大盤</th></tr></thead><tbody>`+
     rows.map(t=>`<tr class="${t.st==='s'?'grey':''}${t.fw?' fw':''}"><td class=l>${nm(t)}</td><td class="l wr2 twy">${t.d}<div class=sm2>${esc(trWhy(k,t,X))}</div></td>`+
-      `<td class=l>${t.st==='s'?'—':`${t.bd}<div class=sm2>開盤 ${tpx(t.bp)}${t.ap?' 約':''}</div>`}</td><td class="l tsl">${t.st==='s'?'—':t.st==='o'?`持有中<div class=sm2>${t.sp!=null?`最新 ${tpx(t.sp)}`:''}</div>`:`${t.sd}<div class=sm2>${t.so?'開盤':'收盤'} ${tpx(t.sp)}</div><div class=sm2>${trSellWhy(t)}</div>`}</td>`+
+      `<td class=l>${t.st==='s'?'—':`${t.bd}<div class=sm2>開盤 ${tpx(t.bp)}</div>`}</td><td class="l tsl">${t.st==='s'?'—':t.st==='o'?`持有中<div class=sm2>${t.sp!=null?`最新 ${tpx(t.sp)}`:''}</div>`:`${t.sd}<div class=sm2>${t.so?'開盤':'收盤'} ${tpx(t.sp)}</div><div class=sm2>${trSellWhy(t)}</div>`}</td>`+
       `<td>${hold(t)}</td><td class="l tdv">${t.st==='s'?'—':trDiv(t)}</td><td>${ret(t)}</td><td>${t.st==='c'?pctT(t.mk):'—'}</td></tr>`).join('')+`</tbody></table></div>`;}
 function trFilter(X,S){const q=(S.q||'').trim(),y=S.y||'';
   const okc=c=>!q||c.includes(q)||trNm(c).includes(q);
@@ -1856,7 +1855,7 @@ function v3Risk(L){const R=L.res||{},o=R.oos||{},i=R.ins||{},S=R.sub||[],u=L.uni
   if(a.length>1&&Math.max(...a)>0&&Math.min(...a)<Math.max(...a)/3)xs.push(`各期間差異大（每${u}贏同一批股票）：${subTxt(S,u)}`);
   xs.push(ev?`一年只有 4 期：樣本外 ${o.n} 期、樣本內 ${i.n} 期；每期持有約 3 個月，期間不設停損`:'月營收是單月數字：大訂單、匯率、去年同月基期都會讓單月跳動；多數公司在 10 日前公布，決定日當天股價可能已反映一部分');
   if(L.b==='M')xs.push('中型股成交量較小：買進張數 ≤ 20 日均量 2%；滑價以每邊 0.15% 估計');
-  xs.push('回測的已下市公司只補「曾經月底市值 ≥40 億」者；股票股利的還原用 Yahoo 的數字');
+  xs.push('回測只收「曾經月底市值 ≥40 億」的公司（含已下市）；收盤價、除權息、減資都用證交所與櫃買的資料');
   return xs;}
 /* 回測方法 v3：全部策略總表（docs/backtest_v3_plan.md 第 12、13 節）。舊的「資料包策略測試」（5 年資料、對加權指數）已由此取代 */
 function bt3Sec(){const V=ADV.v3||{},B=V.basket||[],M=V.meta||{},P=ADV.pack||{};if(!B.length&&!Object.keys(LV).length)return '';

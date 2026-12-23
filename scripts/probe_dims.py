@@ -387,12 +387,12 @@ def capred() -> None:
     from arm import clock
     from arm.lab import collect, market, store
     t = clock.today_tw()
-    have = {tuple(r) for r in (store.read_json("unitchg.json", {}) or {}).get("rows") or []}
+    have = {tuple(r[:5]) for r in (store.read_json("unitchg.json", {}) or {}).get("rows") or []}
     for k, (nm, *_) in enumerate(market.UNIT_SRC):
         for a, b in ((collect.UNIT_FROM, t.isoformat()), (t.isoformat(), t.isoformat()), (t.isoformat(), (t + timedelta(days=10)).isoformat())):
             r = market.fetch_units(k, a, b)
             print(f"[capred] {nm} {a}～{b}：", "✗" if r is None else f"{len(r)} 筆", "" if a != collect.UNIT_FROM or r is None else
-                  f"落檔沒有的 {[x for x in r if (*x, k) not in have]}、多出來的 {[x for x in have if x[4] == k and list(x[:4]) not in r]}",
+                  f"落檔沒有的 {[x for x in r if (*x[:4], k) not in have]}、多出來的 {[x for x in have if x[4] == k and x[0] >= a and list(x[:4]) not in [y[:4] for y in r]]}",
                   r if r and a != collect.UNIT_FROM else "")
 
 

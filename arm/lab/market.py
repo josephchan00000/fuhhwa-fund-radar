@@ -979,6 +979,26 @@ def twse_tr_month(y: int, m: int) -> dict[str, float] | None:
     return parse_mfi94u(doc) if st == "ok" else None
 
 
+def parse_taiex(doc) -> dict[str, list]:
+    """證交所發行量加權股價指數歷史資料（月表）→ {日期: [開盤, 最高, 最低, 收盤]}；表頭對不上的欄不猜。"""
+    out = {}
+    for fields, rows in tables(doc):
+        ks = [col(fields, k) for k in ("開盤指數", "最高指數", "最低指數", "收盤指數")]
+        for r in rows if None not in ks else []:
+            d, v = _roc_date(r[0]), [num(r[k]) for k in ks]
+            if d and all(v):
+                out[d] = v
+    return out
+
+
+def taiex_month(y: int, m: int) -> dict[str, list] | None:
+    """一個月的加權指數開高低收（MI_5MINS_HIST）；抓不到回 None（呼叫端下一輪再試）。"""
+    doc, st = _get(f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date={y:04d}{m:02d}01&response=json", sleep=UA_SLEEP_TWSE)
+    if st == "nodata":
+        return {}
+    return (parse_taiex(doc) or None) if st == "ok" else None
+
+
 def parse_tp_exright(doc) -> list[list]:
     """櫃買除權息計算結果表 → [[除權息日 ISO, 代號, 除權息前收盤價, 除權息參考價, 現金股利, 每仟股無償配股]]。"""
     out = []
@@ -1058,7 +1078,9 @@ def parse_units(doc: dict) -> list[list] | None:
             m = re.fullmatch(r"(\d{3})/?(\d{2})/?(\d{2})", str(r[kd]).strip())
             b, x = num(r[kb]), num(r[kr])
             if m and b and x and b > 0 and x > 0:
-                out.append([f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x, _TAG.sub("", str(r[kw])).strip() if kw is not None else ""])
+                e = [f"{int(m[1]) + 1911}-{m[2]}-{m[3]}", str(r[kc]).strip(), b, x, _TAG.sub("", str(r[kw])).strip() if kw is not None else ""]
+                if e not in out:                          # 證交所的表同一件會重複列（南亞科 2014-09-09 兩列、3536 三列）：重複算就變成換兩次
+                    out.append(e)
     return out if seen else None
 
 

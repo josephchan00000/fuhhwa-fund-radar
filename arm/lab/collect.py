@@ -431,68 +431,9 @@ def update_extra_etfs(ref_date: str | None) -> int:
     return n
 
 
-# ── 歷史價量備援（Yahoo，逐檔） ───────────────────────────────────────
-
 def yh_codes() -> list[str]:
-    d = store.LAB / "yh"
-    return sorted(p.name.split(".json")[0] for p in d.glob("*.json.gz")) if d.exists() else []
-
-
-def _yunit(codes: list[str]) -> None:
-    """剛下載的 Yahoo 日線：配股、減資、改面額的換算常弄錯，用官方收盤改對（yunit.py）；出錯不擋其他資料。"""
-    if codes:
-        try:
-            from . import yunit
-            market.log(f"[Yahoo 單位] 剛下載的 {len(codes)} 檔改了 {len(yunit.run(set(codes)))} 份")
-        except Exception as e:                            # noqa: BLE001
-            market.log(f"⚠ [Yahoo 單位] 沒有改成：{type(e).__name__}: {e}")
-
-
-def backfill_yahoo(*, top: int = 250, budget_s: float = 900, min_cap: float | None = None) -> int:
-    """宇宙＝最新上市市值前 top＋所有 ETF 曾持有台股＋臺灣50 歷次異動股＋加權指數。已有者跳過。
-    min_cap（元）有給時，另把上市櫃所有市值 ≥ min_cap 的普通股納入（長線成長股回測用）。"""
-    import json as _json
-    t0 = time.time()
-    from .v3data import current_list
-    caps = [(c, m, v) for c, m, v in current_list() if v]
-    uni = set([c for c, m, _ in caps if m == "tw"][:top])
-    if min_cap:
-        uni |= {c for c, _, v in caps if v >= min_cap}
-    for _, doc in store.load("pos"):
-        for ent in (doc.get("etf") or {}).values():
-            uni |= {c for c in (ent.get("h") or {}) if len(c) == 4 and c.isdigit()}
-    try:
-        cfg = _json.loads((store.ROOT / "config" / "index_reviews.json").read_text(encoding="utf-8"))
-        for ix in (cfg.get("indexes") or {}).values():
-            for h in ix.get("history") or []:
-                uni |= set(h.get("adds") or []) | set(h.get("dels") or []) | set(h.get("reserve") or [])
-    except Exception:                                     # noqa: BLE001
-        pass
-    have = set(yh_codes())
-    todo = ["TWII"] + sorted(uni)
-    new: list[str] = []
-    for c in todo:
-        if c in have:
-            continue
-        if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 時間預算用完（已補 {len(new)} 檔，下輪續補）")
-            break
-        if c == "TWII":
-            sufs = [("^TWII", "idx")]
-        elif c in q_tp and c not in q_tw:
-            sufs = [(c + ".TWO", "tp")]
-        else:
-            sufs = [(c + ".TW", "tw"), (c + ".TWO", "tp")]
-        for sym, mkt in sufs:
-            h = market.yahoo_hist(sym)
-            time.sleep(0.6)
-            if len(h) >= 20:
-                store.write("yh", c, {"m": mkt, "q": h})
-                new.append(c)
-                break
-    market.log(f"Yahoo 歷史日線：宇宙 {len(todo)} 檔、本輪新增 {len(new)} 檔")
-    _yunit(new)
-    return len(new)
+    """兩年日線有哪些代號（既有策略回測的股票範圍；價格由 v3data.cut_daily 從長歷史切）。"""
+    return store.dates("yh")
 
 
 # ── 月營收（官方，每月一次）與營收歷史（FinMind，只抓長線候選股） ───────────
@@ -669,42 +610,11 @@ def _hd_cfg_codes() -> set[str]:
 
 
 def yhl_codes() -> list[str]:
-    d = store.LAB / "yhl"
-    return sorted(p.name.split(".json")[0] for p in d.glob("*.json.gz")) if d.exists() else []
+    """五年日線有哪些代號（高股息研究的股票範圍）。"""
+    return store.dates("yhl")
 
 
-def backfill_yahoo_long(*, n: int = 600, rng: str = "5y", budget_s: float = 2400) -> int:
-    """高股息「提前卡位」研究用的長歷史日線（2026-10-15）：另存 yhl、不併入 yh——併進去會讓其他策略
-    （長線成長股的篩選月份、各訊號成績單）的回測期間跟著變。宇宙＝上市櫃市值前 n＋高股息四檔指數歷次異動股＋加權指數。
-    已有者跳過（可重跑續補）。"""
-    t0 = time.time()
-    have = set(yhl_codes())
-    doc = store.read("mkt", store.dates("mkt")[-1]) if store.dates("mkt") else {}
-    tp = set((doc or {}).get("q_tp") or {})
-    todo = ["TWII"] + [c for c in hd_universe(n) + sorted(_hd_cfg_codes()) if c != "TWII"]
-    todo = list(dict.fromkeys(todo))
-    new: list[str] = []
-    for c in todo:
-        if c in have:
-            continue
-        if time.time() - t0 > budget_s:
-            market.log(f"Yahoo 長歷史時間預算用完（已補 {len(new)} 檔，下輪續補）")
-            break
-        sufs = ([("^TWII", "idx")] if c == "TWII" else [(c + ".TWO", "tp")] if c in tp
-                else [(c + ".TW", "tw"), (c + ".TWO", "tp")])
-        for sym, mkt in sufs:
-            h = market.yahoo_hist(sym, rng=rng)
-            time.sleep(0.6)
-            if len(h) >= 20:
-                store.write("yhl", c, {"m": mkt, "q": h})
-                new.append(c)
-                break
-    market.log(f"Yahoo 長歷史（{rng}）：宇宙 {len(todo)} 檔、本輪新增 {len(new)} 檔、累計 {len(yhl_codes())} 檔")
-    _yunit(new)
-    return len(new)
-
-
-UNIT_FROM = "2026-06-01"             # 官方收盤分片從 2026-06-03 起；更早是 Yahoo 價，已經換算過
+UNIT_FROM = "2026-06-01"             # 每天更新只問這天之後；更早的由 scripts/backfill_units.py 一次補齊
 
 
 def update_units(now: datetime | None = None, fetch=None) -> int:

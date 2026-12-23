@@ -1,14 +1,16 @@
 """回測 v3 長歷史資料回補（docs/backtest_v3_plan.md 第 10 節）：2013 起、含下市公司、含息、月底官方市值。
 
 另存（不併入 yh／yhl／mkt，日常分析與現有策略的回測期間不受影響）：
-  v3px/{代號}        日線（欄式）{"m": tw|tp|idx, "src": yahoo|finmind, "t": [日期], "o", "h", "l", "c", "v",
-                     "a": [還原收盤]（Yahoo）或 "val": [成交金額]（FinMind 原始價）}
+  v3px/{代號}        日線（欄式）{"m": tw|tp|tw+tp, "t": [日期], "o", "h", "l", "c", "v", "val": [成交金額]}：證交所、櫃買每日收盤行情，
+                     都是當時的成交價（沒有換算配股、減資、股利），含已下市的；2013-01 起、到上一次重找規則的日子（extend_px 接每天的官方分片）
+  twii.json          {"q": {日期: [開, 高, 低, 收]}, "m": [已抓月份]}（證交所加權指數每日歷史）
   v3me_tw/{YYYY-MM}  上市月底 {"d": 日期, "s": {代號: [收盤, 發行股數]}}（證交所 MI_INDEX＋MI_QFIIS）
   v3me_tp/{YYYY-MM}  上櫃月底（櫃買日收盤，內含發行股數）
   v3div/{年}         上櫃除權息 [[日, 代號, 前收, 參考價, 現金股利, 每仟股配股]]
   v3eps/{代號}       {"eps": {季底: 單季 EPS}}（FinMind；空的也寫＝查過）
   v3_tr.json         {"q": {日期: 加權報酬指數}, "m": [已抓月份]}
-五條線平行（證交所、櫃買、Yahoo、公開資訊觀測站、FinMind），各寫各的檔，都可重跑續補。
+四條線平行（證交所、櫃買、公開資訊觀測站、FinMind），各寫各的檔，都可重跑續補。
+2026-12-23 以前的日線是 Yahoo 的：配股、減資有的換算、有的沒換算、有的換兩次，還整天缺 14 個交易日 → 全部換成官方每日行情（一次抓齊約 3,290 天）。
 """
 from __future__ import annotations
 
@@ -18,42 +20,65 @@ import time
 from . import market, store
 
 START = "2013-01-01"
-CAP_FETCH = 40e8              # 已下市股價與 EPS 只抓曾經月底市值 ≥40 億者（中型股下限 50 億留緩衝）
-CAP_NOW = 30e8                # 第一輪 Yahoo：目前市值 ≥30 億（之後依月底市值補曾經夠大的）
+CAP_FETCH = 40e8              # EPS（FinMind）與回測面板只用曾經月底市值 ≥40 億者（中型股下限 50 億留緩衝）
 
 
 def stock(c: str) -> bool:
     return len(c) == 4 and c.isdigit() and not c.startswith("0")
 
 
-def _cols(q: dict, extra: str) -> dict:
-    """{日期: [o, h, l, c, v, x]} → 欄式（x 存到 extra 欄名）。"""
-    ds = sorted(q)
-    out = {"t": ds}
-    for k, i in (("o", 0), ("h", 1), ("l", 2), ("c", 3), ("v", 4), (extra, 5)):
-        out[k] = [q[d][i] if len(q[d]) > i else None for d in ds]
-    return out
+COLS = ("o", "h", "l", "c", "v", "val")
 
 
 def px_doc(c: str) -> dict | None:
     return store.read("v3px", c)
 
 
-def twii() -> list[str]:
-    """交易日曆（加權指數日線，2013 起）；本輪第一次呼叫時更新。"""
-    doc = px_doc("TWII")
-    if not doc or not doc.get("t") or doc["t"][-1] < _recent():
-        h = market.yahoo_hist_from("^TWII", START, adj=True)
-        if len(h) > 3000:
-            store.write("v3px", "TWII", {"m": "idx", "src": "yahoo", **_cols(h, "a")})
-            doc = px_doc("TWII")
-    return (doc or {}).get("t") or []
+def px_last() -> str:
+    """長歷史日線到哪一天（台積電每天都有成交）。"""
+    return ((px_doc("2330") or {}).get("t") or [""])[-1]
 
 
-def _recent() -> str:
-    from .. import clock
-    from datetime import timedelta
-    return (clock.today_tw() - timedelta(days=7)).isoformat()
+def extend_px(until: str) -> int:
+    """長歷史日線接上每天的官方分片（data/lab/mkt；含這段期間新上市的），到 until 為止 → 動了幾檔。不發請求。"""
+    add: dict[str, list] = {}
+    for d, doc in store.load("mkt"):
+        for m in ("tw", "tp") if d <= until else ():
+            for c, q in (doc.get(f"q_{m}") or {}).items():
+                if stock(c) and q and q[3]:
+                    add.setdefault(c, []).append((d, m, q))
+    n = 0
+    for c, rows in sorted(add.items()):
+        doc = px_doc(c) or {"m": rows[0][1], "t": [], **{k: [] for k in COLS}}
+        last = doc["t"][-1] if doc["t"] else ""
+        new = [x for x in rows if x[0] > last]
+        for d, m, q in new:
+            doc["t"].append(d)
+            for i, k in enumerate(COLS):
+                doc[k].append(q[i])
+            if m not in doc["m"]:                                         # 上櫃轉上市
+                doc["m"] += "+" + m
+        if new:
+            store.write("v3px", c, doc)
+            n += 1
+    return n
+
+
+CUTS = {"yh": "2024-10-14", "yhl": "2021-10-14"}      # 每日頁面用的兩份短日線從哪天起（既有策略的回測期間，不要動）
+
+
+def cut_daily() -> int:
+    """從長歷史切出每日頁面用的日線（analyze.Data 每班都讀，讀整份長歷史太慢）：yh＝兩年、yhl＝五年，{"m", "q": {日期: [開, 高, 低, 收, 量, 成交金額]}}，
+    到每日分片（mkt）有收盤行情的前一天為止。代號照現有的檔（回測的股票範圍不變）→ 寫了幾檔。"""
+    end, n = next(d for d, x in store.load("mkt") if x.get("q_tw") and x.get("q_tp")), 0
+    for kind, d0 in CUTS.items():
+        for c in store.dates(kind):
+            doc = px_doc(c)
+            if doc:
+                q = {d: [doc[k][i] for k in COLS] for i, d in enumerate(doc["t"]) if d0 <= d < end and doc["c"][i]}
+                store.write(kind, c, {"m": doc["m"].split("+")[-1], "q": q})
+                n += 1
+    return n
 
 
 def month_ends(cal: list[str], k: int = 3) -> list[tuple[str, list[str]]]:
@@ -101,7 +126,7 @@ def me_caps() -> dict[str, float]:
     return mx
 
 
-# ── 五條線 ───────────────────────────────────────────────────────────
+# ── 四條線 ───────────────────────────────────────────────────────────
 
 class _Run:
     def __init__(self, budget_s: float):
@@ -136,24 +161,7 @@ def line_twse(R: _Run, mes: list[tuple[str, str]]) -> None:
                 R.add("me_tw")
                 break
             market.log(f"[v3] 上市月底 {ym}（{d}）：價 {st}、股數 {st2}、配對 {len(s)} 檔，不寫入")
-    tr = store.read_json("v3_tr.json", {}) or {}
-    q, done = dict(tr.get("q") or {}), set(tr.get("m") or [])
-    from .. import clock
-    y, m = 2013, 1
-    cur = clock.today_tw()
-    while (y, m) <= (cur.year, cur.month) and R.left():
-        ym = f"{y:04d}-{m:02d}"
-        if ym not in done or ym >= cur.isoformat()[:7]:
-            rows = market.twse_tr_month(y, m)
-            if rows is not None:
-                q.update(rows)
-                if ym < cur.isoformat()[:7]:
-                    done.add(ym)
-                R.add("tr")
-        m += 1
-        if m > 12:
-            y, m = y + 1, 1
-    store.write_json("v3_tr.json", {"q": q, "m": sorted(done)})
+    R.add("tr", fill_index(left=R.left))
     if R.left():
         from .collect import backfill_divtw
         R.add("divtw", backfill_divtw((2013, 2014, 2015, 2016, 2017)))
@@ -189,69 +197,14 @@ def line_tpex(R: _Run, mes: list[tuple[str, str]]) -> None:
             R.add("div_tp")
 
 
-def _yahoo_one(c: str, m: str) -> bool:
-    sufs = [".TW", ".TWO"] if m == "tw" else [".TWO", ".TW"]
-    for k, suf in enumerate(sufs):
-        h = market.yahoo_hist_from(c + suf, START, adj=True)
-        time.sleep(0.5)
-        if len(h) >= 20:
-            store.write("v3px", c, {"m": "tw" if suf == ".TW" else "tp", "src": "yahoo", **_cols(h, "a")})
-            return True
-    return False
-
-
-def line_yahoo(R: _Run, todo: list[tuple[str, str]], workers: int = 2) -> None:
-    """目前上市櫃股的 2013 起日線（含還原收盤）。todo＝[(代號, tw|tp)]，已有最新資料的跳過。"""
-    rec = _recent()
-    need = []
-    for c, m in todo:
-        doc = px_doc(c)
-        if doc and doc.get("src") == "yahoo" and doc.get("t") and doc["t"][-1] >= rec:
-            continue
-        need.append((c, m))
-    it = iter(need)
-    lk = threading.Lock()
-
-    def work():
-        while R.left():
-            with lk:
-                nx = next(it, None)
-            if nx is None:
-                return
-            R.add("yahoo" if _yahoo_one(*nx) else "yahoo_miss")
-    ts = [threading.Thread(target=work) for _ in range(workers)]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join()
-
-
 def line_mops(R: _Run) -> None:
     from .collect import backfill_rev_mops
     R.add("rev", backfill_rev_mops("2012-01", budget_s=max(0.0, R.budget - (time.time() - R.t0))))
 
 
 def line_finmind(R: _Run, cur: dict[str, float]) -> None:
-    """已下市股價（曾經月底市值 ≥40 億、目前不在名單）先抓 → 單季 EPS（市值由大到小）。被限流就停。"""
+    """單季 EPS（曾經月底市值 ≥40 億的，市值由大到小）。被限流就停。"""
     mx = me_caps()
-    gone = sorted((c for c, v in mx.items() if v >= CAP_FETCH and c not in cur and stock(c)
-                   and not px_doc(c)), key=lambda c: -mx[c])
-    for c in gone:
-        if not R.left():
-            return
-        rows = market.finmind("TaiwanStockPrice", c, START)
-        time.sleep(1.2)
-        if rows == market.FINMIND_LIMIT:
-            market.log(f"[v3] FinMind 限流（下市股價，停在 {c}）")
-            return
-        q = {}
-        for r in rows or []:
-            d = str(r.get("date") or "")[:10]
-            if d and r.get("close"):
-                q[d] = [r.get("open"), r.get("max"), r.get("min"), r.get("close"),
-                        r.get("Trading_Volume"), r.get("Trading_money")]
-        store.write("v3px", c, {"m": "?", "src": "finmind", **_cols(q, "val")})
-        R.add("fm_px")
     caps = {**{c: v for c, v in mx.items() if v >= CAP_FETCH}, **{c: v for c, v in cur.items() if v >= CAP_FETCH}}
     have = {d for d in store.dates("v3eps")}
     for c in sorted((c for c in caps if stock(c) and c not in have), key=lambda c: -caps[c]):
@@ -311,32 +264,25 @@ def line_mops_eps(R: _Run) -> None:
 
 
 def run(budget_s: float = 2700) -> dict:
-    """一輪：五條線平行到時間預算用完。回傳各線本輪新增數。"""
+    """一輪：四條線平行到時間預算用完，日線接到最新的官方分片。回傳各線本輪新增數。"""
+    from .trades import twdays
     R = _Run(budget_s)
-    cal = twii()
+    cal = [d for d in twdays() if d >= START]
     mes = month_ends(cal)
-    cl = current_list()
-    cur = {c: cap for c, _, cap in cl}
-    mx = me_caps()
-    todo = [(c, m) for c, m, cap in cl if cap >= CAP_NOW]
-    todo += [(c, "tw") for c in sorted(mx, key=lambda c: -mx[c]) if mx[c] >= CAP_FETCH and c in cur
-             and c not in {t[0] for t in todo}]
-    market.log(f"[v3] 日曆 {len(cal)} 日、月底 {len(mes)} 個、目前上市櫃 {len(cl)} 檔（Yahoo 待抓候選 {len(todo)}）、"
-               f"月底市值已知 {len(mx)} 檔")
+    cur = {c: cap for c, _, cap in current_list()}
+    market.log(f"[v3] 日曆 {len(cal)} 日、月底 {len(mes)} 個、目前上市櫃 {len(cur)} 檔")
     lines = [threading.Thread(target=line_twse, args=(R, mes)), threading.Thread(target=line_tpex, args=(R, mes)),
-             threading.Thread(target=line_yahoo, args=(R, todo)), threading.Thread(target=line_mops, args=(R,)),
-             threading.Thread(target=line_finmind, args=(R, cur)), threading.Thread(target=line_mops_eps, args=(R,))]
+             threading.Thread(target=line_mops, args=(R,)), threading.Thread(target=line_finmind, args=(R, cur)),
+             threading.Thread(target=line_mops_eps, args=(R,))]
     for t in lines:
         t.start()
     for t in lines:
         t.join()
-    from . import yunit
-    fixed = yunit.run()                                   # Yahoo 的股數換算常弄錯，抓完就用官方收盤改對（平常重跑不會再改）
+    R.add("px", extend_px(cal[-1]))
     summ = {"本輪": R.n, "v3px": len(store.dates("v3px")), "月底上市": len(store.dates("v3me_tw")),
             "月底上櫃": len(store.dates("v3me_tp")), "上櫃除權息年": len(store.dates("v3div")),
             "EPS": len(store.dates("v3eps")), "綜合損益彙總季": len(store.dates("v3isq")), "月營收月": len(store.dates("rev")),
-            "報酬指數月": len((store.read_json("v3_tr.json", {}) or {}).get("m") or []),
-            "Yahoo 單位改對": len(fixed), "秒": round(time.time() - R.t0)}
+            "報酬指數月": len((store.read_json("v3_tr.json", {}) or {}).get("m") or []), "秒": round(time.time() - R.t0)}
     market.log(f"[v3] {summ}")
     return summ
 
@@ -372,54 +318,55 @@ def me_from_mkt() -> int:
     return n
 
 
-def backfill_tr(y0: int = 2003, y1: int = 2012) -> int:
-    """加權報酬指數往前回補（期貨加碼研究的含息報酬，docs/lab_tilt_plan.md 第 3 節）：y0～y1 年每個月一請求，
-    已標完成的月份跳過；證交所明示查無的月份也標完成（報酬指數 2003 年才開始）。→ 新增天數"""
-    tr = store.read_json("v3_tr.json", {}) or {}
-    q, done = dict(tr.get("q") or {}), set(tr.get("m") or [])
-    n0, d0 = len(q), set(done)
-    for y in range(y0, y1 + 1):
-        for m in range(1, 13):
-            ym = f"{y:04d}-{m:02d}"
-            if ym in done:
-                continue
-            rows = market.twse_tr_month(y, m)
-            if rows is None:
-                continue
-            q.update(rows)
+INDEX = {"v3_tr.json": "twse_tr_month", "twii.json": "taiex_month"}        # 含息報酬指數、加權指數開高低收：證交所一個月一請求（market 的函式名）
+
+
+def _index(fn: str, months: list[tuple[int, int]], left=lambda: True) -> int:
+    """指數月表補進去；過完的月份抓到就記下來不再抓（報酬指數 2003 年才開始，更早查無也算）。→ 新增天數"""
+    from .. import clock
+    doc = store.read_json(fn, {}) or {}
+    q, done = dict(doc.get("q") or {}), set(doc.get("m") or [])
+    n0, cur = len(q), clock.today_tw().isoformat()[:7]
+    for y, m in months:
+        ym = f"{y:04d}-{m:02d}"
+        rows = getattr(market, INDEX[fn])(y, m) if ym not in done and left() else None
+        q.update(rows or {})
+        if ym < cur and (rows or (rows is not None and y < 2003)):
             done.add(ym)
-    if len(q) > n0 or done != d0:
-        store.write_json("v3_tr.json", {"q": q, "m": sorted(done)})
-    market.log(f"[v3] 加權報酬指數 {y0}～{y1}：新增 {len(q) - n0} 天、完成 {len(done) - len(d0)} 個月")
+    if len(q) > n0 or done != set(doc.get("m") or []):
+        store.write_json(fn, {"q": q, "m": sorted(done)})
     return len(q) - n0
+
+
+def backfill_tr(y0: int = 2003, y1: int = 2012) -> int:
+    """加權報酬指數往前回補（期貨加碼研究的含息報酬，docs/lab_tilt_plan.md 第 3 節）。→ 新增天數"""
+    n = _index("v3_tr.json", [(y, m) for y in range(y0, y1 + 1) for m in range(1, 13)])
+    market.log(f"[v3] 加權報酬指數 {y0}～{y1}：新增 {n} 天")
+    return n
+
+
+def fill_index(y0: int = 2013, left=lambda: True) -> int:
+    """兩張指數月表從 y0 年 1 月補到這個月。"""
+    from .. import clock
+    t = clock.today_tw()
+    return sum(_index(fn, [(y, m) for y in range(y0, t.year + 1) for m in range(1, 13) if (y, m) <= (t.year, t.month)], left) for fn in INDEX)
 
 
 def update_tr_recent() -> int:
-    """每日維護：加權報酬指數（含息）補到官方分片的最新交易日——給前瞻紀錄的「同期大盤」（v4 後台驗證）。
-    只查上個月（還沒標完成時）與本月，一輪最多 2 請求；已經到最新交易日就零請求。→ 新增天數"""
+    """每日維護：兩張指數月表補到官方分片的最新交易日——含息報酬指數給「同期大盤」、加權指數開盤給開盤進場的對照起點。
+    只查上個月（還沒標完成時）與本月，一張最多 2 請求；已經到最新交易日就零請求。→ 新增天數
+    2026-12-23 以前開盤用 Yahoo 那份只下載過一次的檔，10/14 起沒有開盤，悄悄改用前一天收盤代替。"""
     from datetime import timedelta
     from .. import clock
-    tr = store.read_json("v3_tr.json", {}) or {}
-    q, done = dict(tr.get("q") or {}), set(tr.get("m") or [])
-    ds = store.dates("mkt")
-    if not ds or (q and max(q) >= ds[-1]):
-        return 0
-    cur = clock.today_tw()
+    ds, cur = store.dates("mkt"), clock.today_tw()
     pm = cur.replace(day=1) - timedelta(days=1)
-    n0 = len(q)
-    for y, m in ((pm.year, pm.month), (cur.year, cur.month)):
-        ym = f"{y:04d}-{m:02d}"
-        if ym in done:
-            continue
-        rows = market.twse_tr_month(y, m)
-        if rows is None:
-            continue
-        q.update(rows)
-        if ym < cur.isoformat()[:7] and rows:
-            done.add(ym)
-    if len(q) > n0 or done != set(tr.get("m") or []):
-        store.write_json("v3_tr.json", {"q": q, "m": sorted(done)})
-    return len(q) - n0
+    return sum(_index(fn, [(pm.year, pm.month), (cur.year, cur.month)]) for fn in INDEX
+               if ds and max((store.read_json(fn, {}) or {}).get("q") or {}, default="") < ds[-1])
+
+
+def twii() -> dict[str, list]:
+    """加權指數每天的 [開, 高, 低, 收]（2013 起，證交所）。"""
+    return (store.read_json("twii.json", {}) or {}).get("q") or {}
 
 
 # ── 公司財報分析（docs/lab_company_plan.md 第 3.2 節）：綜合損益＋資產負債彙總的全部科目 ─────────────

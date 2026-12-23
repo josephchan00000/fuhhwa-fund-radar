@@ -63,7 +63,7 @@ class Data:
         self.tdcc = store.load("tdcc")
         self.names = {**(store.read_json("names_mkt.json", {}) or {}),
                       **(store.read_json("names.json", {}) or {})}
-        # Yahoo 歷史日線備援（只補官方分片沒有的日子；collect.backfill_yahoo 產）
+        # 每日分片（mkt）2026-06-03 才開始 → 更早的日線（v3data.cut_daily 從長歷史切出來的，一樣是官方行情、當時的成交價）
         self.yh: dict[str, dict] = {}
         self.yh_m: dict[str, str] = {}
         from .collect import yh_codes
@@ -72,7 +72,7 @@ class Data:
             if doc.get("q"):
                 self.yh[c] = doc["q"]
                 self.yh_m[c] = doc.get("m") or ""
-        if long:    # 高股息提前卡位研究：Yahoo 五年日線（yhl）只補 yh 沒有的日子；其他策略不用 long，回測期間不變
+        if long:    # 高股息提前卡位研究：五年日線（yhl）只補 yh 沒有的日子；其他策略不用 long，回測期間不變
             from .collect import yhl_codes
             for c in yhl_codes():
                 doc = store.read("yhl", c) or {}
@@ -81,7 +81,10 @@ class Data:
                     self.yh_m.setdefault(c, doc.get("m") or "")
         cal = set(d for d, doc in self.mkt.items() if doc.get("q_tw") or doc.get("q_tp"))
         cal |= {d for d, _ in self.pos}
-        cal |= set((self.yh.get("TWII") or {}))
+        from . import trades, v3data
+        d0 = min((min(q) for q in self.yh.values()), default="9999")
+        cal |= {d for d in trades.twdays() if d >= d0}
+        self.tw = v3data.twii()                                # 加權指數每天的 [開, 高, 低, 收]
         self.cal = sorted(cal)
         self.ix = {d: i for i, d in enumerate(self.cal)}
         self.T = len(self.cal)
@@ -105,7 +108,7 @@ class Data:
                 return None                       # 官方當日兩市齊全卻沒有此檔＝當天沒交易，不用備援
         y = (self.yh.get(code) or {}).get(d)
         if y and y[3]:
-            return [y[0], y[1], y[2], y[3], y[4], None]     # Yahoo 無成交金額 → 均價退回收盤
+            return y
         return None
 
     def price(self, code: str, d: str):
@@ -114,8 +117,6 @@ class Data:
         if q:
             vol, val = q[4], q[5]
             vwap = (val / vol) if vol and val else None
-            if not val and q[3] and d in self.ix and (u := self.unit(code)) and u.K:      # 官方檔缺的日子是 Yahoo 價：換回當時的成交價
-                return (None, q[3] * u.K[self.ix[d]] / u.A[self.ix[d]])
             return (vwap, q[3])
         doc = self.mkt.get(d) or {}
         if LG.is_tw(code) and doc.get("q_tw") and doc.get("q_tp"):      # 台股停牌那天沒有成交價（寶雅 8/7 揭露檔附的是一拆十以後的 79.2）
@@ -185,13 +186,11 @@ class Data:
         return {"f": f, "t": t, "d": dl, "mb": mb, "sb": sb, "lb": lb, "fp": fp}
 
     def taiex_open(self) -> list:
-        """加權指數開盤（Yahoo ^TWII；官方 MI_INDEX 只有收盤）。開盤進場的回測必須用它當基準起點。"""
-        yi = self.yh.get("TWII") or {}
-        return [(yi.get(d) or [None])[0] for d in self.cal]
+        """加權指數開盤（證交所）。開盤進場的回測必須用它當基準起點。"""
+        return [(self.tw.get(d) or [None])[0] for d in self.cal]
 
     def taiex(self) -> list:
-        yi = self.yh.get("TWII") or {}
-        return [((self.mkt.get(d) or {}).get("idx") or {}).get("taiex") or (yi.get(d) or [None] * 4)[3]
+        return [((self.mkt.get(d) or {}).get("idx") or {}).get("taiex") or (self.tw.get(d) or [None] * 4)[3]
                 for d in self.cal]
 
     def latest(self, part: str) -> tuple[str | None, dict]:

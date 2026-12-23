@@ -1,7 +1,7 @@
 """籌碼雷達：資料包策略回測（2026-10-15 使用者：「副檔給你參考，把能用的拿來用就好」）。
 
 主規格見 docs/strategy_pack_plan.md（回測前先 commit；結果出來後不改規格，改規格＝新版本、成績歸零）。
-資料：Yahoo 五年日線（Data(long=True)，yhl 605 檔）＋單季 EPS（fin 469 檔）；短期反轉用兩年日線（yh 1,296 檔）。
+資料：五年日線（Data(long=True)，yhl 605 檔）＋單季 EPS（fin 469 檔）；短期反轉用兩年日線（yh 1,296 檔）。
 
 共同口徑：
   · 價格口徑連續化（同 hdmodel.HD.ser）：相鄰兩個有價日收盤比 >1.8 倍＝口徑改變，更早的價格換到最新口徑。
@@ -147,108 +147,44 @@ def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) 
     return out
 
 
-def _yh_ratio(raw: list, yh: list[bool], yc: list) -> list:
-    """官方、Yahoo 都有收盤的日子：Yahoo ÷ 官方＝Yahoo 那份在那一天已經換算了多少（1＝沒有換算）；其他日子＝None。"""
-    return [y / x if x and y and not h else None for x, h, y in zip(raw, yh, yc)]
-
-
-def _side(r: list, i: int, step: int, n: int, cut) -> float | None:
-    """從第 i 天往一邊找最近 n 個有比例的日子（不越過 cut 裡的日子＝那天起股數單位變了）→ 中位數（單日壞價不影響）；沒有＝None。"""
-    xs = []
-    j = i
-    while 0 <= j < len(r) and len(xs) < n:
-        if step > 0 and j > i and j in cut:
-            break
-        if r[j]:
-            xs.append(r[j])
-        if step < 0 and j in cut:
-            break
-        j += step
-    return statistics.median(xs) if xs else None
-
-
-FAR = 9                              # 現金增資 Yahoo 只換算除權前六、七個交易日；配股整段歷史都換算 → 看這麼多天以前的比例就分得出來
-
-
-def _share_ks(cal: list[str], raw: list, yh: list[bool], r: list, sh: list[tuple], ex: list[str]) -> list[tuple]:
-    """配股：除權日以前的官方價換成現在股數單位的倍數 → [(第幾天, 倍數)]。現金增資不換算（沒參加的人股數沒變，價格也常常沒跌）。
-    倍數用官方明細寫的（share_events）；還沒抓到的才用除權前 FAR 天以上與除權後「Yahoo ÷ 官方」的變化量（Yahoo 換算配股、不換算現金股利），
-    量不到＝不換算。ex＝減資、變更面額的日子（同一段裡有兩件＝分不開，不量）。"""
-    T, out = len(cal), []
-    at = {bisect.bisect_left(cal, d) for d in [d for d, _, _ in sh] + list(ex)}
-    for d, f, k in sh:
-        i = bisect.bisect_left(cal, d)
-        if not 0 < i < T or not any(raw[j] and not yh[j] for j in range(i)):
-            continue                                                                  # 之前都是 Yahoo 價：它自己換算過
-        if k is None:
-            a = None if any(i - FAR < x < i for x in at) else _side(r, i - FAR, -1, 5, at)
-            z = _side(r, i, 1, 1, at)
-            k = a / z if a and z and f * 0.985 <= a / z <= 0.997 else 1.0
-        if k < 0.9995:
-            out.append((i, k))
-    return out
-
-
 def _after(es: list[tuple], T: int) -> list[float]:
     """第 j 天之後的每一件倍數乘起來＝第 j 天的成交價換成現在單位要乘的倍數。"""
     return [math.prod(m for i, m in es if i > j) for j in range(T)] if es else [1.0] * T
 
 
-def _unit_mul(cal: list[str], raw: list, yh: list[bool], ev: list[tuple], yc: list | None = None, sh: list[tuple] | None = None) -> tuple[list[float] | None, list[tuple], list[tuple]]:
-    """每一天的價格換成現在股數單位的倍數 → (落檔的價格要乘的倍數；都不用換＝None, 用到的配股 [(第幾天, 倍數)], 用到的減資、變更面額 [(第幾天, 倍數)])。
-    官方價是當時的成交價：之後每一件減資、變更面額（ev：恢復買賣日、參考價 ÷ 停牌前收盤、停牌前收盤；退還股款也含在參考價裡）與
-    配股（sh，見 _share_ks）的倍數乘起來。停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。
-    yh＝那天用的是 Yahoo 價；yc＝Yahoo 每天的收盤（官方有價的日子也有）。Yahoo 換算過什麼不一定：配股、減資多半換算股數、不含退回的現金，
-    現金增資只換算除權前幾天，少數完全沒換算（6949）→ 不猜，用旁邊「兩邊都有價」的日子量出來、先換回官方的單位，再和官方價乘同一套倍數。"""
-    T = len(cal)
-    r = _yh_ratio(raw, yh, yc or [None] * T)
-    ks = _share_ks(cal, raw, yh, r, sh or [], [d for d, _, _ in ev])
-    un = []
+def unit_days(cal: list[str], raw: list, ev: list[tuple]) -> list[tuple]:
+    """減資、變更面額（units()）落在日曆上的第幾天 → [(第幾天, 倍數)]。停牌前收盤和落檔對不上（差 2% 以上）的那一筆不用（寧缺勿錯）。"""
+    out = []
     for d, m, b in ev:
         i = bisect.bisect_left(cal, d)
-        p = next((j for j in range(i - 1, -1, -1) if raw[j]), None) if 0 < i < T else None
-        if p is not None and (yh[p] or abs(raw[p] / b - 1) <= 0.02):
-            un.append((i, m))
-    es = ks + un
-    cut = {i for i, _ in es} | {bisect.bisect_left(cal, d) for d, _, _ in sh or []}   # 沒換算的（現金增資）那天比例也會變
-    after = _after(es, T)
-    off0 = next((j for j in range(T) if raw[j] and not yh[j]), T)                     # 官方價的第一天
-    got = max((j for j in range(T) if yc and yc[j]), default=-1)
-    early = _side(r, off0, 1, 5, cut)
-    M = list(after)
-    for j in (j for j in range(T) if yh[j]):
-        if j < off0:                                                                  # 官方價以前：這一段的配股、減資 Yahoo 自己換算過
-            q, m = early, after[off0] if off0 < T else 1.0
-        else:                                                                         # 官方檔缺的那幾天：旁邊同一個股數單位的日子
-            q, m = _side(r, j, -1, 1, cut) or _side(r, j, 1, 1, cut), after[j]
-        if q:
-            M[j] = m / (q if abs(q - 1) > 0.003 else 1.0)
-        else:                                                                         # 量不到：下載日以前的當作 Yahoo 都換算過
-            M[j] = after[max(j, got)]
-    return (M if any(abs(x - 1) > 1e-12 for x in M) else None), ks, un
+        p = next((raw[j] for j in range(i - 1, -1, -1) if raw[j]), None) if 0 < i < len(cal) else None
+        if p and abs(p / b - 1) <= 0.02:
+            out.append((i, m))
+    return out
 
 
 class Unit(NamedTuple):
     """一檔台股換成現在股數單位的倍數，都對齊交易日曆（_conv）。"""
     F: list                          # 口徑倍數（_basis：官方表上沒有、相鄰收盤差 1.8 倍以上的）
-    K: list | None                   # 換算後 ÷ 落檔的價格；整檔都不用換算＝None
-    A: list                          # 換算後 ÷ 當時的成交價（買進價、法人買賣超、持股成本用）
+    K: list | None                   # 換算後 ÷ 落檔的價格（＝當時的成交價）；整檔都不用換算＝None
+    A: list                          # 同 K，沒有換算也給一整串 1
     B: list                          # 同 A，只算減資與變更面額（融資融券餘額用：配股當天餘額不變，減資、面額變更會跟著改）
     shr: dict                        # {除權日: 配股倍數}
     ev: list                         # [(除權日或恢復買賣日, 倍數, 股數是不是剛好 1 ÷ 倍數)]，照日期排（ETF 帳本認配股入帳用；退還股款的減資不是剛好）
 
 
 def _conv(D, c: str, S: dict, ev: list[tuple] | None, sh: list[tuple] | None = None) -> Unit:
-    """一檔（_series 的結果）→ Unit。先照官方減資、變更面額參考價與配股（_unit_mul），再接相鄰收盤差 1.8 倍以上的（_basis：表上沒有的）。
-    Px 和 analyze.Data 共用。"""
-    raw, yq, T = S["c"], D.yh.get(c) or {}, len(S["c"])
-    M, ks, un = None, [], []
-    if ev or sh or yq:
-        M, ks, un = _unit_mul(D.cal, raw, S["yh"], ev or [], [(yq.get(d) or [None] * 4)[3] for d in D.cal], sh)
-    F = _basis([x and x * M[i] for i, x in enumerate(raw)] if M else raw)
+    """一檔（_series 的結果）→ Unit。落檔都是當時的成交價：第 j 天的價格乘上之後每一件減資、變更面額（ev＝units()；退還的股款也含在參考價裡）與
+    配股（sh＝share_events()；現金增資不換算，沒參加的人股數沒變）的倍數，再接相鄰收盤差 1.8 倍以上的（_basis：官方表上沒有的）。
+    官方明細還沒抓到的配股先不換算（下一班就有）。Px 和 analyze.Data 共用。"""
+    raw, T = S["c"], len(S["c"])
+    un = unit_days(D.cal, raw, ev or [])
+    ks = [(i, k) for d, _, k in sh or [] if k and k < 0.9995 and 0 < (i := bisect.bisect_left(D.cal, d)) < T and any(raw[:i])]
+    M = _after(ks + un, T)
+    F = _basis([x and x * M[i] for i, x in enumerate(raw)])
     day = {bisect.bisect_left(D.cal, d): d for d, *_ in list(sh or []) + list(ev or [])}
-    K = [(M[i] if M else 1.0) / f for i, f in enumerate(F)] if M or any(f != 1.0 for f in F) else None
-    return Unit(F, K, [a / f for a, f in zip(_after(ks + un, T), F)], [a / f for a, f in zip(_after(un, T), F)],
+    A = [m / f for m, f in zip(M, F)]
+    return Unit(F, A if any(abs(a - 1) > 1e-12 for a in A) else None, A, [a / f for a, f in zip(_after(un, T), F)],
                 {day[i]: k for i, k in ks}, sorted([(day[i], k, True) for i, k in ks] + [(day[i], k, False) for i, k in un]))
 
 
@@ -304,30 +240,21 @@ def _rmean(xs: list, w: int, k_min: int | None = None) -> list:
 
 
 def _series(D, c: str, off: list) -> dict:
-    """同 analyze.Data.series（官方分片優先、官方兩市齊全卻沒有此檔＝當天沒交易、其餘退回 Yahoo），只是快：
-    先整段填 Yahoo，再用官方分片（只有 off 這些日子）覆蓋。"""
+    """同 analyze.Data.quote 的順序（每日分片優先、兩市齊全卻沒有此檔＝當天沒交易、更早的用長歷史那一份），只是快：
+    先整段填長歷史，再用每日分片（只有 off 這些日子）覆蓋。"""
     T = D.T
-    o, h, l, cl, v, val = ([None] * T for _ in range(6))
-    yh = [False] * T                                      # 這一天用的是不是 Yahoo 價
-    yq = D.yh.get(c) or {}
-    if yq:
-        for i, d in enumerate(D.cal):
-            y = yq.get(d)
-            if y and y[3]:
-                o[i], h[i], l[i], cl[i], v[i], yh[i] = y[0], y[1], y[2], y[3], y[4], True
+    X = [[None] * T for _ in range(6)]
+    for d, y in (D.yh.get(c) or {}).items():
+        i = D.ix.get(d)
+        if i is not None and y[3]:
+            for k in range(6):
+                X[k][i] = y[k]
     for i, d, doc in off:
-        q = None
-        for part in ("q_tw", "q_tp"):
-            x = (doc.get(part) or {}).get(c)
-            if x and x[3]:
-                q = x
-                break
-        if q:
-            o[i], h[i], l[i], cl[i], v[i], val[i], yh[i] = q[0], q[1], q[2], q[3], q[4], q[5], False
-        elif doc.get("q_tw") and doc.get("q_tp"):
-            o[i] = h[i] = l[i] = cl[i] = v[i] = val[i] = None
-            yh[i] = False
-    return {"o": o, "h": h, "l": l, "c": cl, "v": v, "val": val, "yh": yh}
+        q = next((x for part in ("q_tw", "q_tp") if (x := (doc.get(part) or {}).get(c)) and x[3]), None)
+        if q or (doc.get("q_tw") and doc.get("q_tp")):
+            for k in range(6):
+                X[k][i] = q[k] if q else None
+    return dict(zip(("o", "h", "l", "c", "v", "val"), X))
 
 
 class Px:

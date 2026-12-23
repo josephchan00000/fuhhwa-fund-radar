@@ -784,15 +784,13 @@ def trade_book(data: dict, live: dict, keys: set) -> tuple[dict, dict]:
         out["hd"] = {"kind": "rev", "unit": "次", "res": flow.pop("tr"),
                      "since": ((((data.get("idx") or {}).get("hd") or {}).get("alert") or {}).get("since"))}
     from . import trades
-    try:                                              # 既有策略：Yahoo 補的價格換回當時實際價（trades.reprice）
+    try:                                              # 既有策略：價格換回當時的成交價（trades.reprice）
         raw = trades.Raw()
         for k in ("s1", "s3", "s5", "hd"):
             if out.get(k):
-                out[k]["rp"] = trades.reprice(out[k].get("res"), raw)
+                trades.reprice(out[k].get("res"), raw)
     except Exception as e:                            # noqa: BLE001 —— 換不回來就照原價顯示
-        for k in ("s1", "s3", "s5", "hd"):
-            if out.get(k):
-                out[k]["rp"] = {"err": f"{type(e).__name__}: {e}"}
+        print(f"[lab] 逐筆交易換回當時價格失敗：{type(e).__name__}: {e}")
     codes = {r[0] for t in out.values() for part in ("res", "fwd") for r in ((t.get(part) or {}).get("tr") or [])}
     nm = {**(store.read_json("names_hist.json", {}) or {}), **(store.read_json("names_mkt.json", {}) or {}),
           **(store.read_json("names.json", {}) or {})}

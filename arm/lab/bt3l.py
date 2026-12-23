@@ -156,7 +156,6 @@ def run(P=None, *, buckets=("L", "M"), with_grid: bool = True) -> dict:
     eps = bt3d.load_eps()
     rev = PT.load_rev()
     out: dict = {"meta": {"d0": P.cal[0], "d1": P.cal[-1], "n_codes": len(codes),
-                          "n_finmind": sum(1 for c in codes if P.src.get(c) == "finmind"),
                           "n_eps": len(eps), "rev_m": len({ym for r in rev.values() for ym in r}), "oos_end": OOS_END}}
     G1 = (105, 126, 147)
     T3 = (0.05, 0.10, 0.20)

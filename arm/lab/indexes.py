@@ -50,11 +50,8 @@ def caps_at(D, d: str, issued: dict[str, int]) -> list[tuple[str, float, float]]
     排除創新板（名稱以「-創」結尾；2026-10-14 回測 9 月審核時 6949 被誤列納入）。"""
     doc = D.mkt.get(d) or {}
     q = dict(doc.get("q_tw") or {})
-    if not q:                                    # 官方缺這天 → Yahoo 備援（只取上市檔）
-        for c, ser in D.yh.items():
-            y = ser.get(d)
-            if y and D.yh_m.get(c) == "tw":
-                q[c] = [y[0], y[1], y[2], y[3], y[4], None]
+    if not q:                                    # 每日分片開始以前 → 長歷史日線（只取上市檔）
+        q = {c: ser[d] for c, ser in D.yh.items() if ser.get(d) and D.yh_m.get(c) == "tw"}
     from . import packtest as PT
     xt = PT.issued_now(doc.get("x_tw") or {}, d, sorted(D.mkt), D.mkt.get)
     unit = {} if xt else {c for T in (PT.units(), PT.share_events()) for c, v in T.items() if any(x[0] > d for x in v)}
@@ -74,7 +71,7 @@ def caps_at(D, d: str, issued: dict[str, int]) -> list[tuple[str, float, float]]
 
 def _nearest_mkt_on_or_before(D, d: str) -> str | None:
     ds = [x for x in sorted(D.mkt) if x <= d and (D.mkt[x] or {}).get("q_tw")]
-    yi = [x for x in (D.yh.get("TWII") or {}) if x <= d]
+    yi = [x for x in getattr(D, "tw", {}) if x <= d]
     best = max(ds[-1:] + sorted(yi)[-1:], default=None)
     return best
 

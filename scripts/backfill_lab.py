@@ -26,11 +26,8 @@ def main() -> None:
     ap.add_argument("--probe2", action="store_true", help="第二階段資料源探針（股利、EPS、殖利率）")
     ap.add_argument("--probe3", action="store_true")
     ap.add_argument("--growth", action="store_true",
-                    help="長線成長股回測資料：Yahoo 擴大到市值 ≥30 億上市櫃股＋兩年投信買賣超（官方逐日）")
-    ap.add_argument("--yahoo", action="store_true", help="以 Yahoo 逐檔補兩年歷史日線（官方逐日回補被限流時用）")
+                    help="長線成長股回測資料：兩年投信買賣超（官方逐日）＋月營收")
     ap.add_argument("--hd", action="store_true", help="高股息研究資料：證交所除權息逐年＋FinMind 單季 EPS／上櫃股利（可重跑續補）")
-    ap.add_argument("--yhl", action="store_true",
-                    help="高股息提前卡位研究：Yahoo 五年日線另存 data/lab/yhl＋證交所除權息 2018–2020（可重跑續補）")
     ap.add_argument("--ind-hist", action="store_true", help="已下市公司的產業別：官方歷史分類行情年度快照（bubindspec VER 2；可重跑續補）")
     ap.add_argument("--ic-chain", action="store_true", help="櫃買產業鏈平台的節點與公司名單（細分族群；data/lab/icchain.json）")
     ap.add_argument("--rev-probe", action="store_true", help="月營收全市場歷史的來源探針（MOPS 彙總表、FinMind），只印不寫")
@@ -85,20 +82,12 @@ def main() -> None:
     if "--probe3" in sys.argv[1:]:
         market.probe3(collect.candidate_days(today, 7)[1])
         return
-    if a.yahoo:
-        collect.backfill_yahoo()
-        return
-    if a.yhl:
-        collect.backfill_divtw((2018, 2019, 2020))
-        print(f"[lab] Yahoo 長歷史：本輪新增 {collect.backfill_yahoo_long(budget_s=a.budget_min * 60)} 檔")
-        return
     if a.hd:
         print(f"[lab] 高股息資料：{collect.backfill_hd(budget_s=a.budget_min * 60)}")
         return
     if a.growth:
         import time as _t
         t0 = _t.time()
-        collect.backfill_yahoo(min_cap=30e8, budget_s=1200)
         left = a.budget_min * 60 - (_t.time() - t0)
         days = collect.candidate_days(today, 735)
         collect.update_revenue()

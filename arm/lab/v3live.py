@@ -126,9 +126,6 @@ def run(DL, names: dict | None = None) -> dict:
                            px=paid, scores={t: sc for t, _, sc in fwd_rows},
                            info=inf, fw_from=SINCE, roll=src == "p7",
                            divs=lambda c, a, z: trades.divs_in(dev, c, a, z)) if pk else None
-        for x in (ftr or {}).get("tr") or []:
-            if x.get("sd") and moved(x["c"], cal.index(x["bd"]), cal.index(x["sd"])):
-                x["kc"] = 1
         # 策略健檢（docs/lab_selfopt_plan.md）：前瞻逐筆（含進場特徵）與每期一批的持有路徑；analyze.run 取走、不進頁面
         hl = health.from_account(A, pk, flog, b, scores={t: sc for t, _, sc in fwd_rows}, fw_from=SINCE) if pk \
             else {"tr": [], "bk": []}
@@ -173,7 +170,7 @@ def run(DL, names: dict | None = None) -> dict:
             hl["now"] = {"d": now["d"], "j": cur[0] + 1,
                          "p": health.basket(lambda c: A.s[c], [x["c"] for x in now["picks"]], cur[0] + 1, T - 1)}
         if now and now["entered"]:                      # 這一期還沒到出場日：逐筆表列「持有中」
-            ftr = ftr or {"per": [], "tr": [], "chk": {}, "n_ap": 0}
+            ftr = ftr or {"per": [], "tr": [], "chk": {}}
             ftr["cur"] = {"d": now["d"], "nu": now["n_uni"]}
             for i, x in enumerate(now["picks"]):
                 if x.get("entry"):

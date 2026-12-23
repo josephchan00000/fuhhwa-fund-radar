@@ -27,7 +27,7 @@ H6, H12 = 120, 250
 
 def _universe(D, issued: dict) -> list[str]:
     from .collect import yh_codes
-    codes = set(yh_codes()) - {"TWII"}
+    codes = set(yh_codes())
     for d in D.cal[-5:]:
         doc = D.mkt.get(d) or {}
         codes |= set(doc.get("q_tw") or {}) | set(doc.get("q_tp") or {})

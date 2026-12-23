@@ -25,29 +25,7 @@ def _d(s: str) -> date:
     return date.fromisoformat(s[:10])
 
 
-@store.memo("v3me_tw", "v3me_tp", "v3px", "divtw", "v3div")
-def _raw() -> tuple:
-    from . import trades
-    return trades.Raw(), {}
-
-
-def then_px(R: tuple, c: str, days: list[str]) -> dict[str, float | None]:
-    """這幾天當時的收盤（trades.Raw）；R＝_raw()，一個 HD 拿一次（每叫一次要檢查一千多個檔有沒有變）。兩年版、五年版各建一次 HD，算過的留著；長歷史讀完就放掉，不佔記憶體。"""
-    raw, got = R
-    p = got.setdefault(c, {})
-    if any(d not in p for d in days):
-        doc = raw.doc(c)
-        ok = bool(doc and raw._meas(c)[0])
-        for d in days:
-            if d not in p:
-                i = doc["_ix"].get(d) if ok else None
-                p[d] = doc["c"][i] * raw.factor(c, d)[0] if i is not None and doc["c"][i] else None
-        raw._doc.pop(c, None)
-    return p
-
-
 class HD:
-    _r: tuple | None = None              # _raw()：當時的成交價
     _uev: dict | None = None             # epsunit.events()：股數變動
 
     def __init__(self, D):
@@ -114,9 +92,8 @@ class HD:
 
     # —— 價量（目前股數口徑）
     def ser(self, c: str) -> dict:
-        """→ {o, c: 開／收盤(目前股數口徑), raw: 落檔的收盤, v, val, F: 口徑倍數（raw ÷ c）, A: 換算後 ÷ 當時的成交價,
-        act: 當時的成交價（raw 在 Yahoo 那一段已經是換算過的，乘當時的股數要用這個）}。換算和全站同一套（packtest._conv）：
-        官方減資、變更面額、配股，再接相鄰收盤差 1.8 倍以上的（表上沒有的、Yahoo 與官方口徑不同）。
+        """→ {o, c: 開／收盤(目前股數口徑), raw: 當時的成交價（收盤）, v, val, A: 換算後 ÷ 當時的成交價}。換算和全站同一套（packtest._conv）：
+        官方減資、變更面額、配股，再接相鄰收盤差 1.8 倍以上的（表上沒有的）。
         2026-12-23 以前只認 1.8 倍以上的，配股與小幅減資沒換：市值（× 最新股數）、漲幅、殖利率都偏（國揚到 9/10 的 40 日漲幅 −14% → +5%）。"""
         if c in self._ser:
             return self._ser[c]
@@ -125,25 +102,9 @@ class HD:
             self._off, self._ue, self._se = PT._off(self.D), PT.units(), PT.share_events()
         S = PT._series(self.D, c, self._off)
         u = PT._conv(self.D, c, S, self._ue.get(c), self._se.get(c))
-        K = u.K or [1.0] * self.D.T
-        A = self._then(c, S, K, u.A)
-        now = lambda xs: [None if x is None else x * k for x, k in zip(xs, K)]
-        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "F": [1 / k for k in K],
-                        "A": A, "act": [None if x is None else x * k / a for x, k, a in zip(S["c"], K, A)]}
+        now = lambda xs: [None if x is None else x * k for x, k in zip(xs, u.A)]             # noqa: E731
+        self._ser[c] = {"o": now(S["o"]), "c": now(S["c"]), "raw": S["c"], "v": S["v"], "val": S["val"], "A": u.A}
         return self._ser[c]
-
-    def _then(self, c: str, S: dict, K: list, A: list) -> list[float]:
-        """換算後 ÷ 當時的成交價。packtest._conv 只記官方價開始以後的配股、減資；更早的日子用的是 Yahoo 已經換算過的價（換算了哪些不一定）
-        → 用逐筆交易那一套（trades.Raw：月底官方收盤 ÷ Yahoo 收盤）換回當時的成交價。"""
-        off0 = next((j for j in range(self.D.T) if S["c"][j] and not S["yh"][j]), self.D.T)
-        js = [j for j in range(off0) if S["c"][j] and S["yh"][j]]
-        self._r = self._r or _raw()
-        px = then_px(self._r, c, [self.D.cal[j] for j in js]) if js else {}
-        out = list(A)
-        for j in js:                                                        # 兩份 Yahoo 檔下載的日子不同（6173 中間減資過）→ 用同一份的收盤
-            if px.get(self.D.cal[j]):
-                out[j] = S["c"][j] * K[j] / px[self.D.cal[j]]
-        return out
 
     def mom(self, c: str, i: int | None, n: int = 40) -> float | None:
         """i 日收盤相對 n 個交易日前（目前股數口徑）。"""
