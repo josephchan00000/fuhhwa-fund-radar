@@ -36,9 +36,54 @@ def test_summary_quarters_q4_gross_profit_and_equity():
     assert UF.summary({"f": {}}) is None and UF.summary(None) is None
 
 
+def _eps(rows):
+    """[(起日, 迄日, EPS, 公布日)] ＋同期間的營收（固定 100）、淨利（ni 欄）→ secfin 存檔。"""
+    f = {"EarningsPerShareDiluted": [[a, b, v, fd, "10-Q"] for a, b, v, fd, _ in rows],
+         "Revenues": [[a, b, 1e8, fd, "10-Q"] for a, b, _, fd, _ in rows], "NetIncomeLoss": [[a, b, n, fd, "10-Q"] for a, b, _, fd, n in rows]}
+    return {"f": f}
+
+
+Q24 = [("2024-01-01", "2024-03-31", 2.0, "2024-05-01", 1e8), ("2024-04-01", "2024-06-30", 2.0, "2024-08-01", 1e8),
+       ("2024-07-01", "2024-09-30", 2.0, "2024-11-01", 1e8), ("2024-01-01", "2024-09-30", 6.0, "2024-11-01", 3e8)]
+
+
+def test_eps_fourth_quarter_in_split_year():
+    """分割那一年：前三季分割前、全年分割後，第四季要先換成同一種股數再減（ANET 2024 第四季曾經算成 −4.18）。"""
+    doc = _eps([*Q24, ("2024-01-01", "2024-12-31", 2.0, "2025-02-20", 4e8)])                     # 12/4 一股變 4 股：全年 8 元 → 2 元
+    q = UF.summary(doc, [["2024-12-04", 4.0]], "2025-03-01")
+    assert [r[6] for r in q["q"]] == [0.5, 0.5, 0.5, 0.5] and q["sd"] == "2025-03-01"
+    assert UF.summary(doc)["q"][-1][6] != 0.5
+    assert UF.split_after([["2024-12-04", 1.046]], "2024-01-01") == 1.0                          # 分拆子公司的「倍數」不是分割
+    assert UF.split_after([["2024-12-04", 0.2]], "2024-01-01") == 0.2 and UF.split_after([["2024-12-04", 4.0]], "2025-01-01") == 1.0
+
+
+def test_eps_bad_scale_and_share_count_jump():
+    """申報把 EPS 寫成一千倍（BE −100）改回來；上市那一年股數大變，減出來的第四季正負號都不對（CHYM）→ 用淨利 ÷ 前後一季的股數。"""
+    rows = [(f"{y}-{a}", f"{y}-{b}", 0.2, f"{y}-12-01", 1e7) for y in ("2023", "2024") for a, b in
+            (("01-01", "03-31"), ("04-01", "06-30"), ("07-01", "09-30"), ("10-01", "12-31"))]
+    rows[5] = (*rows[5][:2], -200.0, *rows[5][3:4], -1e7)
+    assert UF.summary(_eps(rows))["q"][5][6] == -0.2
+    q = [["2025-09-30", "", None, None, None, -54.7, -0.15, None], ["2025-12-31", "", None, None, None, -44.8, 0.83, None],
+         ["2026-03-31", "", None, None, None, 53.5, 0.13, None]]
+    UF._q4_eps(q, {"2025-12-31"})
+    assert -0.14 < q[1][6] < -0.10
+    q[1][6] = 0.83
+    UF._q4_eps(q, set())                                                                         # 公司自己有寫那一季的：不動
+    assert q[1][6] == 0.83
+
+
+def test_summary_lists_quarters_even_without_revenue():
+    """換了營收項目的公司（ARR 的營收停在 2011 年）：有淨利、EPS 的季照列，不會把十幾年前那一季當成最近一季。"""
+    doc = _eps(Q24[:3])
+    doc["f"]["Revenues"] = [["2011-04-01", "2011-06-30", 5e6, "2011-08-01", "10-Q"]]
+    q = UF.summary(doc)["q"]
+    assert q[-1][0] == "2024-09-30" and q[-1][2] is None and q[-1][6] == 2.0
+    assert UF.fresh(q, "2024-12-01") and not UF.fresh(q, "2025-06-01") and not UF.fresh([], "2025-06-01")
+
+
 def test_codes_for_and_save_only_when_changed(tmp_path):
     L = {"now": {"hold": [{"c": "VLO"}], "buy": ["FTNT"], "list": [{"c": c} for c in ("VLO", "FTNT", "A", "B", "C", "D", "E", "F")]}}
-    cs = UF.codes_for(L)
+    cs = UF.codes_for(L, held=[])
     assert cs[:2] == ["VLO", "FTNT"] and len(cs) == 8 and len(set(cs)) == 8
     p = tmp_path / "fin.json"
     doc = {"ver": UF.VER, "made": "2026-10-24", "sec": "2026-10-24", "codes": cs, "s": {"VLO": UF.summary(_doc())}}
@@ -112,7 +157,7 @@ def _F(rev0=100.0, g=0.2, om=0.25, ni=0.1, eq=1000.0, n=8):
 
 def test_peer_row_metrics():
     from datetime import date, timedelta
-    ds = [(date(2025, 10, 1) + timedelta(days=k)).isoformat() for k in range(0, 400, 7)]
+    ds = [(date(2025, 3, 1) + timedelta(days=k)).isoformat() for k in range(0, 400, 7)]
     px = {"d": ds, "c": [100.0 + k for k in range(len(ds))]}
     r = UF.peer_row("AAA", _F(), 5e9, px)
     assert r[0] == "AAA" and r[1] == 50.0                                                       # 億美元
@@ -122,6 +167,8 @@ def test_peer_row_metrics():
     k = max(j for j, d in enumerate(ds) if d <= (date.fromisoformat(ds[-1]) - timedelta(days=365)).isoformat())
     assert r[6] == round(px["c"][-1] / px["c"][k] - 1, 4)
     assert UF.peer_row("X", None, None, None) == ["X", None, None, None, None, None, None]
+    old = {**px, "d": [(date.fromisoformat(d) + timedelta(days=400)).isoformat() for d in ds]}
+    assert UF.peer_row("OLD", _F(), 5e9, old)[2:6] == [None, None, None, None]                  # 最近一季停在一年多以前：不拿舊的充數
     f = _F(ni=-0.1)
     assert UF.peer_row("L", f, 5e9, None)[5] is None                                            # 虧損：本益比不算
 

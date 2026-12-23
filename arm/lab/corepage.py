@@ -196,10 +196,16 @@ def us_label(c: str, names: dict | None = None) -> tuple[str, str]:
     it = _us_intros().get(str(c).upper())
     if it:
         head = re.split(r"[；。]", it, maxsplit=1)[0]
-        nm, _, what = re.sub(r"^美國\s*", "", head).partition("，")
+        head = re.sub(r"^美國\s*(?!銀行|運通|電塔|電力|國際集團)", "", head)      # 「美國銀行」「美國運通」是公司名，不能只剩「銀行」
+        head = re.sub(r"^[\u4e00-\u9fff]{2,4}\s+(?=[A-Z])", "", head)              # 「瑞典 Spotify」「加拿大 Shopify」
+        k = next((i for i, ch in enumerate(head) if ch == "，" and head[:i].count("（") == head[:i].count("）")), len(head))   # 括號裡的「，」不算
+        nm, what = re.sub(r"\s*[A-C] 股$", "", head[:k]), head[k + 1:].strip()
+        tail = re.search(r"（([^（）]*)）\s*$", nm)
+        if tail and not what:                                    # 「Alphabet（Google 母公司）A 股；…」
+            what = tail.group(1)
         nm = re.sub(r"（[^（）]*）\s*$", "", nm).strip()
         if nm:
-            return nm, what.strip()
+            return nm, what
     nm = str((names or {}).get(c) or "").strip()
     return (nm or c), ""
 

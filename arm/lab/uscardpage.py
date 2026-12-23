@@ -251,11 +251,13 @@ def sum_html(x: dict) -> str:
         if bits:
             L.append(t + "；".join(bits) + "。")
     pe, peh = _num(V.get("pe")), V.get("peh") or {}
-    if pe:
+    if pe and pe > PE_MAX:
+        t = f"本益比超過 {PE_MAX} 倍（近四季賺得很少）"
+    elif pe:
         t = f'本益比 <b>{pe:.1f}</b> 倍'
         if peh.get("pct") is not None:
             t += f'，近 5 年有 {peh["pct"]}% 的時候比現在低（中間值 {peh["p50"]:.1f} 倍）'
-    elif V.get("ttm") is not None and V["ttm"] <= 0:
+    elif V.get("loss") or (V.get("ttm") is not None and V["ttm"] <= 0):
         t = "近四季賺的錢是負的，本益比不能比"
     else:
         t = ""
@@ -278,7 +280,7 @@ def sum_html(x: dict) -> str:
          _kp("離 52 週高點", "—" if off is None else ("在高點" if off >= -0.0005 else pc(off)), CPG._md(hi[0]) if hi[0] else ""),
          _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), f"{CPG._md(q[0])} 季" if q else "", _ud(q[3]) if q else ""),
          _kp("營益率", "—" if not q or q[5] is None else f"{q[5] * 100:.1f}%", f"近四季 ROE {q[9] * 100:.1f}%" if q and len(q) > 9 and q[9] is not None else ""),
-         _kp("本益比", "—" if not pe else f"{pe:.1f} 倍", f'近 5 年中間 {peh["p50"]:.1f} 倍' if pe and peh.get("p50") else "")]
+         _kp("本益比", "—" if not pe else f"{PE_MAX} 倍以上" if pe > PE_MAX else f"{pe:.1f} 倍", f'近 5 年中間 {peh["p50"]:.1f} 倍' if pe and peh.get("p50") else "")]
     return "<h3>重點</h3>" + \
         '<ul class="sum">' + "".join(f"<li>{t}</li>" for t in L) + '</ul><div class="kpis">' + "".join(k) + "</div>"
 
@@ -454,15 +456,7 @@ def weekly_px(rec: dict, cal: list) -> list[tuple[str, float]]:
     return [(v[0], v[1]) for _, v in sorted(out.items())]
 
 
-def _split_after(spl: list, fd: str) -> float:
-    """公布日以後的分割倍數（之後的股價都已經換算成分割後，公布的 EPS、股數要跟著換算）。"""
-    f = 1.0
-    for d, r in spl or []:
-        if d > fd and r and r > 0:
-            f *= float(r)
-    return f
-
-
+_split_after = UF.split_after                               # 公布日以後的分割倍數（分拆子公司的不算；和季報摘要同一套）
 _yoy, _four, _roe = UF.yoy, UF.four, UF.roe                 # 單季算法和同產業比較共用（usfin）
 
 
@@ -470,22 +464,53 @@ def _r(x, n=4):
     return None if x is None else round(x, n)
 
 
-def growth_rows(F: dict) -> list[list]:
-    """近 NQ_SHOW 季：[季底, 公布日, 營收（億美元）, 營收年增, 毛利率, 營益率, 淨利率, EPS, EPS 年增, 近四季 ROE]。"""
-    q = F.get("q") or []
+def growth_rows(F: dict, spl: list | None = None) -> list[list]:
+    """近 NQ_SHOW 季：[季底, 公布日, 營收（億美元）, 營收年增, 毛利率, 營益率, 淨利率, EPS, EPS 年增, 近四季 ROE]。
+    EPS 在季報摘要裡已經換算到 F["sd"] 那天的股數，之後才分割的（spl）這裡接著換算。"""
+    q, sd, y8 = F.get("q") or [], F.get("sd") or "", F.get("y8") or {}
     out = []
     for i in range(max(0, len(q) - NQ_SHOW), len(q)):
-        e, fd, rev, gp, oi, ni, eps, eq = q[i]
+        e, fd, rev, gp, oi, ni, eps = q[i][:7]
+        eps = None if eps is None else round(eps / _split_after(spl, max(fd, sd)), 4)
         mg = (lambda v: None if v is None or not rev or rev <= 0 else v / rev)
-        out.append([e, fd, _r(rev / 100 if rev is not None else None, 2), _r(_yoy(q, 2, i)), _r(mg(gp)), _r(mg(oi)), _r(mg(ni)),
+        out.append([e, fd, _r(rev / 100 if rev is not None else None, 2), _r(_yoy(q, 2, i) if y8.get(e) is None else y8[e]), _r(mg(gp)), _r(mg(oi)), _r(mg(ni)),
                     eps, _r(_yoy(q, 6, i)), _r(_roe(q, i))])
     return out
 
 
-def _ttm_at(q: list, spl: list, t: str) -> float | None:
-    """t 那天拿得到的近四季 EPS（公布日不晚於 t 的最後四季、要連續；換算成現在的股數）。"""
+def align(F: dict | None, er: dict | None) -> dict | None:
+    """季報摘要和財報分頁（earn_us.json 的一列）對齊：同一季的營收、淨利與去年同季一律用財報分頁那一份（站在那一季自己的財報看，重編過的去年
+    數字也有；季報摘要只存第一次公布的），近 8 季的營收年增也用它的——同一家公司兩個地方不會寫出兩個數字。
+    摘要還沒有的那一季（公司換了申報項目、合併後換編號）補一列，毛利等欄位空白。"""
+    if not er or not er.get("in") or not er.get("end"):
+        return F
+    F = {**(F or {}), "q": [list(r) + [None] * (11 - len(r)) for r in (F or {}).get("q") or []]}
+    q, e0 = F["q"], _d(er["end"])
+    at = (lambda e: next((r for r in q if abs((_d(r[0]) - e).days) <= 15), None))
+    m = (lambda v: None if v is None else round(v / 1e6, 3))
+    r = at(e0)
+    if r is None and (not q or _d(q[-1][0]) < e0):
+        r = [er["end"], str(er.get("rt") or er["end"])[:10]] + [None] * 9
+        F["yq"] = int(er.get("rev_src") != "sec")
+        q.append(r)
+    if r is not None:
+        if er.get("rev") is not None:
+            r[2], y = m(er["rev"]), er.get("rev_yoy")
+            r[8] = None if y is None else round(r[2] / (1 + y / 100), 3)
+        if er.get("ni") is not None:
+            r[5], r[9] = m(er["ni"]), m(er.get("ni_ly"))
+    F["y8"] = {}
+    for k, (_, y) in enumerate(reversed(er.get("rev8") or [])):
+        t = at(e0 - timedelta(days=round(91.3 * k)))
+        if t is not None and y is not None:
+            F["y8"][t[0]] = round(y / 100, 4)
+    return F
+
+
+def _ttm_at(q: list, spl: list, t: str, sd: str = "") -> float | None:
+    """t 那天拿得到的近四季 EPS（公布日不晚於 t 的最後四季、要連續；換算成現在的股數，sd＝季報摘要已經換算到哪一天）。"""
     ok = [i for i, r in enumerate(q) if r[1] <= t]
-    if len(ok) < 4:
+    if len(ok) < 4 or not UF.fresh([q[ok[-1]]], t):            # 最近一季停在很久以前（公司換了申報項目）＝沒有，不拿舊的算
         return None
     i = ok[-1]
     ix = _four(q, i)
@@ -494,14 +519,14 @@ def _ttm_at(q: list, spl: list, t: str) -> float | None:
     es = [q[j][6] for j in ix]
     if None in es:
         return None
-    return sum(e / _split_after(spl, q[j][1]) for e, j in zip(es, ix))
+    return sum(e / _split_after(spl, max(q[j][1], sd)) for e, j in zip(es, ix))
 
 
 def _bvps_at(q: list, sh: list, spl: list, t: str) -> float | None:
     """t 那天拿得到的每股淨值：最新一季的股東權益 ÷ 最新的流通股數（都換算成現在的股數）。"""
     qe = [r for r in q if r[1] <= t and r[7]]
     se = [r for r in sh if r[1] <= t and r[2]]
-    if not qe or not se:
+    if not qe or not se or not UF.fresh([qe[-1]], t) or not UF.fresh([se[-1]], t):
         return None
     eq, n = qe[-1], se[-1]
     shares = n[2] * _split_after(spl, n[1])
@@ -522,14 +547,14 @@ def _q(xs: list[float], p: float) -> float:
 def valuation(F: dict, rec: dict, cal: list, px: float | None, an: dict | None = None) -> dict:
     """本益比（股價 ÷ 近四季 EPS）、淨值比、市值、殖利率（近 12 個月配息 ÷ 股價），本益比和淨值比和自己近 5 年每週比。
     股價是分割還原的，所以公布在分割以前的 EPS、股數都換算成分割後。"""
-    q, sh = F.get("q") or [], F.get("sh") or []
+    q, sh, sd = F.get("q") or [], F.get("sh") or [], F.get("sd") or ""
     spl = rec.get("spl") or []
     wk = weekly_px(rec, cal)
     out: dict = {}
     if not wk or px is None:
         return out
     last = wk[-1][0]
-    ttm = _ttm_at(q, spl, last)
+    ttm = _ttm_at(q, spl, last, sd)
     bv = _bvps_at(q, sh, spl, last)
     out["ttm"] = _r(ttm, 3)
     if ttm and ttm > 0:
@@ -537,15 +562,27 @@ def valuation(F: dict, rec: dict, cal: list, px: float | None, an: dict | None =
     if bv and bv > 0:
         out["bvps"] = round(bv, 2)
         out["pb"] = round(px / bv, 2)
-    se = [r for r in sh if r[2]]
-    if se:
+    se = [r for r in sh if r[2] and UF.fresh([r], last)]
+    cp = F.get("cap") or []
+    if len(cp) > 1 and cp[0] and UF.fresh([[cp[1]]], last):    # 有好幾種股票的公司（Alphabet、波克夏）申報封面沒有合計股數：市值用篩選器的，推到今天
+        c0 = next((c for d, c in reversed(wk) if d <= cp[1]), None)
+        out["cap"] = round(cp[0] * (px / c0 if c0 else 1), 1)
+    elif se:
         out["cap"] = round(px * se[-1][2] * _split_after(spl, se[-1][1]) / 100, 1)       # 億美元（股數是百萬股）
+    if ttm is None and out.get("cap") and q and UF.fresh(q, last):     # 申報沒有整家公司的 EPS（Visa 分好幾種股票）：市值 ÷ 近四季淨利
+        n4 = UF.ttm(q, len(q) - 1, 5)
+        if n4 is not None:
+            out["pen"] = 1
+            if n4 > 0:
+                out["pe"] = round(out["cap"] * 100 / n4, 2)
+            else:
+                out["loss"] = 1
     first = (_d(last) - timedelta(days=PE_YEARS * 365 + 2)).isoformat()
     pes, pbs, mon = [], [], {}
     for d, c in wk:
         if d <= first:
             continue
-        t = _ttm_at(q, spl, d)
+        t = _ttm_at(q, spl, d, sd)
         if t and t > 0 and c / t < PE_MAX:
             pes.append(c / t)
             mon[d[:7]] = round(c / t, 2)
@@ -587,15 +624,24 @@ def valuation(F: dict, rec: dict, cal: list, px: float | None, an: dict | None =
     return out
 
 
-def fin_view(F: dict | None, rec: dict, cal: list, px: float | None, an: dict | None, src: dict) -> dict | None:
+def fin_view(F: dict | None, rec: dict, cal: list, px: float | None, an: dict | None, src: dict, er: dict | None = None, code: str = "") -> dict | None:
     """→ 卡片的 "fin"：{"g": growth_rows, "v": valuation, "src": {"sec": SEC 資料日, "end": 最新一季季底, "fd": 公布日},
-    "peer": 同產業（usfin.peers＋"nm": {代號: 公司名}、"d": GICS 的日期）}；沒有季報＝None。"""
+    "peer": 同產業（usfin.peers＋"nm": {代號: 公司名}、"d": GICS 的日期）}；沒有季報＝None。
+    er＝財報分頁的那一列（align）；code＝這一檔（同產業表裡自己那一列用卡片上的數字，不會同一張卡寫出兩個）。"""
+    F = align(F, er)
     if not F or not F.get("q"):
         return None
     q = F["q"]
-    out = {"g": growth_rows(F), "v": valuation(F, rec, cal, px, an), "src": {"sec": src.get("sec"), "end": q[-1][0], "fd": q[-1][1]}}
+    out = {"g": growth_rows(F, rec.get("spl")), "v": valuation(F, rec, cal, px, an), "src": {"sec": src.get("sec"), "end": q[-1][0], "fd": q[-1][1]}}
+    if F.get("yq"):
+        out["src"]["y"] = 1                                    # 最近一季是財報分頁補的、來源是 Yahoo（外國公司、合併後換編號的）
+    if F.get("ads"):
+        out["src"]["ads"] = F["ads"]
     pr = F.get("peer")
     if pr and pr.get("rows"):
+        g, v = out["g"][-1], out["v"]
+        me = (lambda r: [r[0], v.get("cap") or r[1], r[2] if g[3] is None else g[3], r[3], r[4], v.get("pe") or r[5], *r[6:]])
+        pr = {**pr, "rows": [me(r) if r[0] == code else r for r in pr["rows"]]}
         nm = src.get("names") or {}
         out["peer"] = {**pr, "nm": {r[0]: nm[r[0]] for r in pr["rows"] if nm.get(r[0])}, "d": src.get("gics")}
     return out
@@ -617,9 +663,48 @@ def order(G: dict) -> list[str]:
     return res
 
 
-def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = None) -> dict | None:
+def who_lines(m: dict | None) -> list[list]:
+    """earnus.members 的一家 → [[哪一檔, 占幾 %]]（基金前十大、自家 ETF；比重大的在前，不含「美股強勢品質股」）。"""
+    xs = [[str(w[0]), _num(w[1])] for w in (m or {}).get("who") or [] if w[1] is not None]
+    return sorted(xs, key=lambda x: -x[1])
+
+
+def _who_nm(w: str) -> str:
+    """「全球AI動力成長指數新臺幣」→「復華全球AI動力成長指數」；ETF 只寫代號的加上名稱。"""
+    if w[:2] == "00":
+        from .. import etfwatch
+        nm = next((r[1] for r in etfwatch.WATCHLIST if r[0] == w), "")
+        return f"{w} {nm}".strip()
+    return "復華" + w.replace("新臺幣", "").replace("復華", "")
+
+
+def who_html(m: dict | None, only: bool) -> str:
+    """誰持有：基金（月報前十大）與 ETF（每天的持股）各占多少。only＝不是強勢品質股的卡片（整段）；否則接在策略段下面。"""
+    xs = who_lines(m)
+    if not xs:
+        return ""
+    li = "".join(f'<tr><td class="l">{_e(_who_nm(w))}</td><td>{v:.2f}%</td></tr>' for w, v in xs)
+    tb = (f'<div class="tw"><table class="qt ucqt ucwho"><thead><tr><th class="l">{"基金、ETF" if only else "也拿著它的基金、ETF"}</th><th>占比</th></tr></thead>'
+          f"<tbody>{li}</tbody></table></div>")
+    if not only:
+        return tb
+    return (f'<h3>誰持有<span class="sub">{len(xs)} 檔</span></h3>{tb}'
+            '<p class="note">基金看月報的前十大（每月更新），ETF 看每天公布的持股。這家公司不在選股名單上，這裡只整理公司資料，不是要買的意思。</p>')
+
+
+def held_order(who: dict | None, held: dict | None, skip) -> list[str]:
+    """基金與 ETF 拿著、不在強勢品質股那一批的：幾檔拿著多的在前，一樣多看比重合計。"""
+    S = (held or {}).get("s") or {}
+    cs = [c for c in who or {} if c not in skip and c in S and who_lines(who[c])]
+    return sorted(cs, key=lambda c: (-len(who_lines(who[c])), -sum(v for _, v in who_lines(who[c])), c))
+
+
+def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = None, held: dict | None = None, who: dict | None = None,
+          earn: dict | None = None) -> dict | None:
     """→ D.cfg.us.uc；美股強勢品質股沒有在用（判定沒過、還沒有每週紀錄）＝None（配置頁的列照舊連 Yahoo Finance）。
-    card＝uscard.load()（沒有＝走勢、分析師兩段寫「還沒有」）；fin＝usfin.load()（沒有＝成長、獲利、估值寫「還沒有」）。"""
+    card＝uscard.load()（沒有＝走勢、分析師兩段寫「還沒有」）；fin＝usfin.load()（沒有＝成長、獲利、估值寫「還沒有」）。
+    held＝uscard.load(uscard.HELD)、who＝earnus.members()、earn＝財報分頁的一列列：基金與 ETF 拿著的美股也各有一張卡（docs/lab_uscard80_plan.md），
+    接在強勢品質股後面；多一份 "h"＝選股頁那張表與查公司用的 [代號, 公司名, 本業, 收盤, 漲跌 %, 營收年增 %, 獲利年增 % 或「轉盈」這種字, 幾檔拿著]。"""
     if not G.get("on") or not G.get("n"):
         return None
     n, W, nms = G["n"], G.get("W") or {}, G.get("nms") or {}
@@ -629,7 +714,7 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
     hold0 = {h["c"]: h for h in n.get("hold") or []}
     W0 = {h["c"]: h for h in [*(W.get("hold") or []), *(W.get("new") or [])]}
     rank = {x["c"]: (i + 1, x.get("rs")) for i, x in enumerate(n.get("list") or [])}
-    held = {r["c"] for r in G["rows"]} | {x["c"] for x in G["gone"]}
+    own = {r["c"] for r in G["rows"]} | {x["c"] for x in G["gone"]}
     intros = CPG._us_intros()
     rows = {r["c"]: r for r in G["rows"]}
     out = {}
@@ -651,8 +736,8 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
         if g and h0 and h0.get("ent"):
             ent = [h0["ent"], _num(h0.get("epx"))]
         x = {"nm": nm, "en": str(nms.get(c) or ""), "what": what,
-             "st": cfg_html(c, G, h0, W0.get(c), px, cash, rank.get(c)),
-             "why": why_html(c, n, rank.get(c), c in held),
+             "st": cfg_html(c, G, h0, W0.get(c), px, cash, rank.get(c)) + who_html((who or {}).get(c), False),
+             "why": why_html(c, n, rank.get(c), c in own),
              "co": co_html(c, intros.get(c.upper(), "")),
              "px": px, "ch": None if ch is None else round(ch, 2), "pd": s.get("at") or (W0.get(c) or {}).get("d") or n.get("d"),
              "an": _an(s.get("an")), "an_at": s.get("an_at"), "ent": ent,
@@ -667,7 +752,7 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
                     x[k] = s[k]
         F = ((fin or {}).get("s") or {}).get(c)
         try:
-            fv = fin_view(F, s, cal, px, s.get("an"), fin or {})
+            fv = fin_view(F, s, cal, px, s.get("an"), fin or {}, (earn or {}).get(c), c)
         except Exception as e:                                 # noqa: BLE001 —— 算不出來只少這三段
             print(f"[美股個股卡] {c} 季報算不出來：{type(e).__name__}: {e}")
             fv = None
@@ -686,22 +771,75 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
         except Exception as e:                                 # noqa: BLE001 —— 算不出來只少這一段
             print(f"[美股個股卡] {c} 重點算不出來：{type(e).__name__}: {e}")
         out[c] = x
-    return {"o": list(out), "cal": cal if any("c" in v for v in out.values()) else [], "d": card.get("d"), "s": out}
+    res = {"o": list(out), "cal": cal if any("c" in v for v in out.values()) else [], "d": card.get("d"), "s": out}
+    try:
+        _add_held(res, held, who, earn, fin, intros)
+    except Exception as e:                                     # noqa: BLE001 —— 失敗只少基金與 ETF 拿著的那一批
+        print(f"[美股個股卡] 基金與 ETF 持有的那一批算不出來：{type(e).__name__}: {e}")
+    return res
+
+
+def _add_held(res: dict, held: dict | None, who: dict | None, earn: dict | None, fin: dict | None, intros: dict) -> None:
+    """基金與 ETF 拿著的那一批加進 res（"o"、"s"、"h"）。兩批的日期軸可能差一天（各自抓），不一樣的那一批自己帶 "cal"。"""
+    out, cal, S = res["s"], (held or {}).get("cal") or [], (held or {}).get("s") or {}
+    FS, h = (fin or {}).get("s") or {}, []
+    for c in [*out, *held_order(who, held, out)]:
+        er = (earn or {}).get(c) or {}
+        if c not in out:
+            if c not in FS and not er.get("in") and not ((S[c].get("an") or {}).get("y0")):   # 沒有財報也沒有分析師預估＝ETF，不做卡
+                continue
+            s = S[c]
+            cs = s.get("c") if len(s.get("c") or []) == len(cal) else None
+            ms = s.get("m") if len(s.get("m") or []) == len(cal) else None
+            px, ch = _last_px(cs or [])
+            if px is None:
+                continue
+            nm, what = CPG.us_label(c, {c: who[c].get("n")})
+            x = {"nm": nm, "en": str(who[c].get("n") or ""), "what": what, "hd": 1, "st": who_html(who[c], True), "why": "",
+                 "co": co_html(c, intros.get(c.upper(), "")), "px": px, "ch": None if ch is None else round(ch, 2), "pd": s.get("at") or held.get("d"),
+                 "an": _an(s.get("an")), "an_at": s.get("an_at"), "ent": None, "out": None, "c": cs, "m": ms}
+            if len(s.get("v") or []) == len(cal):
+                x["v"] = s["v"]
+            x.update({k: s[k] for k in ("spl", "wk", "hi") if s.get(k)})
+            if cal != res["cal"]:
+                x["cal"] = cal
+            try:
+                x["fin"] = fin_view(FS.get(c), s, cal, px, s.get("an"), fin or {}, er, c)
+            except Exception as e:                             # noqa: BLE001
+                print(f"[美股個股卡] {c} 季報算不出來：{type(e).__name__}: {e}")
+            ch_ = chips(s.get("an"))
+            if ch_:
+                x["chip"] = ch_
+            x = {k: v for k, v in x.items() if v is not None}
+            x["sx"] = sx_check((x.get("fin") or {}).get("g"), {**s, "c": cs or [], "m": ms or []}, cal, None)
+            x["sum"] = sum_html(x)
+            out[c] = x
+            res["o"].append(c)
+        n = len(who_lines((who or {}).get(c)))
+        if n:
+            x, g = out[c], ((out[c].get("fin") or {}).get("g") or [None])[-1]
+            rev = er.get("rev_yoy") if er.get("in") else (round(g[3] * 100, 1) if g and g[3] is not None else None)
+            h.append([c, x["nm"], x["what"], x["px"], x.get("ch"), rev, er.get("ni_yoy") if er.get("ni_yoy") is not None else er.get("ni_txt"), n])
+    if h:
+        res["h"] = sorted(h, key=lambda r: -r[7])              # 穩定排序：同樣幾檔拿著的照比重
+    res["nm"] = {c: out[c]["nm"] for c in res["o"] if c not in {r[0] for r in h}}       # 查公司要的名稱（不在 h 裡的）
 
 
 JS = r"""
 /* ---------- 美股個股卡（uscardpage.py；docs/lab_cfg_v2_plan.md 第 3.3 節）：配置頁美股列點了打開，網址 #us=代號。
    配置、為什麼選它、公司三段是 Python 組好的；走勢、分析師兩段在這裡畫。用同一個右側面板（#dv；電腦右側、手機全螢幕）。 ---------- */
 const UCD=(((D.pick||{}).us||{}).uc)||((CFG.us||{}).uc)||null;
-/* 每一檔的卡片資料另存 x9uc.json（page.uc_split；2026-11-11 個股頁優化 D 段）：頁面只留順序 o、日期 cal、版本 v，開第一張美股個股卡才下載。
-   舊頁面或交易計畫那一份還內嵌 s 的，照舊直接用。 */
-let UCST=UCD&&UCD.s?'ok':'idle',UCP=null;
-function ucLoad(){if(UCP)return UCP;UCST='loading';
-  UCP=fetch('x9uc.json?v='+encodeURIComponent(UCD.v||'')).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-    .then(j=>{UCD.s=j.s||{};UCST='ok';return UCD.s;},e=>{UCST='err';UCP=null;throw e;});
-  return UCP;}
+/* 每一檔的卡片資料分十六份 x9uc-{0..f}.json（page.uc_split；和台股走勢 x9s-* 同一個分法 serK）：頁面只留順序 o、日期 cal、版本 v、
+   基金與 ETF 拿著的那張表 h，開哪一檔才下載那一份。舊頁面或交易計畫那一份還內嵌 s 的，照舊直接用。 */
+const UCFULL=!!(UCD&&UCD.s),UCSH={};
+function ucSt(c){return (UCSH[serK(c)]||{}).st||'idle';}
+function ucLoad(c){const k=serK(c);if(UCSH[k]&&UCSH[k].st!=='err')return UCSH[k].p;const z=UCSH[k]={st:'loading'};
+  return z.p=fetch(`x9uc-${k}.json?v=`+encodeURIComponent(UCD.v||'')).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(j=>{UCD.s=Object.assign(UCD.s||{},j.s||{});z.st='ok';},e=>{z.st='err';throw e;});}
 function ucOn(){return !!(UCD&&(UCD.o||[]).length);}
-function ucHas(c){return ucOn()&&(UCD.s?!!UCD.s[c]:(UCD.o||[]).includes(c));}
+function ucGet(c){return ((UCD||{}).s||{})[c];}
+function ucHas(c){return ucOn()&&(UCFULL?!!ucGet(c):(UCD.o||[]).includes(c));}
+function ucCal(S){return S.cal||UCD.cal||[];}
 function ucOpen(c){if(!ucHas(c))return false;if(!$('#dv').hidden&&/^#us=/.test(location.hash)){history.replaceState(null,'','#us='+encodeURIComponent(c));ucRender(c);return true;}
   PUSHED=true;location.hash='us='+encodeURIComponent(c);return true;}
 function ucCur(){return decodeURIComponent((location.hash.match(/^#us=(.+)$/)||[])[1]||'');}
@@ -710,17 +848,19 @@ function ucMd(d){return d?`${+d.slice(5,7)}/${+d.slice(8,10)}`:'—';}
 function ucPx(x){return x==null?'—':x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function ucWait(c){const dv=$('#dv'),pane=isPane();dv.classList.toggle('pane',pane);document.body.classList.toggle('pane',pane);dv.hidden=false;lockBody(!pane);
   $('#dvin').innerHTML=`<div class=dvh><div class=dvt><div class=ttl><b>${esc(c)}</b></div><a class=x id=x title="關閉（Esc）">×</a></div></div>`+
-    `<section class=csec><div class=ld>${UCST==='err'?'個股卡資料暫時無法載入　<a id=ucerr>重試</a>':'個股卡載入中…'}</div></section>`;
-  $('#x').onclick=closeStock;const rb=$('#ucerr');if(rb)rb.onclick=()=>{UCST='idle';ucRender(c);};}
+    `<section class=csec><div class=ld>${ucSt(c)==='err'?'個股卡資料暫時無法載入　<a id=ucerr>重試</a>':'個股卡載入中…'}</div></section>`;
+  $('#x').onclick=closeStock;const rb=$('#ucerr');if(rb)rb.onclick=()=>{delete UCSH[serK(c)];ucRender(c);};}
 function ucRender(c,keep){if(!ucOn()){hideStock();return;}
-  if(!UCD.s){ucWait(c);if(UCST!=='err')ucLoad().then(()=>{if(ucCur()===c)ucRender(c,keep);},()=>{if(ucCur()===c)ucWait(c);});return;}
-  const S=UCD.s[c];if(!S){hideStock();return;}
+  if(!ucHas(c)){hideStock();return;}
+  if(!ucGet(c)&&ucSt(c)!=='ok'){ucWait(c);if(ucSt(c)!=='err')ucLoad(c).then(()=>{if(ucCur()===c)ucRender(c,keep);},()=>{if(ucCur()===c)ucWait(c);});return;}
+  const S=ucGet(c);if(!S){hideStock();return;}
   const dv=$('#dv'),pane=isPane(),st0=keep?dv.scrollTop:0;
   dv.classList.toggle('pane',pane);document.body.classList.toggle('pane',pane);dv.hidden=false;lockBody(!pane);
   const o=UCD.o||[],i=o.indexOf(c),pv=i>0,nx=i>=0&&i<o.length-1;
   /* 台美同一組頁籤、同一個順序（docs/lab_stock_page_plan.md 第 4.1 節；台股個股卡 page.renderStock）：策略 → 重點 → 走勢 → 為什麼選它（＋飆股體質檢查）→
      成長 → 獲利 → 估值 → 同產業 → 籌碼 → 分析師 → 公司 */
   const secs=[['uc-st','策略'],...(S.sum?[['uc-sum','重點']]:[]),['uc-px','走勢'],['uc-why','為什麼選它'],['uc-gr','成長'],['uc-pf','獲利'],['uc-val','估值'],['uc-ind','同產業'],['uc-ch','籌碼'],['uc-an','分析師'],['uc-co','公司']];
+  if(S.hd)secs.forEach(x=>{if(x[0]==='uc-st')x[1]='誰持有';if(x[0]==='uc-why')x[1]='體質檢查';});   /* 基金與 ETF 拿著的（不在選股名單上） */
   const sub=[`${i+1}／${o.length}`,c].concat(S.what?[S.what]:[]);
   let h=`<div class=dvh><div class=dvt><a class="nv${pv?'':' off'}" id=pv title="上一檔（←）">‹</a>`+
    `<div class=ttl><b>${esc(S.nm)}</b><span class=cd>${sub.map(esc).join(' · ')}</span></div>`+
@@ -745,7 +885,7 @@ function ucDay(d){return Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10));
 function ucIso(t){return new Date(t).toISOString().slice(0,10);}
 function ucMon(d){const t=ucDay(d);return ucIso(t-((new Date(t).getUTCDay()+6)%7)*864e5);}
 function ucDt(d){return d?`${d.slice(0,4)}/${+d.slice(5,7)}/${+d.slice(8,10)}`:'—';}
-function ucSeries(S,rg){const cal=UCD.cal||[],R=UCRGS.find(x=>x[0]===rg)||UCRGS[1],last=cal[cal.length-1]||'',st=last?ucIso(ucDay(last)-R[2]*864e5):'';
+function ucSeries(S,rg){const cal=ucCal(S),R=UCRGS.find(x=>x[0]===rg)||UCRGS[1],last=cal[cal.length-1]||'',st=last?ucIso(ucDay(last)-R[2]*864e5):'';
   const P={d:[],c:[],m:[],v:[],wk:R[2]>365};
   if(!P.wk){cal.forEach((d,i)=>{if(d<=st||S.c[i]==null)return;P.d.push(d);P.c.push(S.c[i]);P.m.push(S.m?S.m[i]:null);P.v.push(S.v?S.v[i]:null);});return P;}
   const W=new Map();(S.wk||[]).forEach(w=>W.set(ucMon(w[0]),[w[0],w[1],w[2]]));
@@ -757,7 +897,7 @@ function ucIdx(P,d){if(!d)return -1;if(P.wk){const k=ucMon(d);return P.d.findInd
 function ucPxSec(c,S){if(!S.c)return `<h3>走勢</h3><p class=st>走勢資料還沒有（每天美股收盤後更新）。</p>`;
   const lw=!!S.wk;if(!lw&&(UCRG==='3y'||UCRG==='5y'))UCRG='1y';
   const bt=UCRGS.map(([k,t])=>`<button type=button data-ucrg=${k} class="${k===UCRG?'on':''}"${!lw&&(k==='3y'||k==='5y')?' disabled title="更早的走勢還沒有（每天美股收盤後更新）"':''}>${t}</button>`).join('');
-  return `<h3>走勢<span class=sub>${ucMd((UCD.cal||[]).slice(-1)[0])} 收盤</span></h3><div class=ucrg role=group aria-label="期間">${bt}</div><div class=ucw id=ucw></div><div id=uclg></div>`;}
+  return `<h3>走勢<span class=sub>${ucMd(ucCal(S).slice(-1)[0])} 收盤</span></h3><div class=ucrg role=group aria-label="期間">${bt}</div><div class=ucw id=ucw></div><div id=uclg></div>`;}
 function ucDraw(S){const w=$('#ucw');if(!w||!S.c)return;const W=Math.max(280,Math.floor($('#dvin').clientWidth-32));
   const P=ucSeries(S,UCRG);if(!P.d.length){w.innerHTML='<p class=st>這段期間沒有股價。</p>';$('#uclg').innerHTML='';return;}
   w.innerHTML=ucSvg(S,P,W)+'<div class=uctip id=uctip hidden></div>';
@@ -810,23 +950,25 @@ function ucWd(){const w=Math.max(260,Math.floor($('#dvin').clientWidth-32));retu
 function ucYi(v){return v==null?'—':f(v,v>=100?0:v>=10?1:2)+' 億';}
 function ucPc(v,d=1){return v==null?'—':f(v*100,d)+'%';}
 function ucYoY(v){return v==null?'':`年增 ${pctT(v*100,0)}`;}
-function ucFinNo(t){return `<h3>${t}</h3><p class=st>季報還沒有（每週六更新）。</p>`;}
-function ucFinSub(F){return `SEC 季報・最新一季到 ${ucDt(F.src.end)}（${ucMd(F.src.fd)} 公布）`;}
-function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長');
+function ucFinNo(t,S){return `<h3>${t}</h3><p class=st>${S&&S.hd?'還沒有這家公司的季報（剛上市，或不在美國申報季報的外國公司）。':'季報還沒有（每週六更新）。'}</p>`;}
+function ucFinSub(F){return `${F.src.y?'Yahoo Finance':'SEC 季報'}・最新一季到 ${ucDt(F.src.end)}（${ucMd(F.src.fd)} 公布）`;}
+function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1];
   const r4=g.length>=8?[g.slice(-4),g.slice(-8,-4)].map(a=>a.every(r=>r[2]!=null)?a.reduce((t,r)=>t+r[2],0):null):[null,null];
   let h=`<h3>成長<span class=sub>${esc(ucFinSub(F))}</span></h3><div class="kpis kps k3">`+
     kp('最新一季營收','',ucYi(l[2]),ucYoY(l[3]),cls(l[3]))+kp('最新一季 EPS','',l[7]==null?'—':f(l[7],2),ucYoY(l[8]),cls(l[8]))+
-    kp('近四季營收','',ucYi(r4[0]),r4[0]!=null&&r4[1]?`比前四季 ${pctT((r4[0]/r4[1]-1)*100,0)}`:'',r4[0]!=null&&r4[1]?cls(r4[0]-r4[1]):'')+`</div><div class=cgrid style="margin-top:10px">`;
+    kp('近四季營收','',ucYi(r4[0]),r4[0]!=null&&r4[1]?`比前四季 ${pctT((r4[0]/r4[1]-1)*100,0)}`:'',r4[0]!=null&&r4[1]?cls(r4[0]-r4[1]):'')+`</div>`;
+  if(g.length<2)return h+`<p class=note>這家公司不在美國申報季報，只有最近一季。</p>`;
+  h+=`<div class=cgrid style="margin-top:10px">`;
   h+=`<div class=cbox><h4>季營收（億美元）・年增</h4>${svgBars(g.map(r=>r[2]),L,{W:w2,H:120,col:()=>'#8fa6c8',fmt:v=>f(v,v>=100?0:1),al:'季營收'})}`+
     `${svgLines([{v:g.map(r=>r[3]==null?null:r[3]*100),c:'#2563c9',n:'營收年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#2563c9','營收年增（比去年同一季）']])}</div>`;
   h+=`<div class=cbox><h4>單季 EPS（美元）・年增</h4>${svgBars(g.map(r=>r[7]),L,{W:w2,H:120,fmt:v=>f(v,2),al:'單季 EPS'})}`+
     `${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div></div>`;
   h+=`<details class=mr><summary>近 ${g.length} 季明細</summary><div class=tw><table class=qt><thead><tr><th>季底</th><th>營收（億美元）</th><th>年增</th><th>毛利率</th><th>營益率</th><th>淨利率</th><th>EPS</th><th>EPS 年增</th></tr></thead><tbody>`+
     g.slice().reverse().map(r=>`<tr><td>${ucDt(r[0])}</td><td>${r[2]==null?'—':f(r[2],r[2]>=100?0:2)}</td><td>${r[3]==null?'—':pctT(r[3]*100,1)}</td><td>${ucPc(r[4])}</td><td>${ucPc(r[5])}</td><td>${ucPc(r[6])}</td><td>${r[7]==null?'—':f(r[7],2)}</td><td>${r[8]==null?'—':pctT(r[8]*100,0)}</td></tr>`).join('')+
-    `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。</p>`;
+    `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。${F.src.ads?`在美國掛牌的一股等於 ${F.src.ads} 股普通股，EPS 已經換算好。`:''}</p>`;
   return h;}
-function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利');
+function ucPf(S){const F=S.fin;if(!F||F.g.length<2)return ucFinNo('獲利',S);
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],lr=[...g].reverse().find(r=>r[9]!=null);
   const ms=[[4,'#a16207','毛利率'],[5,'#2563c9','營益率'],[6,'#d33a34','淨利率']].filter(([k])=>g.some(r=>r[k]!=null));
   let h=`<h3>獲利<span class=sub>三率與近四季 ROE</span></h3><div class="kpis kps${ms.length===3?' k4':''}">`+
@@ -836,13 +978,16 @@ function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利');
   if(!g.some(r=>r[4]!=null))h+=`<p class=note>這家公司的季報沒有列毛利。</p>`;
   if(lr&&lr[9]>1)h+=`<p class=note>ROE 很高是因為股東權益很小（多半是公司一直買回自己的股票）。</p>`;
   return h;}
-function ucVal(S){const F=S.fin;if(!F)return ucFinNo('估值');const V=F.v||{},px=S.px;let h=`<h3>估值<span class=sub>和自己近 5 年比</span></h3>`;
-  h+=`<div class="kpis kps k4">`+kp('本益比','',V.pe==null?'—':f(V.pe,1)+' 倍',V.ttm!=null?`近四季 EPS ${f(V.ttm,2)}`:'')+
+function ucVal(S){const F=S.fin;if(!F)return ucFinNo('估值',S);const V=F.v||{},px=S.px;let h=`<h3>估值<span class=sub>和自己近 5 年比</span></h3>`;
+  h+=`<div class="kpis kps k4">`+kp('本益比','',V.pe==null?'—':V.pe>300?'300 倍以上':f(V.pe,1)+' 倍',V.ttm!=null?`近四季 EPS ${f(V.ttm,2)}`:'')+
     kp('淨值比','',V.pb==null?'—':f(V.pb,1)+' 倍',V.bvps!=null?`每股淨值 ${f(V.bvps,2)}`:'')+
     kp('殖利率','',V.ndiv?ucPc(V.yld,2):'沒有配息',V.ndiv?`近 12 個月 ${f(V.div12,2)} 美元`:'近 12 個月')+
     kp('市值','',V.cap==null?'—':f(V.cap,V.cap>=100?0:1)+' 億美元','')+`</div>`;
   const ph=V.peh;
-  if(V.ttm!=null&&V.ttm<=0)h+=`<p class=ucl>近四季 EPS 是虧損，本益比不適用。</p>`;
+  if(V.loss||V.ttm!=null&&V.ttm<=0)h+=`<p class=ucl>近四季 EPS 是虧損，本益比不適用。</p>`;
+  else if(V.pe>300)h+=`<p class=ucl>近四季賺得很少，本益比太高、沒有參考價值。</p>`;
+  else if(V.pen)h+=`<p class=st>申報裡近四季的 EPS 不齊（分好幾種股票的公司常這樣），本益比改用市值 ÷ 近四季淨利算；沒有和自己的過去比。</p>`;
+  else if(V.pe==null)h+=`<p class=st>近四季的獲利不齊，算不出本益比。</p>`;
   else if(ph&&V.pe!=null){const tt=V.ttm,a=ph.p20*tt,b=ph.p80*tt,m=ph.p50*tt,lo=Math.min(a,px)*0.85,hi=Math.max(b,px)*1.1,pos=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100));
     h+=`<div class=colead style="margin-top:10px">本益比 ${f(V.pe,1)} 倍，比自己近 5 年 ${ph.pct}% 的日子高${ph.pct>=80?'（偏貴）':ph.pct<=20?'（偏便宜）':''}。</div>`+
       `<div class=vband><div class=bg></div><div class=bd style="left:${pos(a)}%;width:${Math.max(1,pos(b)-pos(a))}%"></div><div class=md style="left:${pos(m)}%"></div><div class=now style="left:${pos(px)}%" title="現價 ${ucPx(px)}"></div></div>`+
@@ -853,7 +998,7 @@ function ucVal(S){const F=S.fin;if(!F)return ucFinNo('估值');const V=F.v||{},p
   else if(V.pe!=null)h+=`<p class=st>本益比和自己的過去比，要至少兩年有獲利的資料。</p>`;
   if(V.pbh&&V.pb!=null)h+=`<p class=ucl>淨值比 ${f(V.pb,1)} 倍，比自己近 5 年 ${V.pbh.pct}% 的日子高（中間 ${f(V.pbh.p50,1)} 倍）。</p>`;
   if(V.fpe!=null)h+=`<p class=ucl>用分析師${V.fend&&+V.fend.slice(5,7)!==12?`到 ${+V.fend.slice(0,4)} 年 ${+V.fend.slice(5,7)} 月的年度`:V.fend?`${+V.fend.slice(0,4)} 年`:'今年'}的 EPS 預估算：本益比 ${f(V.fpe,1)} 倍。</p>`;
-  const dy=(V.dy||[]).slice(-6),cy=(UCD.cal||[]).slice(-1)[0];if(dy.some(x=>x[1]>0))h+=`<p class=st>每年配息（美元／股）：${dy.map(([y,v])=>`${y}${cy&&y===cy.slice(0,4)&&V.dym<12?`（到 ${V.dym} 月）`:''} <b>${f(v,2)}</b>`).join('　')}</p>`;
+  const dy=(V.dy||[]).slice(-6),cy=ucCal(S).slice(-1)[0];if(dy.some(x=>x[1]>0))h+=`<p class=st>每年配息（美元／股）：${dy.map(([y,v])=>`${y}${cy&&y===cy.slice(0,4)&&V.dym<12?`（到 ${V.dym} 月）`:''} <b>${f(v,2)}</b>`).join('　')}</p>`;
   if(V.short)h+=`<p class=note>更早的股價還沒有（每天美股收盤後更新），本益比先只和近一年比。</p>`;
   return h;}
 /* 飆股檢查＋技術面（uscardpage.sx_check 算好的）、同產業（usfin.peers）、籌碼（Yahoo：做空、持股、內部人） */
@@ -922,11 +1067,21 @@ function ucAn(c,S){const A=S.an,src=`https://finance.yahoo.com/quote/${encodeURI
       return `<li>${ucMd(r[0])} ${esc(r[1])}：${AC[r[2]]||esc(r[2])} ${g}${tp}</li>`;}).join('')+`</ul>`);}
   const eh=A.eh||[];if(eh.length)L.push(`<p class=ucl>近 ${eh.length} 季 EPS：實際和預估<span class=st>（公司調整後的 EPS，和成長段的 SEC 數字算法不同）</span></p><div class=tw><table class="qt ucqt"><thead><tr><th>季底</th><th>實際</th><th>預估</th><th>超出</th></tr></thead><tbody>`+
     eh.slice().reverse().map(r=>`<tr><td>${ucDt(r[0])}</td><td>${r[1]==null?'—':f(r[1],2)}</td><td>${r[2]==null?'—':f(r[2],2)}</td><td>${r[1]!=null&&r[2]?sgn((r[1]-r[2])/Math.abs(r[2])*100,0,'%'):'—'}</td></tr>`).join('')+`</tbody></table></div>`);
-  const ed=A.ed||[],last=(UCD.cal||[]).slice(-1)[0]||'';
+  const ed=A.ed||[],last=ucCal(S).slice(-1)[0]||'';
   if(ed.length){const d0=ed[0],d1=ed[ed.length-1];
     if(d1<=last)L.push(`<p class=ucl>上次財報 ${mdw(d1)}（下次的日期還沒公布）</p>`);
     else L.push(`<p class=ucl>下次財報 <b>${ed.length>1?`${ucMd(d0)}～${ucMd(d1)}`:mdw(d0)}</b>${A.ede?'（公司還沒公布，Yahoo 估的日期）':''}</p>`);}
   return `<h3>分析師<span class=sub><a href="${src}" target=_blank rel=noopener>Yahoo Finance</a>${S.an_at?`・${ucMd(S.an_at)} 收盤後`:''}</span></h3>${L.join('')||'<p class=st>沒有分析師的預估。</p>'}`;}
+/* 選股頁・美股最下面：基金與 ETF 拿著的美股（UCD.h＝[代號, 公司名, 本業, 收盤, 漲跌 %, 營收年增 %, 獲利年增 % 或字, 幾檔拿著]）；查公司也用這一份 */
+let UCHA=false;
+function ucIx(){return ucOn()?(UCD.h||[]).map(r=>[r[0],r[1],'us']).concat((UCD.o||[]).filter(c=>!(UCD.h||[]).some(r=>r[0]===c)).map(c=>[c,(UCD.nm||{})[c]||c,'us'])):[];}
+function ucHeld(){const H=ucOn()?UCD.h||[]:[];if(!H.length)return '';const N=12,p=v=>v==null?'—':typeof v==='string'?esc(v):pctT(v,1);
+  return `<section class=sec id=pk-us-h data-nav="持有的美股"><h2 class=cfh>基金與 ETF 拿著的美股<span class=sub>${H.length} 家・點公司看個股卡</span></h2>`+
+    `<div class=tw><table class="qt uchd"><thead><tr><th class=l>公司</th><th>收盤</th><th>營收年增</th><th>獲利年增</th><th>幾檔拿著</th></tr></thead><tbody>`+
+    H.map((r,i)=>`<tr${i>=N&&!UCHA?' hidden':''}><td class=l><a href="#us=${encodeURIComponent(r[0])}" data-us="${esc(r[0])}"><b>${esc(r[1])}</b></a> <span class=cd>${esc(r[0])}</span>${r[2]?`<span class=st>${esc(r[2])}</span>`:''}</td><td>${ucPx(r[3])}<span class=st>${r[4]==null?'':pctT(r[4],2)}</span></td><td>${p(r[5])}</td><td>${p(r[6])}</td><td>${r[7]}</td></tr>`).join('')+
+    `</tbody></table></div>${H.length>N&&!UCHA?`<a class=sxall id=ucha>顯示全部 ${H.length} 家</a>`:''}`+
+    `<p class=note>復華基金月報的前十大與復華 ETF 每天公布的持股；營收、獲利＝最近一季比去年同一季。只是持股資料，不是要買的名單。</p></section>`;}
+function ucHeldOn(){const a=$('#ucha');if(a)a.onclick=()=>{UCHA=true;$$('#pk-us-h tr[hidden]').forEach(t=>{t.hidden=false;});a.remove();};}
 /* 配置頁美股列、名單、接下來的買賣裡的股票名：點了開卡片（data-us） */
 document.addEventListener('click',e=>{if(e.defaultPrevented)return;const a=e.target.closest&&e.target.closest('[data-us]');if(!a||!ucOn())return;
   if(ucOpen(a.dataset.us))e.preventDefault();});
@@ -957,6 +1112,8 @@ CSS = r"""
 .qt.ucpeer th span{display:block;font-weight:400;color:var(--mut);font-size:11px}
 .qt.ucpeer td.l .st{display:block;font-size:11.5px;white-space:normal;max-width:15em}
 .qt tr.ucme td{background:var(--hlcol)}
+.qt.uchd td .st{display:block;font-size:11.5px;white-space:normal}.qt.uchd td.l .st{max-width:24em}
+@media (max-width:560px){.qt.uchd td,.qt.uchd th{padding:6px 4px;font-size:12.5px}.qt.uchd td.l .st{max-width:11em}}
 @media (max-width:640px){.csec.uc .kps.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .qt.uctx .ucmb{display:none}
 @media (max-width:560px){.qt.ucpeer td,.qt.ucpeer th{padding:5px 4px;font-size:12px}.qt.ucpeer td.l .st{max-width:9em}

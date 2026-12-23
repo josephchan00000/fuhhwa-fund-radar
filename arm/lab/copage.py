@@ -358,10 +358,11 @@ function coAfterStock(c){if(COJ!==c)return;if(!COSEC){COJ=null;return;}const don
 /* ---- 查公司（頂欄）：第一次點才下載代號表 ---- */
 (function(){const q=$('#coq'),dd=$('#coqd');if(!q)return;let hits=[],sel=0;
   function show(){const s=q.value.trim();if(!s||!COIX){dd.hidden=true;return;}const sl=s.toLowerCase();
-    hits=COIX.filter(x=>x[0].startsWith(s)||String(x[1]).toLowerCase().includes(sl)).slice(0,8);sel=0;
-    dd.innerHTML=hits.length?hits.map((x,i)=>`<a data-c="${esc(x[0])}" class="${i===0?'on':''}"><b>${esc(x[1])}</b><span class=cd>${esc(x[0])} · ${x[2]==='tp'?'上櫃':'上市'}</span></a>`).join(''):'<a>查無此公司</a>';
+    const US=(typeof ucIx==='function'?ucIx():[]).filter(x=>x[0].toLowerCase().startsWith(sl)||String(x[1]).toLowerCase().includes(sl));
+    hits=[...US.filter(x=>x[0].toLowerCase()===sl),...COIX.filter(x=>x[0].startsWith(s)||String(x[1]).toLowerCase().includes(sl)),...US.filter(x=>x[0].toLowerCase()!==sl)].slice(0,8);sel=0;
+    dd.innerHTML=hits.length?hits.map((x,i)=>`<a data-c="${esc(x[0])}" class="${i===0?'on':''}"><b>${esc(x[1])}</b><span class=cd>${esc(x[0])} · ${x[2]==='us'?'美股':x[2]==='tp'?'上櫃':'上市'}</span></a>`).join(''):'<a>查無此公司</a>';
     dd.hidden=false;$$('#coqd a[data-c]').forEach(a=>a.onmousedown=e=>{e.preventDefault();pick(a.dataset.c);});}
-  function pick(c){dd.hidden=true;q.value='';q.blur();openCo(c);}
+  function pick(c){dd.hidden=true;q.value='';q.blur();if(typeof ucHas==='function'&&ucHas(c)&&ucOpen(c))return;openCo(c);}
   q.addEventListener('focus',()=>{coIdx().then(show,()=>{dd.innerHTML='<a>代號表暫時無法載入</a>';dd.hidden=false;});mtLoad().catch(()=>{});});
   q.addEventListener('input',show);q.addEventListener('blur',()=>setTimeout(()=>dd.hidden=true,150));
   q.addEventListener('keydown',e=>{if(dd.hidden||!hits.length)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:hits.length-1))%hits.length;$$('#coqd a').forEach((a,i)=>a.classList.toggle('on',i===sel));}

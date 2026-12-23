@@ -16,7 +16,11 @@ data/lab/ussx_gics.json：{"d": 抓的日期, "s": {代號: [指數（500／400�
 
 data/lab/ussx_fin.json：
   {"ver", "made": 台北日期, "sec": 資料分支 SEC 財報抓的日期, "scr": 市值算到哪天（篩選器推到最近收盤）, "gics": GICS 的日期, "codes": [這一批], "names": {代號: 公司名},
-   "s": {代號: {"q": [[季底, 營收公布日, 營收, 毛利, 營業利益, 淨利, EPS, 股東權益]]（金額單位百萬美元；沒有＝null；依季底排）,
+   "s": {代號: {"q": [[季底, 公布日, 營收, 毛利, 營業利益, 淨利, EPS, 股東權益, 去年同季營收, 去年同季淨利, 去年同季 EPS]]
+                     （金額單位百萬美元；沒有＝null；依季底排；去年同季＝那一季自己的財報裡寫的，VER 3）,
+               "sd": EPS 換算到哪一天的股數（分割）,
+               "cap": [市值（億美元，篩選器）, 哪天]（只有申報封面沒有合計股數的公司：Alphabet、波克夏這種好幾種股票的）,
+               "ads": 一股存託憑證等於幾股（ADS 表；q 的 EPS 已經換算成一股存託憑證的）,
                "sh": [[日期, 公布日, 流通股數（百萬股）]],
                "peer": {"ind": GICS 細產業, "sec": GICS 大類, "n": 同細產業的家數（S&P 1500 裡）, "rk": 這一檔的市值名次,
                         "rows": [[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌]]}}}}
@@ -33,7 +37,11 @@ from . import ussxspec as X
 ROOT = Path(__file__).resolve().parents[2]
 FIN = ROOT / "data" / "lab" / "ussx_fin.json"
 GICS = ROOT / "data" / "lab" / "ussx_gics.json"
-VER = 2
+VER = 3
+EPS = "EarningsPerShareDiluted"
+ADS = {"ONC": 13}      # 美國掛牌的一股（存託憑證）等於幾股普通股；申報的每股獲利、股數是普通股的
+CAP_TOL = 1.3          # 股數 × 收盤和篩選器的市值差幾倍以上＝股數不能用（好幾種股票、存託憑證）
+FRESH_D = 200         # 最近一季的季底超過幾天前＝停住的，不當最近一季（年報最晚的公司季底後約 120 天公布下一季以前最舊約 180 天）
 WIKI = {"500": "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
         "400": "https://en.wikipedia.org/wiki/List_of_S%26P_400_companies",
         "600": "https://en.wikipedia.org/wiki/List_of_S%26P_600_companies"}
@@ -48,37 +56,99 @@ def _m(v) -> float | None:
     return None if v is None else round(float(v) / 1e6, 3)
 
 
-def summary(doc: dict) -> dict | None:
-    """一家公司的 secfin 存檔 → {"q": [...], "sh": [...]}（見檔頭）；沒有任何一季的營收＝None。"""
+def real_split(r: float) -> bool:
+    """Yahoo 的「分割」是不是真的分割（2:1、3:2、1:10…）；分拆子公司也會記成 1.046、1.973 這種倍數，那不改股數。"""
+    if not r or r <= 0:
+        return False
+    x = r if r >= 1 else 1 / r
+    return x > 1.05 and any(abs(x * k - round(x * k)) < 1e-6 for k in (1, 2, 3, 4, 5))
+
+
+def split_after(spl: list | None, fd: str, to: str = "9999") -> float:
+    """fd 之後（到 to 為止）的分割倍數：之後的股價都已經換算成分割後，那天公布的 EPS、股數要跟著換算。"""
+    f = 1.0
+    for d, r in spl or []:
+        if fd < d <= to and real_split(r):
+            f *= float(r)
+    return f
+
+
+def _q4_eps(q: list, derived: set) -> None:
+    """減出來的第四季 EPS（全年 − 前三季）在股數大變的那一年不對（CHYM 2025 年上市：那一季虧錢、減出來卻是 +0.83）：
+    和「淨利 ÷ 前後一季的股數」差太多（0.05 元、25%）就改用後者。q＝summary 的列，原地改；derived＝第四季是減出來的季底。"""
+    for i, r in enumerate(q):
+        if r[0] not in derived or r[6] is None or r[5] is None:
+            continue
+        sh = [x[5] / x[6] for x in (q[i - 1] if i else None, q[i + 1] if i + 1 < len(q) else None) if x and x[5] and x[6] and x[5] / x[6] > 0]
+        if sh:
+            est = r[5] / (sum(sh) / len(sh))
+            if abs(r[6] - est) > max(0.05, 0.25 * abs(est)):
+                r[6] = round(est, 4)
+
+
+def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict | None:
+    """一家公司的 secfin 存檔 → {"q": [...], "sh": [...], "sd"}（見檔頭）；營收、淨利、EPS 都沒有＝None。
+    spl＝這家的分割（日線的）、day＝日線最後一天：EPS 先換算成 day 那天的股數再算單季——分割那一年的第四季＝全年（分割後）− 前三季（分割前），
+    不換算會是錯的（ANET 2024 第四季算成 −4.18）。day 存在 "sd"，之後再有分割頁面自己接著換算。
+    公司申報時把 EPS 寫成一千倍的（BE 2025 第三季寫 −100，應為 −0.10；和自己其他季差一百倍以上）改回來。"""
+    from . import earnusdata as ED
     from . import ussxfeat as F
-    Q = F.sec_quarters((doc or {}).get("f") or {})
+    f = dict((doc or {}).get("f") or {})
+    if spl and f.get(EPS):
+        f[EPS] = [[r[0], r[1], r[2] / split_after(spl, r[3], day or "9999"), *r[3:]] for r in f[EPS]]
+    if f.get(EPS):
+        near = (lambda r: sorted(abs(x[2]) for x in f[EPS] if x[2] and abs((_d(x[1]) - _d(r[1])).days) <= 800))
+        md = (lambda v: v[len(v) // 2] if len(v) >= 8 else None)
+        f[EPS] = [[*r[:2], r[2] / 1000, *r[3:]] if abs(r[2]) >= 20 and (m := md(near(r))) and abs(r[2]) > 100 * m else r for r in f[EPS]]
+    Q = F.sec_quarters(f)
     rev = F.first_filed(Q, X.REV_TAGS, X.REV_EXTRA)
-    if not rev:
+    base = {"rev": rev, "ni": Q.get("NetIncomeLoss") or {}, "eps": Q.get(EPS) or {}}
+    ends: dict[str, str] = {}                                  # 季底 → 第一次公布的日子；營收的項目換了名字，淨利、EPS 還有的那幾季也要列
+    for d in base.values():
+        for e, (_, fd) in d.items():
+            k = next((x for x in ends if abs((_d(x) - _d(e)).days) <= X.SEC_TOL_D), e)
+            ends[k] = min(ends.get(k, fd), fd)
+    if not ends:
         return None
     cost = F.first_filed(Q, X.COST_TAGS)
     gp = dict(Q.get("GrossProfit") or {})
     for e, (r, fd) in rev.items():
         if e not in gp and e in cost:
             gp[e] = (r - cost[e][0], max(fd, cost[e][1]))
-    M = {k: d for k, d in (("gp", gp), ("oi", Q.get("OperatingIncomeLoss") or {}), ("ni", Q.get("NetIncomeLoss") or {}),
-                           ("eps", Q.get("EarningsPerShareDiluted") or {}), ("eq", Q.get("StockholdersEquity") or {}))}
+    M = {"rev": rev, "gp": gp, "oi": Q.get("OperatingIncomeLoss") or {}, "ni": base["ni"], "eps": base["eps"], "eq": Q.get("StockholdersEquity") or {}}
     K = {k: F._ko(d) for k, d in M.items()}
+    own = {t: ED._own(f[t]) for t in (*X.REV_TAGS, "NetIncomeLoss", EPS) if f.get(t)}
 
     def val(k: str, e: str):
         d = M[k]
         if e in d:
             return d[e][0]
-        from datetime import date
-        kk = F._near_o(K[k], date.fromisoformat(e).toordinal(), X.SEC_TOL_D)
+        kk = F._near_o(K[k], _d(e).toordinal(), X.SEC_TOL_D)
         return d[kk][0] if kk is not None else None
 
+    def ly(tags, e: str, v):
+        """去年同季：那一季自己的財報裡寫的（公司重編過的話，這一季和去年同季要用同一個口徑比）。數字對得上那一季的才用。"""
+        for t in tags if v is not None else ():
+            for e1, (v1, l1) in (own.get(t) or {}).items():
+                if l1 is not None and abs((_d(e1) - _d(e)).days) <= X.SEC_TOL_D and abs(v1 - v) <= 1e-6 * max(1.0, abs(v)):
+                    return l1
+        return None
+
     q = []
-    for e in sorted(rev)[-NQ:]:
-        eps = val("eps", e)
-        q.append([e, rev[e][1], _m(rev[e][0]), _m(val("gp", e)), _m(val("oi", e)), _m(val("ni", e)),
-                  None if eps is None else round(float(eps), 4), _m(val("eq", e))])
+    for e in sorted(ends)[-NQ:]:
+        r, n, eps = val("rev", e), val("ni", e), val("eps", e)
+        p = ly((EPS,), e, eps)
+        q.append([e, ends[e], _m(r), _m(val("gp", e)), _m(val("oi", e)), _m(n), None if eps is None else round(float(eps), 4), _m(val("eq", e)),
+                  _m(ly(X.REV_TAGS, e, r)), _m(ly(("NetIncomeLoss",), e, n)), None if p is None else round(float(p), 4)])
+    one = {r[1] for r in f.get(EPS) or [] if r[0] and X.SEC_Q_DAYS[0] <= (_d(r[1]) - _d(r[0])).days <= X.SEC_Q_DAYS[1]}
+    _q4_eps(q, {r[0] for r in q} - one)
     sh = sorted([e, fd, _m(v)] for e, (v, fd) in (Q.get("EntityCommonStockSharesOutstanding") or {}).items() if v)
-    return {"q": q, "sh": sh[-NQ:]}
+    return {"q": q, "sh": sh[-NQ:], "sd": day or ""}
+
+
+def fresh(q: list | None, day: str) -> bool:
+    """最近一季是不是還算新（季底到 day 不超過 FRESH_D 天）；公司換了申報項目，抓得到的會停在好幾年前，那種不能當成最近一季。"""
+    return bool(q) and (_d(day) - _d(q[-1][0])).days <= FRESH_D
 
 
 # ── 單季數字的共用算法（uscardpage 也用） ─────────────────────────────────────────
@@ -88,9 +158,15 @@ def _d(x: str):
     return date.fromisoformat(x)
 
 
+LY = {2: 8, 5: 9, 6: 10}                                       # 營收、淨利、EPS → 去年同季在第幾欄（VER 3）
+
+
 def yoy(q: list, k: int, i: int, pos_only: bool = True) -> float | None:
-    """第 i 季的第 k 欄比去年同一季（季底差 350～380 天）；去年那一季要是正的。"""
+    """第 i 季的第 k 欄比去年同一季（那一季自己的財報裡寫的去年同季；沒有才找季底差 350～380 天的那一季）；去年那一季要是正的。"""
     e = _d(q[i][0])
+    if k in LY and len(q[i]) > LY[k] and q[i][LY[k]] is not None:
+        a, b = q[i][k], q[i][LY[k]]
+        return None if a is None or b == 0 or (pos_only and b <= 0) else a / b - 1
     for j in range(i - 1, max(-1, i - 7), -1):
         n = (e - _d(q[j][0])).days
         if 350 <= n <= 380:
@@ -132,8 +208,11 @@ def roe(q: list, i: int) -> float | None:
 
 
 def peer_row(code: str, F: dict | None, cap: float | None, px: dict | None) -> list:
-    """同產業比較的一列：[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌]。"""
+    """同產業比較的一列：[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌]。
+    最近一季停在很久以前的（公司換了申報項目）＝財報那幾欄空白，不拿舊的充數。"""
     q = (F or {}).get("q") or []
+    if q and (px or {}).get("d") and not fresh(q, px["d"][-1]):
+        q = []
     i = len(q) - 1
     g = om = r = pe = None
     if q:
@@ -170,6 +249,40 @@ def fresh_caps(scr: dict, day: str | None, keys, px_of) -> tuple[dict, str | Non
         out[k] = list(r[:5]) + [r[5] * cs[-1] / cs[i]] + list(r[6:])
         last = max(last, ds[-1])
     return out, last
+
+
+def scr_day(scr: dict, day: str | None, keys, sec_of, px_of) -> str | None:
+    """篩選器的市值其實是哪一天收盤的：市值 ÷ 申報封面的股數＝股價，看對到最近 8 個交易日的哪一天，取最多家對到的那天。
+    （那斯達克會慢一兩天：2026-12-13 存的是 12/10 收盤，照存檔日往後推會少算一天的漲跌。）對得到的不到 5 家＝照存檔日。"""
+    from collections import Counter
+    n: Counter = Counter()
+    for k in keys:
+        r = scr.get(k) or []
+        sh = ((sec_of(k) or {}).get("sh") or []) if day and len(r) > 5 and r[5] else []
+        p = px_of(k) if sh and fresh([sh[-1]], day) else None
+        if not p or not p.get("d"):
+            continue
+        v = r[5] / (sh[-1][2] * 1e6 * split_after(p.get("spl"), sh[-1][1]))
+        ix = [i for i, d in enumerate(p["d"]) if d <= day][-8:]
+        j = min(ix, key=lambda i: abs(p["c"][i] / v - 1), default=None)
+        if j is not None and abs(p["c"][j] / v - 1) < 0.004:
+            n[p["d"][j]] += 1
+    return n.most_common(1)[0][0] if sum(n.values()) >= 5 else day
+
+
+def share_caps(scr: dict, day: str | None, keys, sec_of, px_of) -> dict:
+    """市值改用「申報封面的股數 × 收盤」（和卡片「估值」同一個算法，同一家公司不會寫出兩個市值）；和篩選器差三成以上的
+    （一股存託憑證等於好幾股、有好幾種股票的公司）、封面沒有新的股數的，照篩選器。"""
+    out = dict(scr)
+    for k in keys:
+        r = scr.get(k) or []
+        sh = ((sec_of(k) or {}).get("sh") or []) if day and len(r) > 5 and r[5] else []
+        p = px_of(k) if sh and fresh([sh[-1]], day) else None
+        if p and p.get("c"):
+            c = p["c"][-1] * sh[-1][2] * 1e6 * split_after(p.get("spl"), sh[-1][1])
+            if 1 / CAP_TOL < c / r[5] < CAP_TOL:
+                out[k] = list(r[:5]) + [c] + list(r[6:])
+    return out
 
 
 def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
@@ -292,20 +405,24 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     from . import secfin as SF
     from . import ussxdata as UD
     memo: dict = {}
+    pxm: dict = {}
+
+    def px_of(k):
+        if k not in pxm:
+            try:
+                pxm[k] = UD.load_px(k)
+            except Exception:                                # noqa: BLE001
+                pxm[k] = None
+        return pxm[k]
 
     def sec_of(k):
         if k not in memo:
             try:
-                memo[k] = summary(SF.load(k))
+                p = px_of(k) or {}
+                memo[k] = summary(SF.load(k), p.get("spl"), (p.get("d") or [None])[-1])
             except Exception:                                # noqa: BLE001 —— 一家讀不到只少那一家
                 memo[k] = None
         return memo[k]
-
-    def px_of(k):
-        try:
-            return UD.load_px(k)
-        except Exception:                                    # noqa: BLE001
-            return None
 
     try:
         scr = UD.load_screen() or {}
@@ -315,15 +432,25 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     gics = G.get("s") or {}
     codes = codes_for(L)
     subs = {gics[c][2] for c in codes if c in gics}
-    scr, day = fresh_caps(scr, (UD.load_meta() or {}).get("screen"), [k for k, v in gics.items() if v[2] in subs], px_of)
+    keys = [k for k, v in gics.items() if v[2] in subs] + [c for c in codes if c not in gics]
+    day = scr_day(scr, (UD.load_meta() or {}).get("screen"), codes, sec_of, px_of)
+    scr, day = fresh_caps(scr, day, keys, px_of)
+    raw, scr = scr, share_caps(scr, day, keys, sec_of, px_of)
     out = {}
     for c in codes:
         x = sec_of(c)
         if x:
             x = dict(x)
+            if c in ADS:
+                x["ads"] = ADS[c]
+                x["q"] = [[None if j in (6, 10) and v is None else round(v * ADS[c], 4) if j in (6, 10) else v for j, v in enumerate(r)] for r in x["q"]]
+                x["sh"] = [[e, fd, round(v / ADS[c], 3)] for e, fd, v in x["sh"]]
             pr = peers(c, gics, scr, sec_of, px_of) if scr and gics else None
             if pr:
                 x["peer"] = pr
+            mc = (scr.get(c) or [None] * 6)[5] if len(scr.get(c) or []) > 5 else None
+            if mc and day and mc == raw[c][5]:                 # 沒有換成「股數 × 收盤」的那幾家
+                x["cap"] = [round(mc / 1e8, 1), day]
             out[c] = x
     if made is None:
         from ..clock import today_tw

@@ -937,7 +937,7 @@ def us_view(data: dict, bundle: dict, today: str | None = None) -> dict:
     uc = None
     try:
         from . import uscardpage as UCP
-        uc = UCP.build(G, qm.get("C") or {}, cash=False, fin=qm.get("F"))
+        uc = UCP.build(G, qm.get("C") or {}, cash=False, fin=qm.get("F"), held=qm.get("H"), who=qm.get("M"), earn=qm.get("E"))
     except Exception as e:                                # noqa: BLE001 —— 卡片算不出來：股票照舊連 Yahoo Finance
         print(f"[選股] 美股個股卡算不出來：{type(e).__name__}: {e}")
     G["uc"] = set((uc or {}).get("s") or ())
@@ -1232,7 +1232,7 @@ function vPick(mk){const P=PICK[mk]||{};let h='';
   else{h+=(P.score||'')+(P.todo||'');
     h+=`<section class="sec" id="pk-${mk}-cal" data-nav="行事曆"><h2 class=cfh>${mk==='tw'?'台股':'美股'}進場行事曆<span class=sub>${P.d?`${pkMd(P.d)} 收盤`:''}${mk==='us'?'・美國當地日期':''}</span></h2>`+
     `<div class=pkcalw><div id="pkcal-${mk}"></div><div class=pkag><h4>接下來</h4><div id="pkag-${mk}"></div></div></div></section>`;
-    h+=(P.cards||'')+(P.lead||'');
+    h+=(P.cards||'')+(P.lead||'')+(mk==='us'&&typeof ucHeld==='function'?ucHeld():'');
     if(P.olist)h+=`<section class=sec id="pk-${mk}-o" data-nav="其他策略"><details class=pkox><summary>其他策略（${(P.ks||[]).filter(x=>!x[3]).length} 條，過去成績比上面普通）</summary><ul class=pkol>${P.olist}</ul>${P.others||''}</details></section>`;}
   $('#main').innerHTML=h+`<footer class=cffoot><a data-go="strat">全部策略</a>・<a data-go="plan" data-pm="${mk}">原本的配置</a>・<a href="x9r.html">研究紀錄</a></footer>`;
   pkCalDraw(mk);if(typeof eqMarkSent==='function')eqMarkSent($('#main'));
@@ -1240,6 +1240,7 @@ function vPick(mk){const P=PICK[mk]||{};let h='';
   const so=$('#main .cfsxo');if(so)so.addEventListener('toggle',()=>{if(!so.open)return;   /* 另一份飆股名單（只看）：打開才組、才畫 */
     if(!so.dataset.done){so.querySelector('.cfsxob').innerHTML=typeof wlCfg==='function'?wlCfg():'';so.dataset.done=1;}spotDraw();});
   $$('#main .pkdet').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)cfSpot();}));
+  if(mk==='us'&&typeof ucHeldOn==='function')ucHeldOn();
   if(mk==='tw')pkBoomDraw();}
 /* ---------- 新飆股卡片（docs/lab_boom_v2_plan.md 第 8 節；docs/lab_pick_arch_plan.md 第一段、第 9 節）：這週名單（8 格、照規則排隊）、
    自己標的觀察／已買（存在這台裝置的瀏覽器 localStorage，不會上傳）、「我的」。資料＝PICK.tw.bx（pickpage.boom_box）。

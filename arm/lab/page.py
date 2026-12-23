@@ -3,7 +3,7 @@
 全頁由內嵌 JSON 在瀏覽器端渲染（表格排序／篩選、個股卡、SVG K 線）。輸出決定性：
 不寫入任何牆鐘時間，資料沒變時位元組相同 → git 無 diff、不產生空 commit。
 個股走勢序列（約占九成體積）另存 dashboard/x9s-{0..f}.json 十六份（照代號分），開個股卡只下載那一檔所在的那一份；
-美股個股卡的資料另存 dashboard/x9uc.json，開第一張美股個股卡才下載（2026-11-11 個股頁優化 D 段，docs/lab_stock_page_plan.md 第 12 節）。
+美股個股卡的資料照代號分成十六份 dashboard/x9uc-{0..f}.json，開哪一檔才下載那一份（docs/lab_uscard80_plan.md；2026-12-24 以前是一整份 x9uc.json，建頁時刪掉）。
 
 版面（2026-10-14 改版，規劃與定案見 docs/lab_ui_plan.md）：
 今日｜個股｜投信｜訊號｜策略｜指數 六個分頁，一打開是「今日」重點；每頁頂端先給白話結論，
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dashboard" / "x9.html"
 OUT_SER = ROOT / "dashboard" / "x9s.json"      # 個股走勢序列的基準檔名：實際寫成同目錄的 x9s-0.json～x9s-f.json（ser_path）；三支 workflow 的 git add 要跟 x9.html 一起帶
 SER_N = 16                                     # 走勢序列分成幾份（改了 JS 的 serK 也要一起改；tests/test_lab.py 鎖）
-UC_FILE = "x9uc.json"                          # 美股個股卡資料（和 x9.html 同目錄）
+UC_FILE = "x9uc.json"                          # 美股個股卡資料的基準檔名：實際寫成同目錄的 x9uc-0.json～x9uc-f.json（uc_split）
 _LAST: dict = {}                               # build() 建好的資料，給 finish() 用今天的警訊讀數重建配置頁
 
 
@@ -115,9 +115,10 @@ def build(out: Path = OUT, out_ser: Path = OUT_SER) -> bool:
     outs.append((out, render(data, ser_v=sv)))
     for path, text in outs:
         changed |= _write(path, text)
-    if out_ser.exists():                     # 拆成分片以前的整份序列（2026-11-11 以前）：刪掉；workflow 用 git add -A 把刪除帶進同一筆 commit
-        out_ser.unlink()
-        changed = True
+    for old in (out_ser, out.parent / UC_FILE):   # 拆成分片以前的整份（走勢序列 2026-11-11、美股個股卡 2026-12-24 以前）：刪掉；workflow 用 git add -A 把刪除帶進同一筆 commit
+        if old.exists():
+            old.unlink()
+            changed = True
     return changed
 
 
@@ -130,9 +131,9 @@ def _write(path: Path, text: str) -> bool:
 
 
 def _uc_out(data: dict, out: Path) -> list:
-    """美股個股卡資料另存的那一檔（沒有美股個股卡＝不寫）。"""
-    _, text = uc_split(data)
-    return [(out.parent / UC_FILE, text)] if text else []
+    """美股個股卡資料另存的十六份（沒有美股個股卡＝不寫）。"""
+    _, files = uc_split(data)
+    return [(ser_path(out.parent / UC_FILE, k), t) for k, t in sorted((files or {}).items())]
 
 
 def _cfg(data: dict) -> bool:
@@ -227,12 +228,16 @@ def ser_path(out_ser: Path, k: str) -> Path:
 
 
 def uc_split(data: dict) -> tuple:
-    """選股頁的美股個股卡資料 → (留在頁面的部分：順序、日期、版本號；另存檔的內容 {"s": 每一檔})。沒有＝(None, None)。"""
+    """選股頁的美股個股卡資料 → (留在頁面的部分：順序、日期、版本號、持有的那張表；分份的內容 {"0": '{"s": {代號: 一檔}}', …, "f": …})。沒有＝(None, None)。
+    沒有股票的那一份也寫（頁面抓得到、不會 404）。"""
     uc = ((data.get("pick") or {}).get("us") or {}).get("uc")
     if not isinstance(uc, dict) or not uc.get("s"):
         return None, None
-    text = _dump({"s": uc["s"]})
-    return {**{k: v for k, v in uc.items() if k != "s"}, "v": _ver(text)}, text
+    bk: dict = {format(i, "x"): {} for i in range(SER_N)}
+    for c, v in uc["s"].items():
+        bk[ser_key(c)][c] = v
+    files = {k: _dump({"s": v}) for k, v in bk.items()}
+    return {**{k: v for k, v in uc.items() if k != "s"}, "v": ser_ver(files)}, files
 
 
 def _md(d) -> str:
@@ -283,7 +288,7 @@ def render(data: dict, ser_v: str | None = None) -> str:
     main = {k: v for k, v in data.items() if k not in ("ser", "mtab", "ytd", "ytd_day", "sx_pos", "lead")}   # ytd、sx_pos＝配置頁已組成 HTML；lead＝選股頁已組成 HTML
     main["serv"] = ser_v or ser_ver(ser_files(data))
     ucm, _ = uc_split(data)
-    if ucm is not None:                      # 美股個股卡資料另存 x9uc.json（不改 data：finish() 還要用）
+    if ucm is not None:                      # 美股個股卡資料另存 x9uc-*.json（不改 data：finish() 還要用）
         main["pick"] = {**main["pick"], "us": {**main["pick"]["us"], "uc": ucm}}
     main["asl"] = asof_line(data)                 # 資料日（個股工具那一列；第 4 段起不放頂欄）
     blob = _dump(main).replace("</", "<\\/")

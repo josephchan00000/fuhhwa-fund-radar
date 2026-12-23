@@ -153,7 +153,7 @@ NODE = shutil.which("node")
 def _run_an(S, last="2026-10-23"):
     js = UCP.JS
     i = js.index("function ucMd(")
-    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucDt"))
+    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucDt", "ucCal"))
     k = js.index("function ucAn(")
     an = js[k:js.index("\n/*", k)]
     prog = r"""
@@ -276,8 +276,9 @@ def test_growth_rows_yoy_margins_roe():
     assert UCP.growth_rows(f)[-1][8] is None                                    # 去年同一季虧損：EPS 年增不算
 
 
-def test_valuation_split_and_own_history():
+def test_valuation_split_and_own_history(monkeypatch):
     """分割以前公布的 EPS、股數換算成分割後（股價本來就是分割還原的）；本益比和自己近 5 年每週比。"""
+    monkeypatch.setattr(UCP.UF, "FRESH_D", 400)                                   # 假資料的最近一季是 2025-12-31；停住的另外測
     cal = _wd("2025-10-28", "2026-10-23")
     old = [[d, 50.0, 1000] for d in _wd("2021-10-25", "2025-10-24") if d.endswith(("-03", "-10", "-17", "-24"))]
     rec = {"c": [60.0] * len(cal), "wk": old, "spl": [["2025-03-01", 2.0]],
@@ -306,7 +307,7 @@ def test_js_series_weekly_matches_python():
     old = [[d, 50.0 + i, 7] for i, d in enumerate(d for d in _wd("2021-10-25", "2025-10-27") if d.endswith(("-03", "-10", "-17", "-24", "-27")))]
     S = {"c": [100.0 + i for i in range(len(cal))], "m": [None] * len(cal), "v": [5] * len(cal), "wk": old}
     js = UCP.JS
-    names = ("ucDay", "ucIso", "ucMon", "ucSeries")
+    names = ("ucCal", "ucDay", "ucIso", "ucMon", "ucSeries")
     fns = ""
     for n in names:
         i = js.index(f"function {n}(")
@@ -378,7 +379,7 @@ def test_sx_check_conditions_and_trend_template():
 def _run_fn(name, S, extra=""):
     """用 node 跑卡片的一段（ucSx／ucInd／ucCh），回純文字。"""
     js = UCP.JS
-    names = ("ucMd", "ucPx", "ucPc", "ucDt", "ucMark", name)
+    names = ("ucCal", "ucMd", "ucPx", "ucPc", "ucDt", "ucMark", name)
     fns = ""
     for n in names:
         i = js.index(f"function {n}(")
@@ -445,3 +446,51 @@ def test_analyst_rating_changes_and_eps_history_text():
     assert "9/2 Citi：調升 Neutral 改成 Buy，目標價 150.00 調到 210.00" in t
     assert "8/1 UBS：首次給評等 Buy，目標價 220.00" in t
     assert "近 2 季 EPS：實際和預估" in t and "2026/6/301.501.60-6%2026/3/311.301.20+8%" in t
+
+
+def test_valuation_does_not_use_stopped_quarters_or_share_counts():
+    """最近一季、流通股數停在很久以前（公司換了申報項目、分好幾種股票）＝本益比、市值不拿舊的算；市值改用篩選器的，推到今天的股價。"""
+    cal = _wd("2025-10-28", "2026-10-23")
+    f = _fin(y0=2021)
+    rec = {"c": [50.0] * (len(cal) - 5) + [60.0] * 5}
+    v = UCP.valuation(f, rec, cal, 60.0)
+    assert "pe" not in v and "cap" not in v and v["ttm"] is None
+    f["cap"] = [100.0, cal[-10]]
+    assert UCP.valuation(f, rec, cal, 60.0)["cap"] == 120.0                      # 那天 50、現在 60
+    q = [[e, e, 100.0, None, None, 25.0, None, None] for e in ("2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30")]
+    v = UCP.valuation({"q": q, "cap": [100.0, cal[-1]]}, rec, cal, 60.0)
+    assert v["pen"] == 1 and v["pe"] == 100.0 and v["ttm"] is None               # 沒有整家公司的 EPS（Visa）：市值 100 億 ÷ 近四季淨利 1 億
+    v = UCP.valuation({"q": [[*r[:5], -25.0, *r[6:]] for r in q], "cap": [100.0, cal[-1]]}, rec, cal, 60.0)
+    assert v["loss"] == 1 and "pe" not in v
+
+
+def test_align_uses_the_earnings_page_numbers():
+    """同一家公司兩個地方不寫出兩個數字：最近一季的營收、淨利與年增照財報分頁；摘要沒有的那一季補一列。"""
+    f = _fin(y0=2021)
+    end = f["q"][-1][0]
+    er = {"in": True, "end": end, "rt": "2026-02-09T16:05", "rev": 170e6, "rev_yoy": 3.2, "rev_src": "sec", "ni": 17e6, "ni_ly": 20e6,
+          "rev8": [["2025-09-30", None], ["2025-12-31", 3.2]]}
+    g = UCP.growth_rows(UCP.align(f, er))
+    assert g[-1][3] == pytest.approx(0.032) and g[-1][2] == 1.7
+    assert f["q"][-1][5] == pytest.approx(17.0) and len(f["q"][-1]) == 8          # 原本那一份不動
+    a = UCP.align(f, {**er, "end": "2026-03-31", "rev": 2e8, "rev_src": "yts"})
+    assert a["q"][-1][0] == "2026-03-31" and a["q"][-1][2] == 200.0 and a["yq"] == 1 and a["q"][-1][6] is None
+    assert UCP.align(None, er)["q"][0][0] == end and UCP.align(f, None) is f and UCP.align(f, {"in": False}) is f
+
+
+def test_held_cards_who_and_table():
+    """基金與 ETF 拿著的美股：接在強勢品質股後面、第一段寫誰持有、沒有「為什麼選它」；ETF（沒有財報也沒有分析師預估）不做卡。"""
+    cal = _wd("2025-10-28", "2026-10-23")
+    c = [50.0 + i * 0.1 for i in range(len(cal))]
+    who = {"NVDA": {"n": "NVIDIA", "who": [["全球AI動力成長指數新臺幣", 7.25], ["00409A", 1.0]]}, "TLTW": {"n": "TLT", "who": [["00986D", 5.8]]},
+           "KO": {"n": "Coca-Cola", "who": [["全球平衡新臺幣", 1.0]]}, "SN": {"n": "SN", "who": [["美股強勢品質股", None]]}}
+    held = {"cal": cal, "d": cal[-1], "s": {k: {"c": c, "m": c, "at": cal[-1]} for k in ("NVDA", "TLTW", "KO")}}
+    held["s"]["KO"]["an"] = {"y0": {"e": [3.0]}}
+    earn = {"NVDA": {"in": True, "end": "2026-07-26", "rt": "2026-08-26T16:20", "rev": 9e10, "rev_yoy": 100.1, "rev_src": "sec", "ni": 5e10, "ni_ly": 2e10, "ni_yoy": 150.0}}
+    res = {"o": ["SN"], "cal": cal, "s": {"SN": {"nm": "SharkNinja", "what": "", "px": 1.0}}}
+    UCP._add_held(res, held, who, earn, {}, {})
+    assert res["o"] == ["SN", "NVDA", "KO"]
+    n = res["s"]["NVDA"]
+    assert n["hd"] == 1 and n["why"] == "" and all(_has(n["st"], t) for t in ("誰持有", "復華全球AI動力成長指數", "7.25%", "00409A", "不在選股名單上")) and "cal" not in n
+    assert [r[0] for r in res["h"]] == ["NVDA", "KO"] and res["h"][0][5:] == [100.1, 150.0, 2]
+    assert res["nm"] == {"SN": "SharkNinja"}
