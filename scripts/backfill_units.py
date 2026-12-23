@@ -8,7 +8,7 @@
 2026-06 以後的由每天的班次抓（collect.update_units、update_stkdiv），這裡只補以前的固定歷史，做完就不用再跑；
 可以重跑：有的跳過，沒抓完的下次接著抓（none＝問了三次都沒有明細的）。
 
-  python3 scripts/backfill_units.py [--budget-min 300] [--only units|detail]
+  python3 scripts/backfill_units.py [--budget-min 300] [--only units|detail|mops]
 """
 from __future__ import annotations
 
@@ -66,6 +66,28 @@ def units() -> None:
             store.write_json("unit_hist.json", {"rows": sorted(rows), "got": got})
 
 
+def probe_mops() -> None:
+    """試公開資訊觀測站「除權息公告」彙總表（t108sb27，一年一張）：只印表頭與樣本列，不寫檔。"""
+    import re
+    from arm.http import post_bytes
+    for mk, extra in (("sii", {}), ("sii", {"month": "", "b_date": "", "e_date": "", "type": "1"}), ("otc", {})):
+        t0 = time.time()
+        try:
+            b = post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
+                           {"encodeURIComponent": 1, "step": 1, "firstin": 1, "off": 1, "TYPEK": mk, "year": 107, **extra}, retries=1, timeout=240)
+        except Exception as e:                                           # noqa: BLE001
+            print(f"[試] {mk} {extra} ✗ {time.time() - t0:.0f}s {str(e)[:150]}", flush=True)
+            continue
+        h = market._decode(b)
+        rows = [[re.sub(r"<[^>]+>", "", c).replace("&nbsp;", "").strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S | re.I)]
+                for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", h, re.S | re.I)]
+        rows = [r for r in rows if r]
+        print(f"[試] {mk} {extra}：{len(b)}B {time.time() - t0:.0f}s 列 {len(rows)}；開頭 {re.sub(r'<[^>]+>', ' ', h[:900]).split()[:25]}", flush=True)
+        for r in rows[:4] + [r for r in rows if r and r[0] in ("2603", "1809", "4162", "6446", "2327")][:6]:
+            print("   ", r, flush=True)
+        time.sleep(5)
+
+
 def detail(end: float) -> None:
     doc = store.read_json("stkdiv_hist.json", {}) or {}
     rows, none = [list(r) for r in doc.get("rows") or []], [list(r) for r in doc.get("none") or []]
@@ -99,10 +121,12 @@ def detail(end: float) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget-min", type=int, default=300)
-    ap.add_argument("--only", choices=("units", "detail"))
+    ap.add_argument("--only", choices=("units", "detail", "mops"))
     o = ap.parse_args()
     t0 = time.time()
-    if o.only != "detail":
+    if o.only == "mops":
+        probe_mops()
+    if o.only in (None, "units"):
         units()
-    if o.only != "units":
+    if o.only in (None, "detail"):
         detail(t0 + o.budget_min * 60)
