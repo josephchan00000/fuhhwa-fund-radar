@@ -209,3 +209,20 @@ def test_save_keeps_old_file_when_no_company_has_reports(tmp_path, capsys):
     assert UF.load(p)["s"]["VLO"] and "保留舊檔" in capsys.readouterr().out
     q = tmp_path / "new.json"
     assert UF.save(empty, q) and UF.load(q)["s"] == {}
+
+
+def test_q4_eps_keeps_right_number_for_companies_with_preferred_stock():
+    """有特別股的公司（COHR 2024-06：全年減前三季 −0.52 是對的）：淨利 ÷ 倒推的股數會把對的改成 −1.07；用封面股數、扣掉特別股股利判斷就不會。"""
+    q = [["2023-09-30", "", None, None, None, -67.5, -0.65], ["2023-12-31", "", None, None, None, -27.0, -0.38], ["2024-03-31", "", None, None, None, -13.2, -0.29],
+         ["2024-06-30", "", None, None, None, -48.4, -0.52], ["2024-09-30", "", None, None, None, 25.9, -0.04], ["2024-12-31", "", None, None, None, 103.4, 0.46]]
+    a = [list(r) for r in q]
+    UF._q4_eps(a, {"2024-06-30"}, lambda e: 152.0)
+    assert a[3][6] == -0.52
+    b = [list(r) for r in q]
+    UF._q4_eps(b, {"2024-06-30"})                                        # 沒有封面股數：退回舊算法
+    assert b[3][6] < -0.9
+    c = [["2025-03-31", "", None, None, None, 10.0, 0.10], ["2025-06-30", "", None, None, None, 11.0, 0.11], ["2025-09-30", "", None, None, None, 12.0, 0.06],
+         ["2025-12-31", "", None, None, None, -20.0, 0.83], ["2026-03-31", "", None, None, None, 20.0, 0.10]]
+    sh = {"2025-03-31": 100, "2025-06-30": 100, "2025-09-30": 200, "2025-12-31": 200, "2026-03-31": 200}
+    UF._q4_eps(c, {"2025-12-31"}, sh.get)                                # 股數一年多一倍：減出來 +0.83，其實虧錢
+    assert c[3][6] == -0.1

@@ -350,3 +350,35 @@ def test_new_listing_has_no_empty_quarters_in_front():
            "sec": {"rev": {X: {"2025-09-30": 9, "2025-12-31": 9, "2026-06-30": 12, "2026-09-30": 15}}, "ni": {}, "ly": {X: {"2026-06-30": 8, "2026-09-30": 9}}}}
     r = E.company("NEW", raw, {}, "2026-09-30", "2026-11-19T20:00")
     assert r["rev8"] == [["2026-06-30", 50.0], ["2026-09-30", 66.7]]
+
+
+def _raw_levels():
+    q = ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+    rev = dict(zip(q, [273e8, 264e8, 280e8, None, 302e8, 315e8, 299e8]))
+    sec = {"rev": {"Revenues": {k: v for k, v in rev.items() if v}}, "ni": {k: v for k, v in zip(q, [74e8, 71e8, 85e8, None, 86e8, 91e8, 69e8]) if v},
+           "ly": {"Revenues": {"2026-03-31": 282e8, "2026-06-30": 274e8, "2026-09-30": 290e8}, "ni": {"2026-03-31": 73e8, "2026-06-30": 72e8, "2026-09-30": 83e8}}}
+    return {"sec": sec, "q": {"2025-12-31": {"rt": "2026-01-14T06:45", "ea": 1, "rev": 283e8}, "2026-06-30": {"rt": "2026-07-14T06:45", "ea": 1, "rev": 315e8},
+                              "2026-09-30": {"rt": "2026-10-14T06:45", "ea": 1, "rev": 299e8}},
+            "ts": {"2025-09-30": {"op": 290e8, "ni": 83e8}, "2025-12-31": {"op": 311e8, "ni": 75e8}, "2026-09-30": {"op": 299e8, "ni": 69e8}}}
+
+
+def test_card_quarters_keep_one_basis():
+    """個股卡的近 12 季：全年重編過的第四季（BAC 2025）不用舊口徑的來源補（311），用重疊季都一樣的來源（283）；淨利標「重編」給個股卡重算。"""
+    raw = _raw_levels()
+    rows = {r[0]: r for r in E.card_q(raw, "2026-09-30", E.rev_sources(raw))}
+    assert rows["2025-12-31"][1] == 283e8 and rows["2025-12-31"][2] is None and rows["2025-12-31"][3] is None and rows["2025-12-31"][6] == 1
+    assert rows["2026-09-30"][1] == 299e8 and rows["2026-09-30"][4] == 83e8 and rows["2026-09-30"][6] == 0
+    assert rows["2025-12-31"][5] == "2026-01-14"
+    # 兩個來源差一倍的（LADR）：別的來源不拿來補
+    raw = {"q": {"2026-06-30": {"rt": "2026-07-23T07:00", "ea": 1, "rev": 58e6}, "2026-09-30": {"rt": "2026-10-16T07:00", "ea": 1, "rev": 60e6}},
+           "ts": {"2025-09-30": {"rev": 57e6}, "2026-09-30": {"rev": 112e6}}}
+    got = dict(E.levels(raw, "2026-09-30", "rev"))
+    assert got["2026-09-30"] == 112e6 and got["2026-06-30"] is None
+
+
+def test_currency_of_companies_not_in_dollars(tmp_path):
+    (tmp_path / "data" / "lab").mkdir(parents=True)
+    (tmp_path / "data" / "lab" / "ussx_card_held.json").write_text(json.dumps({"s": {"SPOT": {"an": {"cur": "EUR"}}, "NVDA": {"an": {"cur": "USD"}}, "X": {}}}), encoding="utf-8")
+    assert E.currencies(tmp_path) == {"SPOT": "EUR"}
+    from arm.lab import earnpage as EP
+    assert EP._usd(4969e6, "EUR") == "49.7 億歐元" and EP._usd(4969e6) == "49.7 億美元"

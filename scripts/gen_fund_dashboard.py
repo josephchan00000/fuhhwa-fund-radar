@@ -30,6 +30,13 @@ def main() -> None:
         msum0 = None
     OUT.write_text(fund_dashboard.render(), encoding="utf-8")
     print(f"[儀表板] 已寫入 {OUT}")
+    # 美股財報季（data/lab/earn_us.json；資料 data/lab/earn_us_raw.json 由 afterhours_refresh 的 fetch_earn_us.py 抓；第 11.2 節）。分開算、分開失敗。
+    # 要排在籌碼雷達前面：美股個股卡的營收、淨利用它的（uscardpage.align），排後面的話卡片永遠是上一輪的財報。
+    try:
+        from arm.lab import earnus
+        print(f"[美股財報季] {'已更新' if earnus.write() else '無變更'} {earnus.OUT}")
+    except Exception as e:                                # noqa: BLE001
+        print(f"[美股財報季] 算不出來（選擇權頁、個股卡照舊）：{type(e).__name__}: {e}")
     # 籌碼雷達獨立頁（dashboard/x9.html＋個股走勢序列 x9s.json；主頁頁尾右下角小點進入）。失敗不影響主頁。
     try:
         from arm.lab import page as lab_page
@@ -111,12 +118,6 @@ def main() -> None:
         print(f"[財報季] {'已更新' if earntw.write() else '無變更'} {earntw.OUT}")
     except Exception as e:                                # noqa: BLE001
         print(f"[財報季] 算不出來（選擇權頁照舊）：{type(e).__name__}: {e}")
-    # 美股財報季（data/lab/earn_us.json；資料 data/lab/earn_us_raw.json 由 afterhours_refresh 的 fetch_earn_us.py 抓；第 11.2 節）。分開算、分開失敗。
-    try:
-        from arm.lab import earnus
-        print(f"[美股財報季] {'已更新' if earnus.write() else '無變更'} {earnus.OUT}")
-    except Exception as e:                                # noqa: BLE001
-        print(f"[美股財報季] 算不出來（選擇權頁照舊）：{type(e).__name__}: {e}")
     # 選擇權計算機（x9op.html；docs/lab_txo_plan.md 第 17 節；不在頂欄，各頁右下角「選」字進）。分開建、分開失敗。
     try:
         from arm.lab import txopage

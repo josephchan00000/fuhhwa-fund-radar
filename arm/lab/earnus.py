@@ -209,6 +209,51 @@ def pair(raw: dict, end: str, key: str, srcs: list | None = None) -> tuple:
     return None, None, None
 
 
+LV_TOL = {"rev": 0.02, "ni": 0.005}          # levels：另一個來源和主要來源重疊的那幾季差多少以內才能拿來補缺的那一季
+
+
+def levels(raw: dict, end: str, key: str, srcs: list | None = None, n: int = 12) -> list[tuple]:
+    """個股卡畫的近 n 季：[(期末日, 數字)]，整條同一個口徑——最近一季用哪個來源（pair），前面就用哪個；那個來源沒有的那一季，
+    別的來源在重疊的每一季都差不多（LV_TOL）才拿來補，不然空白（LADR 兩個來源差一倍、BAC 的全年重編過）。key＝rev／ni。"""
+    if key == "rev":
+        srcs = rev_sources(raw) if srcs is None else srcs
+    else:
+        srcs = [("sec", (raw.get("sec") or {}).get("ni") or {}, ((raw.get("sec") or {}).get("ly") or {}).get("ni") or {}),
+                ("yts", {k: v.get(key) for k, v in (raw.get("ts") or {}).items()}, None), ("ych", _main_q(raw, key), None)]
+    a, b, src = pair(raw, end, key, srcs if key == "rev" else None)
+    main = next((d for s, d, ly in srcs if s == src and _at(d, end) == a and (b is None or (_at(d, _ago(end)) if ly is None else _at(ly, end)) == b)), None)
+    if a is None or main is None:
+        return []
+
+    def same(s: str, d: dict, k: str) -> bool:
+        r = sorted((e, v, x) for e, v in d.items() if v is not None and (x := _at(main, e)) is not None)
+        if s == "sec":                                         # 同樣是季報、公司換了項目名稱（RITM）：看缺的那一季之後最近的重疊季就好
+            r = [z for z in r if z[0] > k][:1]
+        return bool(r) and all(abs(v - x) <= LV_TOL[key] * abs(x) for _, v, x in r)
+
+    out = []
+    for k in quarters(raw, end, n):
+        vs = [v for s, d, _ in [(src, main, None), *(z for z in srcs if z[1] is not main)] if (v := _at(d, k)) is not None and (d is main or same(s, d, k))]
+        p, b, _ = pair(raw, k, key, srcs if key == "rev" else None)
+        out.append((k, p if b is not None and p in vs else vs[0] if vs else None))      # 算得出年增的：和年增用的同一個數字
+    return out
+
+
+def card_q(raw: dict, end: str, srcs: list) -> list[list]:
+    """給個股卡的近 12 季（uscardpage.align；財報分頁不用）：[期末日, 營收, 營收年增 %, 淨利, 去年同季淨利, 公布日, 重編]。
+    重編＝1：證監會那一條前後季都有、只少這一季＝那一年的全年在年報裡重編過、減出來的第四季不可靠（_own 不收；BAC 2025、CRWD 2026-01），
+    季報摘要存的第一次公布的那個數字不能用。"""
+    ni, sec = dict(levels(raw, end, "ni")), (raw.get("sec") or {}).get("ni") or {}
+    lyn = ((raw.get("sec") or {}).get("ly") or {}).get("ni") or {}
+    out = []
+    ks = quarters(raw, end, 12)
+    for i, (k, rev) in enumerate(levels(raw, end, "rev", srcs)):
+        redo = 0 < i < len(ks) - 1 and _at(sec, k) is None and _at(sec, ks[i - 1]) is not None and _at(sec, ks[i + 1]) is not None
+        rt = _at({e: v.get("rt") for e, v in (raw.get("q") or {}).items()}, k)
+        out.append([k, rev, rev_yoy(*pair(raw, k, "rev", srcs)[:2]), _at(ni, k), _at(lyn, k), str(rt)[:10] if rt else None, int(redo)])
+    return out
+
+
 def rev_yoy(a, b) -> float | None:
     """營收年增；任一邊 ≤ 0 不算（VER 3）。"""
     return _pc(a, b) if a is not None and b is not None and a > 0 and b > 0 else None
@@ -306,6 +351,10 @@ def company(c: str, raw: dict, nq: dict, sq: str, now_et: str) -> dict:
     r["ni_ly"] = ni_ly
     r["suspect"] = bool((r["rev_yoy"] or 0) >= S.SUSPECT_REV and ni is not None and ni < 0 < (ni_ly or 0))
     r["rev8"] = [[k2, rev_yoy(*pair(raw, k2, "rev", srcs)[:2])] for k2 in quarters(raw, end)]
+    r["q12"] = card_q(raw, end, srcs)
+    nii = _at(((raw.get("sec") or {}).get("rev") or {}).get("InterestIncomeExpenseNet"), end)
+    if rsrc == "sec" and nii is not None and nii == rev:        # 營收用的是淨利息收入（不動產投資信託）：個股卡要寫清楚
+        r["nii"] = 1
     while len(r["rev8"]) > 1 and r["rev8"][0][1] is None:       # 剛上市的公司：前面還沒有去年同季可以比的季不列
         r["rev8"].pop(0)
     r["react"] = react((raw.get("ev") or {}).get(end), x.get("rt"))
@@ -352,6 +401,17 @@ def summary(rows: dict, today: str) -> dict:
             "suspect": sorted(c for c, r in rows.items() if r.get("suspect")), "upcoming": sorted(up)}
 
 
+def currencies(root: Path = ROOT) -> dict[str, str]:
+    """用美元以外的錢記帳的公司（Spotify＝EUR）：{代號: 幣別}。個股卡每天抓的 Yahoo 資料有寫；營收、淨利、EPS 都是那個幣別，不能標美元。"""
+    out = {}
+    for f in ("ussx_card.json", "ussx_card_held.json"):
+        for c, s in ((_read(root / "data" / "lab" / f) or {}).get("s") or {}).items():
+            k = ((s or {}).get("an") or {}).get("cur")
+            if k and k != "USD":
+                out[c] = k
+    return out
+
+
 def build(today: str, root: Path = ROOT, raw: dict | None = None, now: datetime | None = None) -> dict:
     from .corepage import us_label
     from .earnusdata import load, _ny
@@ -359,6 +419,7 @@ def build(today: str, root: Path = ROOT, raw: dict | None = None, now: datetime 
     raw = raw if raw is not None else load()
     now_et = (now or datetime.now(timezone.utc)).astimezone(_ny()).strftime("%Y-%m-%dT%H:%M")
     sq = season(today)
+    cur = currencies(root)
     rows = {}
     for c in sorted(M):
         rw = (raw.get("s") or {}).get(c)
@@ -370,6 +431,8 @@ def build(today: str, root: Path = ROOT, raw: dict | None = None, now: datetime 
         rows[c]["n"] = nm if nm != c else (M[c].get("n") or c)
         rows[c]["ind"] = what
         rows[c]["who"] = M[c]["who"]
+        if cur.get(c):
+            rows[c]["cur"] = cur[c]
     return {"ver": S.VER, "fp": S.fingerprint(), "made": today, "q": sq, "at": raw.get("at"), "rows": rows, "sum": summary(rows, today)}
 
 

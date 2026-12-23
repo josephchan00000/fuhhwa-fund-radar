@@ -73,17 +73,30 @@ def split_after(spl: list | None, fd: str, to: str = "9999") -> float:
     return f
 
 
-def _q4_eps(q: list, derived: set) -> None:
+def _q4_eps(q: list, derived: set, cov=None) -> None:
     """減出來的第四季 EPS（全年 − 前三季）在股數大變的那一年不對（CHYM 2025 年上市：那一季虧錢、減出來卻是 +0.83）：
-    和「淨利 ÷ 前後一季的股數」差太多（0.05 元、25%）就改用後者。q＝summary 的列，原地改；derived＝第四季是減出來的季底。"""
+    和「(淨利 − 特別股股利) ÷ 申報封面的股數」差太多（0.05 元、25%）才改用後者。特別股股利＝前後三季「淨利 − EPS × 股數」的中位數
+    （COHR、RITM、NLY 有特別股：不扣的話會把對的改成錯的）。cov(季底)＝封面股數（百萬股）；沒有封面股數、或用它算其他季也對不上的
+    （封面只列其中一種股票）才退回「淨利 ÷ 前後一季的股數」。q＝summary 的列，原地改；derived＝第四季是減出來的季底。"""
+    import statistics as st
+    cov = cov or (lambda e: None)
     for i, r in enumerate(q):
         if r[0] not in derived or r[6] is None or r[5] is None:
             continue
-        sh = [x[5] / x[6] for x in (q[i - 1] if i else None, q[i + 1] if i + 1 < len(q) else None) if x and x[5] and x[6] and x[5] / x[6] > 0]
-        if sh:
+        est, s1 = None, cov(r[0])
+        nb = [(x[5], x[6], n) for x in q[max(0, i - 3):i] + q[i + 1:i + 4] if x[5] is not None and x[6] is not None and (n := cov(x[0]))]
+        if s1 and len(nb) >= 3:
+            p = st.median(a - e * n for a, e, n in nb)
+            if st.median(abs((a - p) / n - e) for a, e, n in nb) <= max(0.05, 0.15 * st.median(abs(e) for _, e, _ in nb)):
+                s0 = cov(q[i - 1][0]) if i else None
+                est = (r[5] - p) / ((s0 + s1) / 2 if s0 else s1)
+        if est is None:
+            sh = [x[5] / x[6] for x in (q[i - 1] if i else None, q[i + 1] if i + 1 < len(q) else None) if x and x[5] and x[6] and x[5] / x[6] > 0]
+            if not sh:
+                continue
             est = r[5] / (sum(sh) / len(sh))
-            if abs(r[6] - est) > max(0.05, 0.25 * abs(est)):
-                r[6] = round(est, 4)
+        if abs(r[6] - est) > max(0.05, 0.25 * abs(est)):
+            r[6] = round(est, 4)
 
 
 def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict | None:
@@ -141,8 +154,13 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict 
         q.append([e, ends[e], _m(r), _m(val("gp", e)), _m(val("oi", e)), _m(n), None if eps is None else round(float(eps), 4), _m(val("eq", e)),
                   _m(ly(X.REV_TAGS, e, r)), _m(ly(("NetIncomeLoss",), e, n)), None if p is None else round(float(p), 4)])
     one = {r[1] for r in f.get(EPS) or [] if r[0] and X.SEC_Q_DAYS[0] <= (_d(r[1]) - _d(r[0])).days <= X.SEC_Q_DAYS[1]}
-    _q4_eps(q, {r[0] for r in q} - one)
     sh = sorted([e, fd, _m(v)] for e, (v, fd) in (Q.get("EntityCommonStockSharesOutstanding") or {}).items() if v)
+
+    def cov(e: str):                                           # 季底後最近一份申報封面的股數（換算成 day 那天）
+        s = min((x for x in sh if abs((_d(x[0]) - _d(e)).days) <= 75), key=lambda x: abs((_d(x[0]) - _d(e)).days), default=None)
+        return s[2] * split_after(spl, s[1], day or "9999") if s else None
+
+    _q4_eps(q, {r[0] for r in q} - one, cov)
     return {"q": q, "sh": sh[-NQ:], "sd": day or ""}
 
 

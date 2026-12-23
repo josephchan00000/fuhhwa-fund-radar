@@ -153,7 +153,7 @@ NODE = shutil.which("node")
 def _run_an(S, last="2026-10-23"):
     js = UCP.JS
     i = js.index("function ucMd(")
-    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucDt", "ucCal"))
+    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucDt", "ucCal", "ucCu")) + js[js.index("const UCUR="):js.index("\n", js.index("const UCUR="))]
     k = js.index("function ucAn(")
     an = js[k:js.index("\n/*", k)]
     prog = r"""
@@ -522,3 +522,68 @@ def test_missing_quarter_is_not_treated_as_the_previous_one():
     full = {k[0]: k[2] for k in UCP.sx_check(g, {}, ["x"], None)["ck"]}
     gap = {k[0]: k[2] for k in UCP.sx_check(g[:-2] + g[-1:], {}, ["x"], None)["ck"]}
     assert full["racc"] is not None and gap["racc"] is None and gap["ry25"] == full["ry25"]
+
+
+def _q(e, rev, ni, eps, eq=1000.0):
+    return [e, e, rev, None, None, ni, eps, eq, None, None, None]
+
+
+QS = ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+
+
+def test_align_recalculates_restated_fourth_quarter():
+    """全年重編過的第四季（CRWD 2026-01）：淨利＝摘要那四季合計 − 下一年三季寫的去年同季，EPS 同倍數調，年增不算。"""
+    F = {"q": [_q(e, 100.0, n, p) for e, n, p in zip(QS, [-10, -8, -3, 6, 3, 1, 2], [-.1, -.08, -.03, .06, .03, .01, .02])]}
+    q12 = [[e, 100e6, 5.0, None if e == "2025-12-31" else 1e6, ly, None, int(e == "2025-12-31")] for e, ly in zip(QS, [None] * 4 + [-9e6, -7e6, -3e6])]
+    A = UCP.align(F, {"in": True, "end": "2026-09-30", "rt": "2026-11-23", "rev": 100e6, "rev_yoy": 5.0, "ni": 2e6, "ni_ly": -3e6, "q12": q12})
+    r = A["q"][3]
+    assert r[5] == 4.0 and r[6] == 0.04 and r[9] == 0 and r[10] == 0           # −15 − (−19)＝4
+    assert UCP.growth_rows(A)[3][8] is None
+
+
+def test_align_uses_one_revenue_basis_and_adds_missing_quarters():
+    """NEE：摘要是「合約收入」、最新一季是總營收 → 整條換成總營收；摘要沒有的那一季補上；外國公司（摘要是空的）也有近幾季。"""
+    F = {"q": [_q(e, 60.0, 10, .1) for e in QS[:5]]}
+    q12 = [[e, 70e6, 3.0, 11e6, None, "2026-07-24", 0] for e in QS]
+    er = {"in": True, "end": "2026-09-30", "rt": "2026-10-21", "rev": 70e6, "rev_yoy": 3.0, "ni": 11e6, "rev_src": "yts", "q12": q12, "cur": "EUR", "nii": 1}
+    A = UCP.align(F, er)
+    assert [r[0] for r in A["q"]] == QS and all(r[2] == 70.0 for r in A["q"]) and A["q"][5][5] == 11.0
+    assert [g[3] for g in UCP.growth_rows({**A, "nii": None})] == [0.03] * 7
+    assert all(g[6] is None for g in UCP.growth_rows(A))                       # 營收是淨利息收入的不算淨利率
+    assert len(UCP.align(None, er)["q"]) == 7 and A["cur"] == "EUR"
+
+
+def test_stray_dividends_of_an_old_ticker_are_dropped():
+    div = [["2025-07-25", .53], ["2025-10-27", .53], ["2026-01-20", .051], ["2026-01-23", .53], ["2026-02-06", .051], ["2026-04-27", .53]]
+    assert [d for d, _ in UCP.clean_div(div)] == ["2025-07-25", "2025-10-27", "2026-01-23", "2026-04-27"]
+    real = [["2022-03-11", .06], ["2022-06-16", .12], ["2022-09-13", .12], ["2022-12-07", 1.12], ["2023-03-13", 2.0]]      # 真的有配很少的（INSW）
+    assert UCP.clean_div(real) == real
+
+
+def test_estimate_year_moves_on_after_the_year_is_reported():
+    F = {"q": [_q(e, 100.0, 1, .1) for e in QS]}
+    an = {"y0": {"end": "2025-12-31", "r": [5.0, 5, 5, 9, 4.0]}, "y1": {"end": "2026-12-31"}}
+    assert UCP.fix_fy(an, F)["y0"]["end"] == "2026-12-31" and UCP.fix_fy(an, F)["y1"]["end"] == "2027-12-31"
+    an2 = {"y0": {"end": "2025-12-31", "r": [5.0, 5, 5, 9, 3.0]}}
+    assert UCP.fix_fy(an2, F) == an2
+
+
+def test_no_pe_when_four_quarters_lose_money():
+    """ARR：股數一年多一倍，四季 EPS 相加是正的、淨利合計是負的 → 不寫本益比。"""
+    F = {"q": [_q(e, 100.0, n, p) for e, n, p in zip(QS, [5, 5, 5, 20, 20, 20, -80], [.1, .1, .1, .5, .4, .3, -.9])], "sh": [], "sd": ""}
+    cal = ["2026-12-22", "2026-12-23"]
+    v = UCP.valuation(F, {"c": [11.0, 12.0]}, cal, 12.0)
+    assert v.get("loss") == 1 and "pe" not in v
+
+
+def test_same_company_same_numbers_in_every_peer_table():
+    fin = (lambda cap, g, pe, rows, **k: {"g": [["2026-09-30", "2026-10-20", 1, g, None, None, None, 1, None, .1]], "v": {"cap": cap, "pe": pe, **k}, "peer": {"rows": rows}})
+    S = {"A": {"fin": fin(100.0, .2, 13.7, [["A", 90.0, .1, .3, None, 9.3, 0], ["B", 80.0, .1, .3, .2, 8.0, 0]])},
+         "B": {"fin": fin(120.0, .4, None, [["A", 90.0, .1, .3, None, 9.3, 0], ["C", 10.0, .5, .3, .2, 7.0, 0]], loss=1)}}
+    UCP._peer_sync(S)
+    assert S["B"]["fin"]["peer"]["rows"][0][:6] == ["A", 100.0, .2, .3, .1, 13.7] == S["A"]["fin"]["peer"]["rows"][1][:6]
+    assert S["A"]["fin"]["peer"]["rows"][0][5] is None and S["B"]["fin"]["peer"]["rows"][1][5] == 7.0
+
+
+def test_high_date_shows_year_when_not_this_year():
+    assert UCP._ymd("2025-12-23", "2026-12-23") == "2025/12/23" and UCP._ymd("2026-07-28", "2026-12-23") == "7/28"
