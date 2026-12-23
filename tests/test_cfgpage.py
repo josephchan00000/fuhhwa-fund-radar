@@ -266,6 +266,27 @@ def test_us_v2_midweek_sold_and_bought_already(R, QMX, monkeypatch):
     assert "（約 " not in s and "有 6 個空位" in s                                           # 已經買了，不再列；8 − 2 檔＝6 個空位
 
 
+def test_this_weeks_buy_has_price_from_the_daily_check(R, QMX, monkeypatch):
+    """週一剛買的那一檔：每天的檢查有買進價 → 頁面、個股卡寫買進價與漲跌、比重照新的價格；站上又跌破＝哪天賣；賣出日過了＝賣掉了。"""
+    from arm.lab import pickpage as PP, uscardpage as UCP
+    monkeypatch.setattr(CPG, "qm_on", lambda mk, q: True)
+    new = {"c": "F", "d": "2026-10-27", "ent": "2026-10-26", "epx": 50.0, "px": 55.0, "r": 0.1, "pct": 0.08, "above": True, "ma": 51.0}
+    W = {"base": "2026-10-23", "d": "2026-10-27", "hold": [{"c": "A", "px": 100.0, "pct": 0.05}], "new": [new], "sell": []}
+    qm = _qm(QMX, [_h("A", 0.8, r=0.2, px=100.0)], buy=["F"], idle=0.2, lst=[{"c": "F", "rs": 97.0}], W=W)
+    G = CF.us_state(_bundle(R, qm=qm))
+    f = G["rows"][1]
+    assert f["r"] == 0.1 and abs(sum(r["w"] for r in G["rows"]) + G["idle"] - 1) < 1e-9
+    h = PP.us_rows(G)[0][1]
+    assert (h["epx"], h["px"], h["r"]) == (50.0, 55.0, 0.1) and not h.get("new") and h["sell"].startswith("收盤跌破 50 日線才賣（現在比 50 日線高 8.0%")
+    t = _text(UCP.cfg_html("F", G, None, new, 56.0, False))
+    assert "10/26（一）買進 50" in t and "+12.0%" in t and "等這週六" not in t              # 漲跌照卡片最新的股價 56
+    W["sell"] = [{"c": "F", "trig": "2026-10-27", "on": "2026-10-28"}]
+    assert "10/28（三）開盤賣" in PP.us_rows(CF.us_state(_bundle(R, qm=qm)))[0][1]["sell"]
+    W["sell"], W["d"] = [{"c": "F", "trig": "2026-10-26", "on": "2026-10-27"}], "2026-10-27"
+    G = CF.us_state(_bundle(R, qm=qm))
+    assert [r["c"] for r in G["rows"]] == ["A"] and [x["c"] for x in G["gone"]] == ["F"] and abs(sum(r["w"] for r in G["rows"]) + G["idle"] - 1) < 1e-9
+
+
 def test_us_v2_cash_mode_and_index_fallback(R, QMX, monkeypatch):
     """警訊：全部持股放現金（美股長抱 0%，整個帳戶都是現金）；強勢品質股判定沒過：全部持股買 S&P 500 ETF。"""
     monkeypatch.setattr(CPG, "qm_on", lambda mk, q: True)

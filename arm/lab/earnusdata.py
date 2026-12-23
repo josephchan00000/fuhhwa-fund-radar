@@ -12,7 +12,10 @@ data/lab/earn_us_raw.json：
                "snap": {期末日: {"e", "en", "r", "rn", "d": 記下的收盤日}}（公布前最後一版；公布時間過了就不改）,
                "ed": [下次財報日], "ede": 日期是不是估的,
                "ev": {期末日: [[日期, 收盤], ...]}（公布日前後各 EV_N 個交易日；後面湊齊就不再改）,
-               "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因}},
+               "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因,
+               "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2）,
+               "cik": 證監會編號（0＝查不到）, "sec_at": 上次看證監會的日期（美東）,
+               "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（最多 KEEP_SEC 季；每一季用自己那份財報的版本）}},
    "nq": {日期: {代號: [實際 EPS, 預估 EPS, 家數, 會計季]}}（只留清單內）, "nq_done": [抓過的日期]}
 """
 from __future__ import annotations
@@ -33,8 +36,13 @@ VER = 1
 MODS = "earnings,earningsHistory,earningsTrend,calendarEvents,incomeStatementHistoryQuarterly"
 QS_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}?modules={mods}&crumb={crumb}"
 TS_URL = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{sym}"
-          "?type=quarterlyTotalRevenue,quarterlyNetIncome&period1={p1}&period2={p2}")
+          "?type=quarterlyTotalRevenue,quarterlyOperatingRevenue,quarterlyNetIncome&period1={p1}&period2={p2}")
 KEEP_Q = 12            # 每家留幾季
+KEEP_SEC = 14          # 證監會季報留幾季（營收年增 8 季要 12 季，多留兩季）
+SEC_BUDGET_S = 90.0    # 證監會這一段最多跑多久（第一次 80 家；沒跑完的下一班接著）
+SEC_WAIT = 0.15        # 每個請求隔多久（證監會上限每秒 10 次）
+SEC_OLD_D = 1300       # 比最新一季早這麼多天以上的舊季不要（KEEP_SEC 季約 1,280 天）
+SEC_NO_DAYS = 7        # 查不到編號、或沒有季報的（外國公司）隔幾天再看一次
 TS_DAYS = 800          # 季資料往回抓幾個日曆天（含去年同季）
 PX_DAYS = 150          # 日線往回抓幾個日曆天
 EV_N = 3               # 公布日前後各留幾個交易日的收盤
@@ -126,7 +134,8 @@ def parse_qs(o: dict) -> dict:
 
 
 def parse_ts(o: dict) -> dict:
-    """fundamentals-timeseries → {期末日: {"rev", "ni"}}（只收三個月的）。"""
+    """fundamentals-timeseries → {期末日: {"rev"（總營收）, "op"（營業收入）, "ni"}}（只收三個月的）。
+    2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的（連年報也空），所以另外拿 quarterlyOperatingRevenue；它對有些公司不是總營收，什麼時候能用見規格第 6 點。"""
     out: dict[str, dict] = {}
     try:
         rs = ((o.get("timeseries") or {}).get("result")) or []
@@ -134,7 +143,7 @@ def parse_ts(o: dict) -> dict:
         return {}
     for r in rs:
         k = ((r.get("meta") or {}).get("type") or [None])[0]
-        key = {"quarterlyTotalRevenue": "rev", "quarterlyNetIncome": "ni"}.get(k)
+        key = {"quarterlyTotalRevenue": "rev", "quarterlyOperatingRevenue": "op", "quarterlyNetIncome": "ni"}.get(k)
         if not key:
             continue
         for x in r.get(k) or []:
@@ -145,6 +154,145 @@ def parse_ts(o: dict) -> dict:
             if v is not None and len(d) == 10:
                 out.setdefault(d, {})[key] = v
     return out
+
+
+def chart_q(q: dict | None) -> dict:
+    """只留分析師口徑的季（有公布時間或 EPS 的）：VER 1 把財報口徑的舊季也併在 q 裡，兩種口徑混在一起。"""
+    return {k: dict(v) for k, v in (q or {}).items() if any(v.get(x) is not None for x in ("rt", "ea", "ee"))}
+
+
+def merge_ts(old: dict | None, new: dict | None) -> dict:
+    out = {k: dict(v) for k, v in (old or {}).items()}
+    for k, v in (new or {}).items():
+        out.setdefault(k, {}).update(v)
+    return {k: out[k] for k in sorted(out)[-KEEP_Q:]}
+
+
+# ── 證監會季報（規格 VER 2、VER 4） ─────────────────────────────────────────────────────
+
+def sec_tags() -> dict:
+    return {("us-gaap", t): "USD" for t in S.SEC_REV + ("NetIncomeLoss",)}
+
+
+def _own(rows: list) -> dict[str, tuple]:
+    """一個項目的每一次公布 → {期末日: (那一季, 去年同季或 None)}：站在那一季自己的財報送出那天看（規格 VER 4、6）。
+    自己的財報＝第一次出現那個期末日的那一份；之後只有更正版（/A）可以改它，別的財報裡的去年那一欄不算。
+    第四季＝全年 − 前三季；全年的去年數字在這份年報裡重編過、前三季卻還是舊的 → 兩邊都不可靠，那一季不要。"""
+    from . import ussxfeat as F
+    from . import ussxspec as X
+    days = lambda s, e: (date.fromisoformat(e) - date.fromisoformat(s)).days          # noqa: E731
+    near = lambda e, t: abs(days(t, e)) <= S.SEC_END_D                                 # noqa: E731
+
+    def kind(r) -> str:
+        n = days(r[0], r[1])
+        return next((k for k, (a, b) in (("q", X.SEC_Q_DAYS), ("9", X.SEC_9M_DAYS), ("y", X.SEC_FY_DAYS)) if a <= n <= b), r[0])
+
+    rows = sorted((r for r in rows if r[0] and days(r[0], r[1]) >= X.SEC_Q_DAYS[0]), key=lambda r: r[3])
+    first: dict[tuple, float] = {}                                                     # 同一段期間第一次寫的（起日差一兩天算同一段）
+    born: dict[str, str] = {}                                                          # 期末日 → 第一次出現的公布日
+    for r in rows:
+        first.setdefault((kind(r), r[1]), r[2])
+        born.setdefault(r[1], r[3])
+    redo = lambda r: abs(r[2] - first[(kind(r), r[1])]) > S.RESTATE_TOL * abs(first[(kind(r), r[1])] or 1)      # noqa: E731
+    out: dict[str, tuple] = {}
+    for fd in sorted({r[3] for r in rows}):
+        now = [r for r in rows if r[3] == fd]
+        top = max(r[1] for r in now)
+        for end in sorted({r[1] for r in now if born[r[1]] == fd or (r[1] == top and r[4].endswith("/A"))}):
+            ago = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+            snap = {(kind(r), r[1]): r for r in rows if r[3] <= fd and 0 <= days(r[1], end) <= 800}       # 送出那天為止，同一段期間最新的
+            q = F.sec_quarters({"x": list(snap.values())}).get("x") or {}
+            if end not in q:
+                continue
+            ly = next((v for e, (v, _) in q.items() if near(e, ago)), None)
+            if ("q", end) not in snap:                                                 # 第四季是減出來的
+                fy = next((r for (k, e), r in snap.items() if k == "y" and near(e, ago)), None)
+                nine = next((r for (k, _), r in snap.items() if fy and k == "9" and r[0] == fy[0]), None)
+                if fy and nine and redo(fy) and not redo(nine):
+                    out.pop(end, None)
+                    continue
+            out[end] = (q[end][0], ly)
+    return out
+
+
+def parse_sec(doc: dict) -> dict | None:
+    """companyfacts → {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（單季，每一季用自己那份財報的版本）；
+    營收、淨利都沒有＝None。公司換過項目名稱的（萬事達卡的淨利 2014 起改用 ProfitLoss、博通的營收 2018 起改名）會留著很久以前的舊季：
+    比最新一季早 SEC_OLD_D 天以上的不要。"""
+    from . import secfin as SF
+    Q = {t: _own(rows) for t, rows in SF.extract(doc, "2018-01-01", tags=sec_tags(), every=True).items()}
+    ends = [e for d in Q.values() for e in d]
+    if not ends:
+        return None
+    lo = (date.fromisoformat(max(ends)) - timedelta(days=SEC_OLD_D)).isoformat()
+    keep = {t: {e: d[e] for e in sorted(d)[-KEEP_SEC:] if e >= lo} for t, d in Q.items()}
+    val, ly = ({t: {e: x[i] for e, x in d.items() if x[i] is not None} for t, d in keep.items()} for i in (0, 1))
+    return {"rev": {t: val[t] for t in S.SEC_REV if val.get(t)}, "ni": val.get("NetIncomeLoss") or {},
+            "ly": {("ni" if t == "NetIncomeLoss" else t): d for t, d in ly.items() if d}}
+
+
+def sec_need(r: dict, now_et: str) -> bool:
+    """這一家要不要去看證監會：沒看過、或最新公布的那一季還沒有（一天看一次）；查不到編號、沒有季報的隔 SEC_NO_DAYS 天。"""
+    today, at = now_et[:10], r.get("sec_at") or ""
+    if at == today:
+        return False
+    if at and (r.get("cik") == 0 or not r.get("sec")):
+        return (date.fromisoformat(today) - date.fromisoformat(at)).days >= SEC_NO_DAYS
+    if not r.get("sec") or "ly" not in r["sec"]:              # 沒有 ly＝舊格式（VER 3 以前），重抓一次
+        return True
+    done = [k for k, v in (r.get("q") or {}).items() if v.get("rt") and v["rt"] <= now_et]
+    if not done:
+        return False
+    e = date.fromisoformat(max(done))
+    have = [k for d in (r["sec"].get("ni") or {}, *(r["sec"].get("rev") or {}).values()) for k in d]
+    return not any(abs((date.fromisoformat(k) - e).days) <= S.SEC_END_D for k in have)
+
+
+def sec_update(S_: dict, now_et: str, *, email: str | None = None, budget_s: float = SEC_BUDGET_S,
+               tickers=None, facts=None) -> dict:
+    """要看的那幾家各抓一次 companyfacts（改 S_ 裡的 cik、sec、sec_at）。沒有設 SEC_CONTACT_EMAIL＝跳過。"""
+    from . import secfin as SF
+    from .ussxdata import ysym
+    need = [c for c in sorted(S_) if sec_need(S_[c], now_et)]
+    st = {"need": len(need), "ok": 0, "none": 0, "err": []}
+    email = email or SF.contact()
+    if not need or not email:
+        if need:
+            st["err"].append("證監會：沒有設聯絡信箱，跳過")
+        return st
+    t0 = _time.time()
+    try:
+        tick = (tickers or SF.fetch_tickers)(email)
+    except Exception as e:                                   # noqa: BLE001
+        st["err"].append(f"證監會代號對照：{type(e).__name__}: {str(e)[:100]}")
+        return st
+    for c in need:
+        if _time.time() - t0 > budget_s:
+            st["err"].append("證監會：時間到，下一班接著抓")
+            break
+        r = S_[c]
+        r["cik"] = int(tick.get(ysym(c)) or 0)
+        if not r["cik"]:
+            r["sec_at"] = now_et[:10]
+            st["none"] += 1
+            continue
+        try:
+            x = parse_sec((facts or SF.fetch_facts)(r["cik"], email))
+        except Exception as e:                               # noqa: BLE001 —— 一家抓不到只少那一家，下一班再試
+            if "404" in str(e):                              # 沒有 companyfacts（剛上市、只送外國表單）
+                x = None
+            else:
+                st["err"].append(f"證監會 {c}：{type(e).__name__}: {str(e)[:100]}")
+                continue
+        r["sec_at"] = now_et[:10]
+        if x:
+            r["sec"] = x
+            st["ok"] += 1
+        else:
+            st["none"] += 1
+        if facts is None:
+            _time.sleep(SEC_WAIT)
+    return st
 
 
 def merge_q(old: dict, new: dict, ts: dict | None = None) -> dict:
@@ -311,8 +459,8 @@ def fetch_one(Y, c: str, at: str, now: datetime) -> tuple[str, dict | None, str]
 
 
 def update(codes: list[str] | None = None, *, now: datetime | None = None, force: bool = False, budget_s: float = BUDGET_S,
-           Y=None, fetch=None, nq_fetch=None, path: Path | None = None, made: str | None = None) -> dict:
-    """抓這一輪、寫 data/lab/earn_us_raw.json；回統計。fetch(Y, 代號, 收盤日, now)、nq_fetch(日期) 測試用。"""
+           Y=None, fetch=None, nq_fetch=None, sec_fetch: dict | None = None, path: Path | None = None, made: str | None = None) -> dict:
+    """抓這一輪、寫 data/lab/earn_us_raw.json；回統計。fetch(Y, 代號, 收盤日, now)、nq_fetch(日期)、sec_fetch（sec_update 的參數）測試用。"""
     from .uscard import last_close
     t0 = _time.time()
     now = now or datetime.now(timezone.utc)
@@ -324,8 +472,9 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
     old = load(path)
     stat = {"want": want, "codes": len(codes), "ok": 0, "nq": 0, "skip_n": 0, "err": []}
     S_ = {c: dict((old.get("s") or {}).get(c) or {}) for c in codes}
-    need = [c for c in codes if force or S_[c].get("at") != want]
-    if not need and old.get("at") == want and sorted(old.get("s") or {}) == sorted(codes) and not force:
+    need = [c for c in codes if force or S_[c].get("at") != want or "ts" not in S_[c]]      # 沒有 ts＝VER 1 抓的，重抓一次
+    sec_todo = [c for c in codes if sec_need(S_[c], now_et)]
+    if not need and not sec_todo and old.get("at") == want and sorted(old.get("s") or {}) == sorted(codes) and not force:
         stat["skip"] = f"已經有 {want} 收盤的資料"
         return stat
     if need and Y is None:
@@ -356,7 +505,8 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
                 stat["err"].append(f"{c} {msg}")
                 continue
             qs = x["qs"]
-            r["q"] = merge_q(r.get("q"), qs.get("q"), x.get("ts"))
+            r["q"] = merge_q(chart_q(r.get("q")), qs.get("q"))
+            r["ts"] = merge_ts(r.get("ts"), x.get("ts"))
             if qs.get("q0"):
                 r["q0"] = qs["q0"]
             r["snap"] = snapshot(r.get("snap"), r["q"], qs.get("q0"), want, now_et)
@@ -375,6 +525,17 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
                 r["err"] = msg
             stat["ok"] += 1
     nq, done = dict(old.get("nq") or {}), list(old.get("nq_done") or [])
+
+    def keep_doc() -> bool:
+        cut = (date.fromisoformat(want) - timedelta(days=400)).isoformat()
+        return save({"ver": VER, "made": made or today_tw().isoformat(), "at": want,
+                     "codes": sorted(codes), "s": {c: S_[c] for c in sorted(codes)},
+                     "nq": {d: v for d, v in nq.items() if d >= cut}, "nq_done": sorted(d for d in set(done) if d >= cut)}, path)
+
+    stat["changed"] = keep_doc()                              # 先存一次：後面兩段（證監會、那斯達克）拖到整支被砍，Yahoo 抓好的也留得住
+    s2 = sec_update(S_, now_et, **({} if sec_fetch is None else sec_fetch))
+    stat["sec"] = f"{s2['ok']}/{s2['need']}"
+    stat["err"] += s2["err"]
     todo = nq_need(S_, nq, done, now.astimezone(_ny()).date().isoformat())
     if todo:
         if nq_fetch is None:
@@ -382,7 +543,7 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             nq_fetch = lambda d: fetch_earn_day(d, timeout=30, retries=1)  # noqa: E731
         cs_, bad = set(codes), 0
         for d in todo:
-            if _time.time() - t0 > budget_s + 60:
+            if _time.time() - t0 > budget_s + 60 + (SEC_BUDGET_S if s2["need"] else 0) / 2:
                 stat["err"].append("那斯達克：時間到，下一輪再補")
                 break
             _, rows, msg = nq_fetch(d)
@@ -402,9 +563,5 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             if d not in done:
                 done.append(d)
             stat["nq"] += 1
-    cut = (date.fromisoformat(want) - timedelta(days=400)).isoformat()
-    doc = {"ver": VER, "made": made or today_tw().isoformat(), "at": want,
-           "codes": sorted(codes), "s": {c: S_[c] for c in sorted(codes)},
-           "nq": {d: v for d, v in nq.items() if d >= cut}, "nq_done": sorted(d for d in set(done) if d >= cut)}
-    stat["changed"] = save(doc, path)
+    stat["changed"] = keep_doc() or stat["changed"]
     return stat

@@ -61,7 +61,7 @@ jobs:
 
       - name: 回補
         env:
-          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 ussxfill 的 SEC 那一段、secprobe、secdocsprobe、uschipprobe、uschipfill 讀（arm/lab/secfin.py、insider.py），不印、不存
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 ussxfill 的 SEC 那一段、secprobe、secdocsprobe、uschipprobe、uschipfill、earnus 讀（arm/lab/secfin.py、insider.py），不印、不存
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}   # 只有 dimsprobe:blocked 驗 FRED 正式介面時讀，不印
         run: |
           MODE="full"
@@ -159,9 +159,15 @@ jobs:
             #   uschipfill＝三個都做；uschipfill:ins＝只做冒號後面這幾個（cftc_nq、lev、ins）
             ONLY="${MODE#uschipfill}"; ONLY="${ONLY#:}"
             timeout 3300 python3 scripts/fetch_heat_us.py --backfill --only "${ONLY:-cftc_nq,lev,ins}"
+          elif [ "$MODE" = "earnusprobe2" ]; then
+            # 美股財報季探針 2：Yahoo 營收整批空值的原因、證監會有哪些營收項目（只印）
+            timeout 600 python3 scripts/probe_earnus2.py
           elif [ "${MODE#earnusprobe}" != "$MODE" ]; then
             # 美股財報季的資料探針（docs/lab_earnings_plan.md 第 11.2 節）：Yahoo 單季預估與實際營收、那斯達克行事曆欄位；只印不寫
             timeout 900 python3 scripts/probe_earnus.py $(echo "${MODE#earnusprobe}" | tr ":," "  ")
+          elif [ "$MODE" = "earnus" ]; then
+            # 美股財報季的資料現在就抓一次（Yahoo＋證監會季報＋那斯達克；同 afterhours_refresh.yml 那一步）→ data/lab/earn_us_raw.json
+            pip install --quiet numpy && timeout 900 python3 scripts/fetch_earn_us.py
           elif [ "${MODE#twearly}" != "$MODE" ]; then
             # 台股早年官方每日行情回補（docs/lab_earnings_plan.md 第 14 節第 1 段）：證交所 2004～2012、櫃買 2008～2012；可重跑續補
             #   twearly＝兩個市場；twearly:tw／twearly:tp＝只補一個

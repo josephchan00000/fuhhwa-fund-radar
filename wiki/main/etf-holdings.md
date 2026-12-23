@@ -69,7 +69,7 @@
 ### 個股報價日與貢獻（2026-10-21）
 
 - **貢獻在 CI 端算好存進落檔的 `detail`**（`etfholdings.annotate`，個股報價 ← `arm/dayquotes.latest`＋`yahooq.fetch_foreign_on`）——容器內 proxy 擋 twse/tpex，建表時取不到報價；儀表板端 `etfholdings.view()` 只讀 `detail` 純渲染。
-- **使用者決定**：漲跌一律用**最新交易日 T**（搭配各 ETF 最新揭露的持股；快照日≠T 時網頁兩個日期都標＋「不同日」章）；**海外只用已收盤的價格**，當地還沒收盤標「待收盤」，下一班自動補上。GitHub cron 常晚好幾小時，17:40 班拖到美股開盤前才跑就整批待收盤；2026-11-12 起 05:08 美股收盤排程（Routine ④）順便 dispatch 一次 `etf_holdings.yml`，美股一收盤就補上。
+- **使用者決定**：漲跌一律用**最新交易日 T**（搭配各 ETF 最新揭露的持股；快照日≠T 時網頁兩個日期都標＋「不同日」章）；**海外只用已收盤的價格**，當地還沒收盤標「待收盤」，下一班自動補上；下面小字列前一個交易日的漲跌與日期（2026-12-24 起；`lp`、`yahooq.last_done`，不算貢獻）。美股前一天收盤是空值先補（`yahoobar.fill_prev`），不然當天沒有漲跌。2026-11-12 起 05:08 美股收盤排程（Routine ④）順便 dispatch 一次 `etf_holdings.yml`，美股一收盤就補上。
 - `arm/dayquotes.latest()`：決定 T（官方休市表、交易日 14:00 後才試今天），**上市、上櫃都要取到 T**（openapi 日期剛好是 T 就用；不是就抓 MI_INDEX／櫃買 dailyQuotes 指定日期版，
   正負號在「漲跌(+/-)」欄的 HTML 裡、X＝不比價；櫃買回應日≠T 不收），自我檢查「收盤 − 漲跌 ＝ 前一交易日官方收盤（籌碼雷達分片）」≥80% 才採用，拿不到換前一交易日——**絕不各取各的**。
 - `yahooq.close_on()`：日線依 `gmtoffset` 換當地日期、`currentTradingPeriod` 正在交易的那天不收、那根收盤是空值改用 `regularMarketPrice`（最後成交時戳要落在當地那一天；
@@ -102,7 +102,7 @@
 - **第三方交叉驗證＝純 HTTP 已證實不可行（2026-07-30 兩輪 CI 探針，使用者核可三站後實測、決定收在這裡）**：**玩股網** `www.wantgoo.com/stock/etf/{code}/constituent` 兩個 URL 皆 **403**
   （WAF 擋機房 IP；它的資料基準最理想：官方說明寫含「櫃買中心公開揭露之申購買回清單」、每交易日更新，也是唯一涵蓋上櫃的候選）；**CMoney** `www.cmoney.tw/etf/tw/{code}/fundholding` HTTP 200、259KB，
   但持股全在 XHR 後面（HTML 內「成分股」只出現在 meta 文案；bundle 改成 HEAD 問大小、由大到小深掃主檔後**仍找不到任何持股相關端點**）；**ETF觀測站** `fundclear.com.tw`（集保）是**基金**觀測站，
-  bundle 撈出的 API 全是 `/api/performance/*`、`/api/offshore/*`，不做 ETF 持股。**要再撿起來只有瀏覽器路線**（玩股網若是擋 UA／無頭特徵則有機會，若是擋 IP 信譽則一樣不通）。
+  bundle 撈出的 API 全是 `/api/performance/*`、`/api/offshore/*`，不做 ETF 持股。**要再撿起來只有瀏覽器路線**。
   探針保留（`pcf.third_party_cands()`／`probe_third_party()`，只在 `--probe` 模式跑）。**決策背景**：第三方源的價值在「假無異動」修好後已從「補涵蓋」降為「多一個驗證章」——00998A／00986D 本來就有真實 Δ。
   現行驗證維持「etfinfo 主＋Yahoo 驗構成」；本家三檔第一手 fhtrust。
 

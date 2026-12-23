@@ -108,8 +108,8 @@ def test_parse_screen():
     assert len(got) == 2
 
 
-def test_names_for_prefers_saved_screen_then_fetch_then_old(tmp_path, monkeypatch):
-    """配置頁美股的英文名稱：資料夾的篩選器檔有名稱欄就用；舊檔（6 欄）沒有就抓一次篩選器；都沒有沿用 old。"""
+def test_names_for_prefers_saved_screen_then_old_then_fetch(tmp_path, monkeypatch):
+    """配置頁美股的英文名稱：資料夾的篩選器檔有名稱欄就用；舊檔（6 欄）沒有就看 old；都沒有的才抓一次篩選器（那斯達克網站常連不上，一輪白等幾分鐘）。"""
     monkeypatch.setenv("USSX_DIR", str(tmp_path))
     UD._write(tmp_path / "screen.json.gz", {"AAA": ["nyse", "", "", "", None, None, "Aaa Corp"],
                                             "BBB": ["nyse", "", "", "", None, None]})
@@ -126,6 +126,9 @@ def test_names_for_prefers_saved_screen_then_fetch_then_old(tmp_path, monkeypatc
     def boom():
         raise OSError("blocked")
     assert UD.names_for(["BBB"], old={"BBB": "Old Name"}, fetch=boom) == {"BBB": "Old Name"}
+    assert UD.names_for(["BBB"], fetch=boom) == {}
+    UD.names_for(["BBB"], old={"BBB": "Old Name"}, fetch=fetch)
+    assert calls == [1]                                                                    # 有舊的也不抓
 
 
 @pytest.fixture()

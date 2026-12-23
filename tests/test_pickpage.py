@@ -433,6 +433,9 @@ def test_us_rows_same_columns_as_tw():
     assert round(anf["bm"], 4) == round(82 / 99 - 1, 4)                                # 10/16 收盤 99 → 11/10 收盤 82
     assert "收盤跌破 50 日線才賣（現在比 50 日線高 4.2%）" == anf["sell"] and "11/11（三）開盤賣（11/10 收盤跌破 50 日線）" == qlys["sell"]
     assert sezl["new"] and sezl["r"] is None and sezl["bm"] is None
+    G2 = _G()
+    G2["rows"][0].update(pct=-0.095, ab=False)                                                   # 買在線下、還沒站上過：現在在線下也不賣（ussxbook.run）
+    assert PP.us_rows(G2, _B())[0][0]["sell"] == "買進後還沒站上 50 日線（現在低 9.5%）；先站上、之後收盤再跌破才賣"
     assert "這週名單第 4 名、強度 97" in anf["why"] and anf["w"] == "占這條策略的錢 14%"
     assert todo == [{"c": "SN", "n": todo[0]["n"], "att": todo[0]["att"], "when": "11/16（一）開盤買", "note": "約 12%", "why": "這週名單第 2 名"}]
     assert gone[0]["c"] == "PAYC" and gone[0]["r"] == -0.136 and gone[0]["rd"] == "2026-11-06"

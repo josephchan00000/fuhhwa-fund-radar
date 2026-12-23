@@ -27,6 +27,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from ..clock import today_tw
+from ..yahoobar import fill_last, fill_prev
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -132,7 +133,7 @@ def _local_date(ts, off: int) -> date:
 def parse_chart(doc: dict, now: float | None = None) -> dict | None:
     """Yahoo chart（日線、events=div,split）→ {"d","o","h","l","c","v","div","spl"}；週末、還在交易中的那一天不收；
     收盤沒有的那天不收（開高低沒有的那天用收盤代替）。回應裡沒有 result＝None（查不到）。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return None
     meta = res.get("meta") or {}
@@ -356,7 +357,12 @@ def fetch_since(sym: str, start: str, now: float | None = None, timeout: int = 6
     url = CHART_URL.format(sym=urllib.parse.quote(sym), p1=p1, p2=p2)
     for k in range(3):
         try:
-            s = parse_chart(json.loads(_get(url, timeout=timeout).decode("utf-8")))
+            doc = json.loads(_get(url, timeout=timeout).decode("utf-8"))
+            try:                                             # 前幾天的收盤是空值：用隔天的前收補（50 日線的檢查才不會跳過那一天）
+                fill_prev((((doc or {}).get("chart") or {}).get("result") or [None])[0], sym, p2, lambda u: _get(u, timeout=timeout))
+            except Exception as e:                           # noqa: BLE001
+                _log(f"{sym} 日線有空值，前收也抓不到：{type(e).__name__}")
+            s = parse_chart(doc)
             return sym, (s if s is not None else {"d": []}), "ok"
         except Exception as e:                                # noqa: BLE001
             msg = str(e)
@@ -468,7 +474,8 @@ def clean_name(x) -> str:
 
 def names_for(codes, old: dict | None = None, fetch=None) -> dict:
     """{代號: 英文公司名}（配置頁美股的名稱後備；中文簡介在 config/holding_profiles.json）。先看資料夾裡的篩選器檔
-    （2026-10-24 以前存的沒有名稱欄），缺的再抓一次篩選器（三個請求）；都沒有就沿用 old。只回 codes 裡的代號。"""
+    （2026-10-24 以前存的沒有名稱欄）、再看 old，都沒有的才抓一次篩選器（三個請求；2026-12-17 起從 GitHub 一直連不上，
+    一輪白等幾分鐘）。只回 codes 裡的代號。"""
     codes = [c for c in dict.fromkeys(codes or []) if c]
     out = {}
     try:
@@ -479,19 +486,18 @@ def names_for(codes, old: dict | None = None, fetch=None) -> dict:
         r = scr.get(c) or []
         if len(r) > 6 and r[6]:
             out[c] = r[6]
+        elif (old or {}).get(c):
+            out[c] = old[c]
     if any(c not in out for c in codes):
         try:
             got = (fetch or fetch_screen)()
         except Exception as e:                              # noqa: BLE001
-            _log(f"名稱：篩選器抓不到（{type(e).__name__}），沿用舊的")
+            _log(f"名稱：篩選器抓不到（{type(e).__name__}）")
             got = {}
         for c in codes:
             r = got.get(c) or []
             if c not in out and len(r) > 6 and r[6]:
                 out[c] = r[6]
-    for c in codes:
-        if c not in out and (old or {}).get(c):
-            out[c] = old[c]
     return out
 
 

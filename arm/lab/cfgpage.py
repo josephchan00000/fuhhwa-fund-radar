@@ -905,7 +905,7 @@ def _ua(c: str, G: dict) -> str:
 
 def us_state(bundle: dict) -> dict:
     """美股持股（配置頁 v2 的 ①②③ 共用；w 都是占全部資金）。
-    rows＝持有中 [{c, ent, r, pct（比 50 日線）, sell（哪天開盤賣）, trig, rk, rs, w}]；todo＝待買進 [{c, d, rk, rs, w}]；
+    rows＝持有中 [{c, ent, r, pct（比 50 日線）, ab（買進後站上過 50 日線沒有；沒站上過的跌破不賣）, sell（哪天開盤賣）, trig, rk, rs, w}]；todo＝待買進 [{c, d, rk, rs, w}]；
     gone＝每天的檢查跌破 50 日線、賣出日已經過了的 [{c, on, trig}]；idle＝現金；free＝下一份名單出來時的空位；nf＝下一份名單哪天收盤。
     每週紀錄（週六）之後，每天的 50 日線檢查（W）比較新：漲跌與比重照 W 的收盤更新；賣出日已過的算現金；
     買進日已過的算持有（那一檔的新價格要等下一份每週紀錄，比重照買進時）。"""
@@ -923,6 +923,7 @@ def us_state(bundle: dict) -> dict:
     nx = n.get("next")
     upd = bool(W.get("d") and n.get("d") and W["d"] > n["d"])
     wl = {x["c"]: x for x in W.get("hold") or []}
+    wn = {x["c"]: x for x in W.get("new") or [] if x.get("epx")}      # 這週開盤剛買的：每天的檢查有買進價就照它
     rank = {x["c"]: (i + 1, x.get("rs")) for i, x in enumerate(n.get("list") or [])}
     wsold = {x["c"]: x for x in W.get("sell") or [] if x.get("on")}
     Lw = ((qm or {}).get("L") or {}).get("weeks") or {}               # 開始照做那一週（QM_LIVE）週末的收盤：上線以來的起點
@@ -948,6 +949,7 @@ def us_state(bundle: dict) -> dict:
         bt = bool(h.get("ent")) and h["ent"] <= QX.QM_LIVE              # 開始照做那天以前照規則買的＝回測
         cur, p0 = (h.get("px") or 0.0) * g, px0.get(c)
         rows.append({"c": c, "ent": h.get("ent"), "r": None if r is None else (1 + r) * g - 1, "pct": CPG._qm_pct_ma(h, x),
+                     "ab": bool(x["above"] if x.get("above") is not None else h.get("above", True)),
                      "sell": sell, "trig": trig, "v": w0 * g, "rk": rk, "rs": rs, "bt": bt, "p0": p0 if bt else None,
                      "rl": (cur / p0 - 1) if bt and p0 and cur else None})
     split, _ = CPG.qm_buy_split(n, W)
@@ -957,7 +959,12 @@ def us_state(bundle: dict) -> dict:
         rk, rs = rank.get(c) or (None, None)
         it = {"c": c, "v": wb, "d": nx, "rk": rk, "rs": rs}
         if bought and wb > 1e-6:                                # 買進日已經過了：算持有
-            rows.append(dict(it, ent=nx, r=None, pct=None, sell=None, trig=None, new=True))
+            x, s0 = wn.get(c) or {}, wsold.get(c) or {}
+            if s0 and last and s0["on"] <= last:                    # 買進後站上、又跌破，已經賣了
+                gone.append({"c": c, "on": s0["on"], "trig": s0.get("trig")})
+                continue
+            rows.append(dict(it, ent=x.get("ent") or nx, r=x.get("r"), pct=x.get("pct"), ab=x.get("above", True), v=wb * (1 + (x.get("r") or 0.0)),
+                             sell=s0.get("on"), trig=s0.get("trig"), new=True, epx=x.get("epx"), px=x.get("px")))
             idle -= wb
         elif not bought:
             todo.append(it)
@@ -1066,7 +1073,7 @@ def _urow(r: dict, G: dict, todo: bool = False) -> str:
         if r.get("sell"):
             b += f'・{_mdw(r["sell"])}開盤賣（{_md(r["trig"])} 收盤跌破 50 日線）'
         elif r.get("pct") is not None:
-            b += f'・比 50 日線{"高" if r["pct"] >= 0 else "低"} {abs(r["pct"]) * 100:.1f}%'
+            b += f'・比 50 日線{"高" if r["pct"] >= 0 else "低"} {abs(r["pct"]) * 100:.1f}%' + ("" if r.get("ab", True) else "（買進後還沒站上過）")
         elif r.get("new"):
             b += "・漲跌等這週六的持股紀錄"
     why = ""

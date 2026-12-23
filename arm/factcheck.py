@@ -107,13 +107,15 @@ def yahoo_index_series(key: str) -> dict[str, tuple[float, float | None]] | None
     2026-07-22 新增：費半等美股指數收盤點位媒體少登，查證代理連三日出錯
     （週跌幅誤植／誤引盤中快照／同日兩報 3.7% vs 5.21% 矛盾）——改由官方序列程式化驗證。"""
     import urllib.parse
+
+    from .yahoobar import fill_last
     sym = _US_IDX_SYM.get(key)
     if not sym:
         return None
     doc = _get_json("https://query1.finance.yahoo.com/v8/finance/chart/"
                     f"{urllib.parse.quote(sym)}?range=1mo&interval=1d")
     try:
-        res = doc["chart"]["result"][0]
+        res = fill_last(doc["chart"]["result"][0])
         ts = res["timestamp"]
         closes = res["indicators"]["quote"][0]["close"]
     except Exception:

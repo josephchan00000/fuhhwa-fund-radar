@@ -48,6 +48,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from ..clock import bar_day, today_tw
+from ..yahoobar import fill_last, fill_prev
 from . import heatdata as HD
 from .heatfetch import BROWSER, BLS, DBN, _get, _merge, _post_json, _replace, _twca_ctx, parse_dbnomics
 from .market import log
@@ -62,7 +63,7 @@ US_INDEX_SYM = {"spx": "^GSPC", "ixic": "^IXIC", "ndx": "^NDX", "sox": "^SOX"}
 def parse_yahoo(doc: dict, now: float, adj: bool = False) -> dict:
     """chart API 的回應 → {日期: 收盤（adj＝True 時含息還原收盤）}。
     日期＝交易所當地日期（bar_day）；交易時段還沒結束（＋15 分鐘）的當天 bar 不收；週末 bar 不收。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return {}
     meta = res.get("meta") or {}
@@ -94,7 +95,14 @@ def yahoo_us(name: str, sym: str, start: str = "1900-01-01", adj: bool = False) 
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
            f"?period1={p1}&period2={p2}&interval=1d" + ("&events=div%2Csplit" if adj else ""))
     doc = json.loads(_get(url, timeout=60).decode("utf-8"))
-    new = parse_yahoo(doc, time.time(), adj=adj)
+    now = time.time()
+    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    try:
+        for d, v in fill_prev(res, sym, now, lambda u: _get(u, timeout=30), have=HD.load(name)):
+            log(f"[heat-us] {name} {d} 日線是空值，用隔天的前收補 {v}")
+    except Exception as e:                                # noqa: BLE001 —— 補不到就下一班再試
+        log(f"[heat-us] {name} 日線有空值，前收也抓不到：{type(e).__name__}")
+    new = parse_yahoo(doc, now, adj=adj)
     if adj:                                               # 含息還原會改寫整段歷史：整段換
         return _replace(name, "yahoo", new)
     return _merge(name, "yahoo", new)
@@ -106,7 +114,7 @@ LEV_START = "2008-11-01"                                   # 最早的一檔（S
 def parse_yahoo_dv(doc: dict, now: float) -> dict:
     """chart API → {日期: 成交金額（收盤 × 成交量，美元）}；日期與還沒收盤的判斷同 parse_yahoo。
     Yahoo 的收盤與成交量都會依之後的分割調整，相乘後和當時的成交金額一樣，所以歷史不會因為分割改寫。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return {}
     meta = res.get("meta") or {}

@@ -149,9 +149,11 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
         lines.append("警訊：全部持股放現金中；下面是照規則該有的股票，警訊解除後照這樣買回。")
     if c in rows:
         r = rows[c]
-        if r.get("new"):
+        if r.get("new") and r.get("epx") is None:
             lines.append(f'持有中：{CPG._mdw(r["ent"])}開盤買進；買進價和漲跌等這週六的持股紀錄。占這條策略的錢約 {CPG._wp(r["w"])}。')
         else:
+            if r.get("new"):                                       # 這週剛買的：買進價來自每天的檢查
+                h0 = r
             epx = _num((h0 or {}).get("epx"))
             rr = r.get("r")
             hp = _num((h0 or {}).get("px"))
@@ -169,7 +171,8 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
             ma, pct = _num((W0 or {}).get("ma")), _num((W0 or {}).get("pct"))
             if ma is None:
                 ma, pct = _num((h0 or {}).get("ma")), r.get("pct")
-            t = "收盤跌破 50 日線，就在下一個交易日開盤賣"
+            t = "收盤跌破 50 日線，就在下一個交易日開盤賣" if r.get("ab", True) else \
+                "買進後還沒站上 50 日線：先站上、之後收盤再跌破，才在下一個交易日開盤賣"
             if ma is not None:
                 t += f"：50 日線現在 <b>{_px(ma)}</b>"
                 if pct is not None:
@@ -624,7 +627,7 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
     cal = card.get("cal") or []
     S = card.get("s") or {}
     hold0 = {h["c"]: h for h in n.get("hold") or []}
-    W0 = {h["c"]: h for h in W.get("hold") or []}
+    W0 = {h["c"]: h for h in [*(W.get("hold") or []), *(W.get("new") or [])]}
     rank = {x["c"]: (i + 1, x.get("rs")) for i, x in enumerate(n.get("list") or [])}
     held = {r["c"] for r in G["rows"]} | {x["c"] for x in G["gone"]}
     intros = CPG._us_intros()
@@ -643,7 +646,7 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
         if c in rows and not rows[c].get("new") and h0 and h0.get("ent"):
             ent = [h0["ent"], _num(h0.get("epx"))]
         elif c in rows and rows[c].get("new"):
-            ent = [rows[c]["ent"], None]
+            ent = [rows[c]["ent"], _num(rows[c].get("epx"))]
         g = next((x for x in G["gone"] if x["c"] == c), None)
         if g and h0 and h0.get("ent"):
             ent = [h0["ent"], _num(h0.get("epx"))]

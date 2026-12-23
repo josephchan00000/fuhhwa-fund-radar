@@ -1,4 +1,4 @@
-"""美股財報季（arm/lab/earnusdata.py 抓、arm/lab/earnus.py 算；規格 arm/lab/ernusspec.py VER 1）。
+"""美股財報季（arm/lab/earnusdata.py 抓、arm/lab/earnus.py 算；規格 arm/lab/ernusspec.py VER 2）。
 假資料照 2026-11-20 資料探針（scripts/probe_earnus.py）印出來的 Yahoo、那斯達克格式。"""
 import json
 from datetime import datetime, timezone
@@ -30,6 +30,107 @@ def _qs():
         "calendarEvents": {"earnings": {"earningsDate": [{"fmt": "2027-02-11"}], "isEarningsDateEstimate": True}},
         "incomeStatementHistoryQuarterly": {"incomeStatementHistory": [
             {"endDate": {"fmt": "2026-06-30"}, "totalRevenue": {"raw": 1179468000}, "grossProfit": {"raw": 0}}]}}]}}
+
+
+def test_revenue_moves_to_operating_revenue_when_total_is_empty():
+    """2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的，同樣的數字在 quarterlyOperatingRevenue。"""
+    pt = lambda d, v: {"asOfDate": d, "periodType": "3M", "reportedValue": {"raw": v}}      # noqa: E731
+    o = {"timeseries": {"result": [{"meta": {"type": ["quarterlyTotalRevenue"]}, "quarterlyTotalRevenue": [pt("2026-06-30", 11)]},
+                                   {"meta": {"type": ["quarterlyOperatingRevenue"]}, "quarterlyOperatingRevenue": [pt("2026-06-30", 9), pt("2026-09-30", 12)]},
+                                   {"meta": {"type": ["quarterlyNetIncome"]}, "quarterlyNetIncome": [pt("2026-09-30", 3)]}]}}
+    assert D.parse_ts(o) == {"2026-06-30": {"rev": 11, "op": 9}, "2026-09-30": {"ni": 3, "op": 12}}
+
+
+def test_which_revenue_can_be_used():
+    """規格第 6 點（VER 3、4）：Visa 的「營業收入」不是總營收（15,615，證監會與分析師都是 12,139）→ 不能拿來否決證監會、也不能拿來算；
+    證監會的項目只有一部分收入（比每一種口徑都少）→ 整家不用；房貸公司的負數不算年增。"""
+    E9, A9 = "2026-09-30", "2025-09-30"
+    q = lambda rev: {E9: {"rt": "2026-10-28T16:05", "rev": rev}}      # noqa: E731
+    ts = {E9: {"op": 15615}, A9: {"op": 13796}}
+    sec = lambda t, a, b: {"rev": {t: {E9: a}}, "ly": {t: {E9: b}}}      # noqa: E731
+    X, Y = "RevenueFromContractWithCustomerExcludingAssessedTax", "InterestIncomeExpenseNet"
+    assert E.pair({"q": q(12139), "ts": ts, "sec": sec(X, 12139, 10724)}, E9, "rev") == (12139, 10724, "sec")
+    assert E.pair({"q": q(12139), "ts": ts}, E9, "rev") == (12139, None, "ych")                       # 差 29%：營業收入不能用
+    ok = {E9: {"op": 5598}, A9: {"op": 5000}}
+    assert E.pair({"q": q(5676), "ts": ok, "sec": sec(Y, 1423, 1300)}, E9, "rev") == (5598, 5000, "yts")      # 銀行的淨利息收入只是一部分
+    assert E.pair({"q": q(1697), "ts": {E9: {"op": 1572}, A9: {"op": 1360}}, "sec": sec(X, 1572, 1360)}, E9, "rev")[2] == "sec"      # 分析師看預訂金額，比財報多
+    reit = {"q": q(544), "ts": {E9: {"op": -931}, A9: {"op": 886}}}
+    assert E.pair(reit, E9, "rev") == (544, None, "ych") and E.rev_yoy(-931, 886) is None and E.rev_yoy(886, -1) is None
+    assert E.pair({**reit, "sec": sec(Y, 544, 400)}, E9, "rev") == (544, 400, "sec") and E.rev_yoy(544, 400) == 36.0
+    old = {"q": q(544), "sec": {"rev": {Y: {"2024-09-30": 544}}, "ly": {Y: {E9: 1}}}}
+    assert E.pair(old, E9, "rev") == (544, None, "ych")                                               # 沒有任何一季可以對的項目不用
+
+
+def test_bad_operating_revenue_quarter_is_not_used():
+    """美國銀行 2025 第四季：Yahoo 營業收入 31,180，證監會與分析師都是 28,367。一月中 10-K 還沒送：分析師口徑兩邊都有就用它；沒有的話那一季不用。"""
+    e = {"2025-12-31": 28367, "2026-03-31": 27400, "2026-06-30": 27900, "2026-09-30": 29958, "2026-12-31": 31204}
+    q = {k: {"rt": k + "T08:00", "rev": v} for k, v in e.items()}
+    ts = {k: {"op": 31180 if k == "2025-12-31" else v} for k, v in e.items()}
+    assert E.pair({"q": q, "ts": ts}, "2026-12-31", "rev") == (31204, 28367, "ych")
+    q.pop("2025-12-31")
+    q["2025-12-31"] = {"rt": "2026-01-14T06:45"}                                                      # 分析師口徑沒有去年那一季的營收
+    assert E.pair({"q": q, "ts": ts}, "2026-12-31", "rev")[2] == "yts"                                # 沒得對：只能用
+    low = {k: {"op": round(v * (0.94 if k == "2026-12-31" else 0.97))} for k, v in e.items()}             # 一直少 3%、這一季少 6%：算法不同，不是壞掉
+    assert "2026-12-31" in E.rev_sources({"q": q, "ts": low})[-1][1]
+    ts["2026-06-30"]["op"] = 25800                                                                    # 差 7.5%：只丟那一季
+    assert "2026-06-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
+
+
+def test_own_filing_edge_cases():
+    """第二輪審查：別份財報只寫到去年那一欄，不能把那一季蓋成重編過的；同一天補送兩季兩季都要有；起日差一天、又重編過，去年同季拿新的；更正版照更正的。"""
+    q = lambda a, z, v, f, form="10-Q": [a, z, v, f, form]      # noqa: E731
+    base = [q("2024-07-01", "2024-09-30", 80, "2024-10-30"), q("2025-07-01", "2025-09-30", 100, "2025-10-30")]
+    assert D._own([*base, q("2025-07-01", "2025-09-30", 70, "2026-10-30")])["2025-09-30"] == (100, 80)
+    assert D._own([*base, q("2025-07-01", "2025-09-30", 101, "2025-12-01", "10-Q/A")])["2025-09-30"] == (101, 80)
+    two = D._own([q("2026-01-01", "2026-03-31", 10, "2026-08-01"), q("2026-04-01", "2026-06-30", 12, "2026-08-01")])
+    assert two == {"2026-03-31": (10, None), "2026-06-30": (12, None)}
+    x = D._own([*base, q("2025-06-30", "2025-09-30", 64, "2026-10-30"), q("2026-07-01", "2026-09-30", 105, "2026-10-30")])
+    assert x["2026-09-30"] == (105, 64)
+
+
+def test_two_quarters_are_compared_with_the_analyst_number_directly():
+    q = {"2026-06-30": {"rt": "2026-07-28T16:05", "rev": 100}, "2026-09-30": {"rt": "2026-10-28T16:05", "rev": 100}}
+    ts = {"2025-09-30": {"op": 90}, "2026-06-30": {"op": 100}, "2026-09-30": {"op": 109.9}}
+    assert "2026-09-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
+
+
+def test_renamed_revenue_tag_is_checked_against_the_new_one():
+    """Alphabet 2025 第二季起營收改用 Revenues：舊名稱那幾季比 Yahoo 的資料早，用新名稱寫的去年同季對得上就能用；只有一部分的還是不用。"""
+    X, R = "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"
+    raw = lambda v: {"q": {"2026-06-30": {"rt": "2026-07-28T16:05", "rev": 119796}},      # noqa: E731
+                     "sec": {"rev": {X: {"2024-06-30": v, "2025-03-31": 90234}, R: {"2025-06-30": 96428, "2026-06-30": 119796}},
+                             "ly": {X: {"2025-03-31": 80539}, R: {"2025-06-30": 84742, "2026-06-30": 96428}}}}
+    assert E.pair(raw(84742), "2025-03-31", "rev") == (90234, 80539, "sec")
+    assert E.pair(raw(60000), "2025-03-31", "rev")[1] is None
+
+
+def test_each_quarter_uses_its_own_filing():
+    """賣掉一塊業務之後重編：APP 2025-03 那一季拿重編過的 1,159 比沒重編的 1,058，寫成 +9.5%；用那一季自己的財報是 1,484 比 1,058＝+40%。"""
+    u = lambda rows: {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [dict(zip(("start", "end", "val", "filed", "form"), r)) for r in rows]}}}}}  # noqa: E731
+    x = D.parse_sec(u([("2024-01-01", "2024-03-31", 1058, "2024-05-08", "10-Q"),
+                       ("2024-01-01", "2024-03-31", 1058, "2025-05-07", "10-Q"), ("2025-01-01", "2025-03-31", 1484, "2025-05-07", "10-Q"),
+                       ("2025-01-01", "2025-03-31", 1159, "2026-05-06", "10-Q"), ("2026-01-01", "2026-03-31", 1900, "2026-05-06", "10-Q")]))
+    assert x["rev"]["Revenues"] == {"2024-03-31": 1058, "2025-03-31": 1484, "2026-03-31": 1900}
+    assert x["ly"]["Revenues"] == {"2025-03-31": 1058, "2026-03-31": 1159}
+    # 第四季＝全年 − 前三季：年報把去年重編了、去年前三季還是舊的 → 減出來的兩個數字都不對，那一季不要；沒有重編就照減
+    q3 = [("2024-01-01", "2024-09-30", 76, "2024-10-30", "10-Q"), ("2024-01-01", "2024-12-31", 102, "2025-02-25", "10-K"),
+          ("2024-01-01", "2024-09-30", 76, "2025-10-30", "10-Q"), ("2025-01-01", "2025-09-30", 81, "2025-10-30", "10-Q"), ("2025-01-01", "2025-12-31", 112, "2026-02-25", "10-K")]
+    good = D.parse_sec(u([*q3, ("2024-01-01", "2024-12-31", 102, "2026-02-25", "10-K")]))
+    assert good["rev"]["Revenues"] == {"2024-12-31": 26, "2025-12-31": 31} and good["ly"]["Revenues"] == {"2025-12-31": 26}
+    bad = D.parse_sec(u([*q3, ("2024-01-01", "2024-12-31", 105, "2026-02-25", "10-K")]))
+    assert bad["rev"]["Revenues"] == {"2024-12-31": 26} and not bad["ly"]
+
+
+def test_sec_revenue_survives_a_renamed_profit_tag():
+    """萬事達卡的淨利 2014 起不用 NetIncomeLoss：營收照收，舊的淨利不要；最新一季有營收就不再每天重抓。"""
+    row = lambda a, z, v, f: {"start": a, "end": z, "val": v, "filed": f, "form": "10-Q"}      # noqa: E731
+    doc = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [row("2025-07-01", "2025-09-30", 8602, "2025-10-30"), row("2026-07-01", "2026-09-30", 9807, "2026-10-29")]}},
+                                 "NetIncomeLoss": {"units": {"USD": [row("2018-01-01", "2018-03-31", 5, "2018-05-01")]}}}}}
+    x = D.parse_sec(doc)
+    assert x == {"rev": {"Revenues": {"2025-09-30": 8602, "2026-09-30": 9807}}, "ni": {}, "ly": {"Revenues": {"2026-09-30": 8602}}}
+    q = {"2026-09-30": {"rt": "2026-10-29T08:04", "rev": 9807, "ni": 4628}}
+    assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")
+    assert E.pair({"q": q, "sec": x}, "2026-09-30", "rev") == (9807, 8602, "sec")
 
 
 def test_parse_quote_summary():
@@ -81,6 +182,50 @@ def test_nq_need_and_keep():
     assert D.nq_keep([["BRK/B", 1.0, 0.9, 3, "Sep/2026"], ["XYZ", 1, 1, 1, ""]], {"BRK.B"}) == {"BRK.B": [1.0, 0.9, 3, "Sep/2026"]}
 
 
+def _facts():
+    """證監會 companyfacts 的樣子：今年第三季、去年第三季（去年那次先寫 1,000，今年的 10-Q 重編成 990）、全年與前三季（第四季用減的）。"""
+    u = lambda rows: {"units": {"USD": [dict(zip(("start", "end", "val", "filed", "form"), r)) for r in rows]}}  # noqa: E731
+    return {"facts": {"us-gaap": {
+        "Revenues": u([("2025-07-01", "2025-09-30", 1000, "2025-10-30", "10-Q"), ("2025-07-01", "2025-09-30", 990, "2026-10-30", "10-Q"),
+                       ("2026-07-01", "2026-09-30", 1188, "2026-10-30", "10-Q"),
+                       ("2025-01-01", "2025-09-30", 3000, "2025-10-30", "10-Q"), ("2025-01-01", "2025-12-31", 4100, "2026-02-20", "10-K")]),
+        "NetIncomeLoss": u([("2025-07-01", "2025-09-30", 146, "2025-10-30", "10-Q"), ("2026-07-01", "2026-09-30", 217, "2026-10-30", "10-Q")])}}}
+
+
+def test_sec_latest_numbers_and_need():
+    x = D.parse_sec(_facts())
+    assert x["rev"]["Revenues"] == {"2025-09-30": 1000, "2025-12-31": 1100, "2026-09-30": 1188}      # 每一季用自己那份財報寫的；第四季＝全年−前三季
+    assert x["ly"] == {"Revenues": {"2026-09-30": 990}, "ni": {"2026-09-30": 146}}                    # 去年同季用今年這份重編過的
+    assert x["ni"] == {"2025-09-30": 146, "2026-09-30": 217} and D.parse_sec({"facts": {}}) is None
+    q = {"2026-09-30": {"rt": "2026-10-29T07:00"}}
+    assert D.sec_need({"q": q}, "2026-10-30T09:00")                                              # 沒看過
+    assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")       # 最新那一季有了
+    old = {"rev": {}, "ni": {"2026-06-30": 1}}
+    assert D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-29"}, "2026-10-30T09:00")   # 新的一季還沒有：每天看
+    assert D.sec_need({"q": q, "sec": {"rev": {}, "ni": x["ni"]}, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")   # 舊格式（沒有 ly）：重抓
+    assert not D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-30"}, "2026-10-30T20:00")   # 今天看過了
+    assert not D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-28"}, "2026-10-30T09:00")            # 查不到編號：隔 7 天再看
+    assert D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-20"}, "2026-10-30T09:00")
+
+
+def test_yoy_uses_one_source():
+    """VER 1 的錯：這一季用分析師口徑（扣掉轉付費用 712）、去年用財報口徑（1,142）→ −37.6%；實際 1,359 對 1,142＝+19%。"""
+    E9, A9 = "2026-09-30", "2025-09-30"
+    q = {E9: {"rt": "2026-10-30T08:30", "ea": 3, "ee": 2.8, "rev": 712, "ni": 300}, A9: {"rev": 1142, "ni": 250}}      # 去年那一列沒有公布時間＝舊檔混進來的財報口徑
+    sec = {"rev": {"Revenues": {E9: 1359}}, "ni": {E9: 300}, "ly": {"Revenues": {E9: 1142}, "ni": {E9: 250}}}
+    assert E.pair({"q": q, "sec": sec}, E9, "rev") == (1359, 1142, "sec")
+    assert E.pair({"q": q}, E9, "rev") == (712, None, "ych")                                      # 湊不齊：不算，不拿兩種口徑硬比
+    r = E.company("CBOE", {"q": q, "sec": sec}, {}, E9, "2026-11-19T20:00")
+    assert r["rev"] == 1359 and r["rev_yoy"] == 19.0 and r["rev_a"] == 712 and r["ni_yoy"] == 20.0 and r["rev_src"] == "sec"
+    # 證監會的項目只是一部分收入（合約收入 6,100，財報總收入 6,701）→ 改用 Yahoo 財報口徑
+    part = {"q": q, "ts": {E9: {"rev": 6701}, A9: {"rev": 6000}}, "sec": {"rev": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 6100, A9: 5800}}, "ni": {},
+            "ly": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 5800}}}}
+    assert E.pair(part, E9, "rev") == (6701, 6000, "yts")
+    # 期末日差幾天（公司自己的季底）照樣對得到；8 季裡同一季不重複
+    s2 = {"q": {"2026-10-31": {"rt": "2026-12-01T16:05", "rev": 5}}, "sec": {"rev": {"Revenues": {"2026-11-01": 5, "2025-11-02": 4}}, "ni": {"2026-11-01": 1, "2025-11-02": 1}, "ly": {"Revenues": {"2026-11-01": 4}}}}
+    assert E.pair(s2, "2026-10-31", "rev") == (5, 4, "sec") and E.quarters(s2, "2026-10-31") == ["2025-11-02", "2026-10-31"]
+
+
 def test_update_writes_once_per_close(tmp_path):
     p = tmp_path / "raw.json"
     now = datetime(2026, 11, 20, 0, 30, tzinfo=timezone.utc)                       # 美東 11/19 19:30，收盤後
@@ -92,12 +237,14 @@ def test_update_writes_once_per_close(tmp_path):
 
     def nq(d):
         return d, ([["CROX", 3.69, 3.31, 9, "Sep/2026"]] if d == "2026-10-29" else []), "ok"
-    st = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, path=p, made="2026-11-20")
+    sec = {"email": "a@b.c", "tickers": lambda e: {"CROX": 7}, "facts": lambda cik, e: _facts()}
+    st = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-11-20")
     assert st["ok"] == 1 and st["changed"] and calls == ["CROX"]
     doc = json.loads(p.read_text())
     assert doc["at"] == "2026-11-19" and doc["nq"] == {"2026-10-29": {"CROX": [3.69, 3.31, 9, "Sep/2026"]}}
     assert "2026-12-31" in doc["s"]["CROX"]["snap"] and doc["s"]["CROX"]["ev"]["2026-09-30"][-1] == ["2026-10-29", 150.52]
-    st2 = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, path=p, made="2026-11-20")
+    assert doc["s"]["CROX"]["cik"] == 7 and doc["s"]["CROX"]["sec"]["ni"]["2026-09-30"] == 217 and doc["s"]["CROX"]["ts"] == {}
+    st2 = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-11-20")
     assert "skip" in st2 and calls == ["CROX"]                 # 同一個收盤不再抓
 
 
@@ -108,8 +255,8 @@ def test_quarter_mapping_and_season():
 
 def test_beat_two_sources():
     assert E.beat(3.69, 3.31) == "hi" and E.beat(0.46, 0.52) == "lo" and E.beat(1.34, 1.33) == "ok" and E.beat(0.10, 0.105) == "ok"
-    raw = {"q": {"2026-09-30": {"rt": "2026-10-29T07:00", "ea": 3.69, "ee": 3.31, "rev": 1042.6, "ni": 216.8},
-                 "2025-09-30": {"rev": 996.3, "ni": 145.8}},
+    raw = {"q": {"2026-09-30": {"rt": "2026-10-29T07:00", "ea": 3.69, "ee": 3.31, "rev": 1042.6, "ni": 216.8}},
+           "ts": {"2026-09-30": {"rev": 1042.6, "ni": 216.8}, "2025-09-30": {"rev": 996.3, "ni": 145.8}},
            "snap": {"2026-09-30": {"r": 1000.0, "d": "2026-10-28"}},
            "ev": {"2026-09-30": [["2026-10-27", 102], ["2026-10-28", 119.69], ["2026-10-29", 150.52], ["2026-10-30", 151]]},
            "p1m": [["2026-11-19", 157.31], ["2026-10-21", 110.0]]}
@@ -163,7 +310,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 1
+    assert S.VER == 6
 
 
 def _usdoc():
@@ -195,3 +342,11 @@ def test_page_us_pane_and_switch():
     only = P.block(tw)                                                    # 沒有美股：只有台股、沒有切換
     assert 'class="ern-mkt"' not in only and 'data-m="tw"' in only
     assert "querySelectorAll('.ern-pane')" in P.JS and "ernMk" in P.JS
+
+
+def test_new_listing_has_no_empty_quarters_in_front():
+    X = "Revenues"
+    raw = {"q": {"2026-06-30": {"rt": "2026-08-01T16:05", "rev": 12}, "2026-09-30": {"rt": "2026-11-01T16:05", "rev": 15}},
+           "sec": {"rev": {X: {"2025-09-30": 9, "2025-12-31": 9, "2026-06-30": 12, "2026-09-30": 15}}, "ni": {}, "ly": {X: {"2026-06-30": 8, "2026-09-30": 9}}}}
+    r = E.company("NEW", raw, {}, "2026-09-30", "2026-11-19T20:00")
+    assert r["rev8"] == [["2026-06-30", 50.0], ["2026-09-30", 66.7]]

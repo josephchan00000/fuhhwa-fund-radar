@@ -143,3 +143,21 @@ def test_parse_yahoo_dv_dollar_volume_and_nq_jobs():
     assert U.CFTC_JOBS["us_cftc_big_nq"][:2] == ("6dca-aqww", "209741")
     assert U.CFTC_JOBS["us_cftc_mini_nq"][:2] == ("6dca-aqww", "209742")
     assert U.lev_names() == ["SOXL", "SOXS", "SPXL", "SPXS", "SQQQ", "TQQQ"]
+
+
+def test_daily_adjusted_etfs_wait_for_the_latest_close(monkeypatch, tmp_path):
+    """RSP、SPY、QQQ、QQEW：看有沒有最新的收盤，不是一天鎖一次（以前台北 01:23 盤中抓過就鎖住，永遠慢一天）。"""
+    import scripts.fetch_heat_us as M
+    from arm.lab import heatdata as HD
+    from arm.lab import heatfetch_us as U
+    from arm.lab import store
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    monkeypatch.setattr(U, "latest_us_close_day", lambda now=None: "2026-12-22")
+    got = []
+    monkeypatch.setattr(M, "run", lambda key, fn, *a, limit=None, **kw: got.append((key, a)) or True)
+    HD.save("us_spy", "t", {"2026-12-22": 1.0})
+    HD.save("us_qqq", "t", {"2026-12-21": 1.0})
+    HD.save("_state_us", "t", {k: M.today_tw().isoformat() for k in ("us_spy", "us_qqq", "us_rsp", "us_qqew")})   # 今天已經抓過一次
+    M.daily()
+    keys = [k for k, _ in got]
+    assert "us_qqq" in keys and "us_rsp" in keys and "us_spy" not in keys

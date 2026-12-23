@@ -21,6 +21,7 @@ from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
+from ..yahoobar import fill_last
 from . import heatdata as HD
 from .market import log
 
@@ -49,7 +50,7 @@ def parse_spans(text: str) -> list[tuple[str, str, str | None]]:
 def parse_chart(doc: dict) -> dict[str, tuple[float, float, float]]:
     """chart API（含 events=split）→ {美東日期: (收盤, 成交量, 分割倍數)}；分割倍數＝這一天之後所有分割的乘積
     （當時的價格＝收盤 × 倍數）。只收收盤有值的日子。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0])
     if not res:
         return {}
     off = int((res.get("meta") or {}).get("gmtoffset") or -18000)
@@ -232,7 +233,10 @@ def fill_gaps(budget_s: float = 100, workers: int = 4, fetch=None) -> int:
     with ThreadPoolExecutor(max_workers=workers) as ex:
         hist = {s: h for s, h in ex.map(one, mem) if h}
     rows = aggregate([(s, start, None) for s in mem], hist, miss)
-    ok = {d: r for d, r in rows.items() if r[7] >= 0.9 * len(mem)}
+    # 前一個交易日的收盤整批是空值（Yahoo 2026-12-22 就是）→ 算出來會是兩天的漲跌，那一天不補
+    days = sorted(HD.load("us_px_spx"))
+    whole = lambda d: sum(days[days.index(d) - 1] in h for h in hist.values()) >= 0.9 * len(mem)      # noqa: E731
+    ok = {d: r for d, r in rows.items() if r[7] >= 0.9 * len(mem) and whole(d)}
     log(f"[breadth-us] 補漏掉的 {len(miss)} 天（{miss[0]}～{miss[-1]}）：日線 {len(hist)}／{len(mem)} 檔、補上 {len(ok)} 天（{time.time() - t0:.0f}s）")
     if ok:
         HD.save(NAME, "sp500+yahoo", {**have, **ok})

@@ -26,6 +26,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from ..clock import today_tw
+from ..yahoobar import fill_last
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "data" / "lab" / "usstk"
@@ -153,7 +154,7 @@ def wanted(spans: list[list]) -> list[str]:
 
 def parse_chart_adj(doc: dict, now: float | None = None) -> dict[str, float]:
     """Yahoo chart（日線）→ {美東日期: 還原收盤}。週末、還在交易中的那一天不收。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], now)
     if not res:
         return {}
     meta = res.get("meta") or {}
@@ -312,12 +313,16 @@ def backfill_px(*, workers: int = 4, refresh: bool = False) -> dict:
     return st
 
 
-def backfill_earn(*, until: str | None = None, budget_s: float = 2700, workers: int = 2, pause: float = 0.4) -> dict:
-    """財報行事曆逐日回補（已查過的日子跳過）。時間到就存檔結束；連續失敗 25 次＝停（STUCK）。"""
+def backfill_earn(*, until: str | None = None, budget_s: float = 2700, workers: int = 2, pause: float = 0.4,
+                  newest: bool = False, stop: int = 25) -> dict:
+    """財報行事曆逐日回補（已查過的日子跳過）。時間到就存檔結束；連續失敗 stop 次＝停（STUCK）。
+    newest＝從最近的日子查起（每週更新用：網站連不上的那一週，不要把時間花在一直補不到的老日子上）。"""
     from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
     until = until or default_until()
     todo = earn_pending(until)
+    if newest:
+        todo = todo[::-1]
     st = {"todo": len(todo), "ok": 0, "err": 0, "rows": 0, "stuck": False}
     by_year: dict[str, dict] = {}
 
@@ -352,9 +357,9 @@ def backfill_earn(*, until: str | None = None, budget_s: float = 2700, workers: 
                 doc["rows"][d] = rows
             st["ok"] += 1
             st["rows"] += len(rows)
-        if fails >= 25:
+        if fails >= stop:
             st["stuck"] = True
-            _log("財報：連續失敗 25 次，停")
+            _log(f"財報：連續失敗 {fails} 次，停")
             break
         if time.time() - last_flush > 300:
             flush()

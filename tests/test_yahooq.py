@@ -186,8 +186,21 @@ def test_fetch_foreign_on_reports_closed_pending_and_failures(monkeypatch):
     out, pend, st = yahooq.fetch_foreign_on({"6981 JP", "NVDA US", "LITE US", "2330"}, "2026-10-20", now)
     assert out["6981 JP"] == {"close": 6643.0, "change": -154.0, "ccy": "JPY", "name": "", "volume": 0,
                               "date": "2026-10-20"}
-    assert pend == {"NVDA US"} and "NVDA US" not in out
+    assert pend == {"NVDA US": ["2026-10-19", 1.38]} and "NVDA US" not in out
     assert st == {"ok": 1, "pend": 1, "none": 0, "fail": 1}            # LITE 抓不到；台股代號不在範圍
+
+
+def test_last_done_is_never_an_older_day():
+    now = _ts(2026, 10, 20, 23, 0, _TP)                  # 美股 10/20 盤中
+    assert yahooq.last_done(_us([217.24, 214.13, 217.09, 219.0], 20), "2026-10-20", now) == ["2026-10-19", 1.38]
+    assert yahooq.last_done(_us([217.24, 214.13, None, 219.0], 20), "2026-10-20", now) is None      # 10/19 那根是空值：不拿 10/16 的充數
+    # 整根不見（10/16 那天沒有）：10/15 → 10/19 是兩天的漲跌，美股用休市表看得出來
+    r = _res([15, 19, 20], [217.24, 217.09, 219.0], _ET, 20, (9, 30), (16, 0))
+    r["meta"]["exchangeTimezoneName"] = "America/New_York"
+    assert yahooq.last_done(r, "2026-10-20", now) is None
+    r = _us([217.24, 214.13, 217.09, 219.0], 20)
+    r["meta"]["exchangeTimezoneName"] = "America/New_York"
+    assert yahooq.last_done(r, "2026-10-20", now) == ["2026-10-19", 1.38]
 
 
 def test_spain_and_new_zealand_and_unknown_codes_are_reported():

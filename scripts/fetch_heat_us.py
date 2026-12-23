@@ -100,8 +100,11 @@ def daily() -> None:
             continue
         a = start if not have else max(start, (date.fromisoformat(max(have)) - timedelta(days=10)).isoformat())
         one(name, U.yahoo_us, name, sym, a)
-    for name, sym, start in ADJ:
-        once(name, U.yahoo_us, name, sym, start, True)
+    for name, sym, start in ADJ:                             # 看有沒有最新的收盤（以前一天鎖一次：台北 01:23 美股還在盤中就抓過，收盤後不再抓＝永遠慢一天）
+        have = HD.load(name)
+        if have and max(have) >= last:
+            continue
+        one(name, U.yahoo_us, name, sym, start, True)
     from arm.lab import crashfetch as CF                     # 大跌風險研究：指數成交量（docs/lab_crash_plan.md）
     for k, (sym, start) in CF.US_VOL.items():
         name = f"us_vol_{k}"

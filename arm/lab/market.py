@@ -875,32 +875,42 @@ def probe_v3() -> None:
 
 
 def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, list]:
-    """Yahoo 日線（指定起日，period1／period2；range=max 會被降成月線）。→ {日期: [開, 高, 低, 收, 量]}（週末與今天以後丟掉）；
+    """Yahoo 日線（指定起日，period1／period2；range=max 會被降成月線）。→ {日期: [開, 高, 低, 收, 量]}（週末、今天以後、
+    那個交易所還在交易時段的那一根丟掉：台北 01:23 那班跑的時候美股在盤中，日期已經是「昨天」，只看台北日期會把盤中價當收盤）；
     adj＝True 時每列多一欄還原收盤（adjclose：還原現金股利；Yahoo 的 o／h／l／c 已還原股票股利與分割）。"""
     import urllib.parse
     from datetime import datetime, timezone
 
     from .. import clock
+    from ..yahoobar import fill_last, fill_prev
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     p2 = int(datetime.now(timezone.utc).timestamp())
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
-           f"?period1={p1}&period2={p2}&interval=1d")
+           f"?period1={p1}&period2={p2}&interval=1d" + ("&events=div%2Csplit" if adj else ""))
+    get = lambda u: get_bytes(u, retries=2, timeout=30, use_cache=False)      # noqa: E731
     try:
-        doc = json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8"))
+        doc = json.loads(get(url).decode("utf-8"))
     except Exception as e:                                # noqa: BLE001
         log(f"Yahoo {sym} ✗ {str(e)[:80]}")
         return {}
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], p2)
+    try:
+        for d, v in fill_prev(res, sym, p2, get):
+            log(f"Yahoo {sym} {d} 日線是空值，用隔天的前收補 {v}")
+    except Exception as e:                                # noqa: BLE001 —— 補不到就下一班再試
+        log(f"Yahoo {sym} 日線有空值，前收也抓不到：{type(e).__name__}")
     if not res:
         return {}
     ts = res.get("timestamp") or []
     q = ((res.get("indicators") or {}).get("quote") or [{}])[0] or {}
     aj = ((((res.get("indicators") or {}).get("adjclose") or [{}])[0]) or {}).get("adjclose") or []
     today = clock.today_tw().isoformat()
+    reg = ((res.get("meta") or {}).get("currentTradingPeriod") or {}).get("regular") or {}
+    live = reg["start"] if reg.get("start") and reg.get("end") and reg["start"] <= p2 < reg["end"] + 900 else None
     out = {}
     for i, t in enumerate(ts):
         d = datetime.fromtimestamp(int(t), clock.TW_TZ).date()
-        if d.weekday() >= 5 or d.isoformat() >= today:
+        if d.weekday() >= 5 or d.isoformat() >= today or (live is not None and int(t) >= live):
             continue
 
         def g(k):
