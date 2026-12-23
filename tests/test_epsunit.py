@@ -88,7 +88,7 @@ def test_rights_issue_rows_are_not_stock_dividends():
     assert [round(k, 4) for d, k, _ in ev["3563"] if d == "2025-11-04"] == [0.9091]
     kinds = [x for v in ev.values() for x in v]
     assert len(kinds) > 2500 and all(0 < k < 60 and (k > 1 or kind != "cut") and (k < 1 or kind != "stk") for _, k, kind in kinds)
-    assert not [1 for v in sh.values() for d, _, k in v if k is None and d < "2026-12"]          # 2013 年起的明細一筆不缺
+    assert not [(c, d) for c, v in sh.items() if len(c) == 4 for d, _, k in v if k is None and d < "2026-12"]     # 普通股 2013 年起的明細一筆不缺（特別股沒抓）
 
 
 def test_reductions_mixed_with_other_changes():
