@@ -142,6 +142,16 @@ def test_peers_nearest_market_cap_in_same_sub_industry():
     few = {"D": gics["D"], "E": gics["E"]}
     assert UF.peers("D", few, scr, lambda k: _F(), lambda k: None) is None                       # 不到 PEER_MIN 家
 
+
+def test_fresh_caps_follow_the_price_since_the_screener_day():
+    scr = {"A": ["NYSE", "x", "y", "US", 2000, 100.0], "B": ["NYSE", "x", "y", "US", 2000, 50.0], "C": ["NYSE", "x", "y", "US", 2000, 10.0]}
+    px = {"A": {"d": ["2026-12-11", "2026-12-18"], "c": [20.0, 22.0]}, "C": {"d": ["2026-11-02"], "c": [5.0]}}
+    out, d = UF.fresh_caps(scr, "2026-12-13", ["A", "B", "C", "Q"], px.get)
+    assert out["A"][5] == pytest.approx(110.0) and d == "2026-12-18"
+    assert out["B"][5] == 50.0 and out["C"][5] == 10.0 and scr["A"][5] == 100.0                   # 沒有日線、日線太舊的照原本；原本那份不改
+    assert UF.fresh_caps(scr, None, ["A"], px.get) == (scr, None)
+
+
 def test_save_keeps_old_file_when_no_company_has_reports(tmp_path, capsys):
     """資料分支沒拉到 → 一家季報都沒有：舊檔有內容就不寫（體檢第 6 條）；沒有舊檔照寫。"""
     p = tmp_path / "fin.json"

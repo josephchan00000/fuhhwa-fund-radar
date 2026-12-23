@@ -282,6 +282,10 @@ def test_watch_keeps_last_result_when_yahoo_fails(tmp_path):
     W4 = QM.watch(L, fetch=bad, made="2026-10-25", prev=W1)
     assert QM.watch_failed(W4) and W4["sell"] == W1["sell"]
     assert QM.save_watch(W4, p) is False and json.loads(p.read_text(encoding="utf-8"))["made"] == "2026-10-24"
+    # 來源這次少給最後一天（2026-12-23 從 12/22 退回 12/21）：留上一次的，不倒退、不算抓不到
+    less = {k: _yahoo(ds[:-1], [100 + i for i in range(len(ds) - 1)]) for k in data}
+    W5 = QM.watch(L, fetch=lambda s, start: (s, less[s], "ok"), made="2026-10-25", prev=W1)
+    assert W5["d"] == "2026-10-23" and W5["sell"] == W1["sell"] and W5["err"] == []
     # 正常情況：給了上一次，結果也和原本一模一樣
     assert QM.watch(L, fetch=ok, made="2026-10-24", prev=W1) == W1
 

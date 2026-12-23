@@ -187,6 +187,35 @@ def test_yahoo_adjclose_replaces_whole_history_but_not_on_partial(lab, monkeypat
     monkeypatch.setattr(market, "yahoo_hist_from", lambda sym, start, adj=False: part)
     F.yahoo_adj("hyg", "HYG", "2007-01-01")
     assert len(HD.load("hyg")) == 20
+    short = {d: [1, 1, 1, 50.0, 10, 50.0] for d in list(full)[:-1]}      # 來源這次少一天（2026-12-23）：整份不換，不退回前一天
+    monkeypatch.setattr(market, "yahoo_hist_from", lambda sym, start, adj=False: short)
+    assert F.yahoo_adj("hyg", "HYG", "2007-01-01") == 0
+    assert max(HD.load("hyg")) == "2020-01-20" and HD.load("hyg")["2020-01-19"] != 50.0
+
+
+def test_yahoo_hist_drops_the_bar_of_an_open_session(monkeypatch):
+    """台北 01:23＝美東前一天中午：那根日期已經是「昨天」，但還在盤中，不能當收盤。"""
+    from datetime import datetime, timezone
+    from arm.lab import market
+    ts = [int(datetime(2026, 12, d, 14, 30, tzinfo=timezone.utc).timestamp()) for d in (21, 22, 23)]
+    end = int(datetime(2026, 12, 23, 21, 0, tzinfo=timezone.utc).timestamp())
+    doc = {"chart": {"result": [{"meta": {"currentTradingPeriod": {"regular": {"start": ts[-1], "end": end}}}, "timestamp": ts,
+                                 "indicators": {"quote": [{k: [1.0, 2.0, 3.0] for k in ("open", "high", "low", "close", "volume")}]}}]}}
+    monkeypatch.setattr(market, "get_bytes", lambda *a, **k: json.dumps(doc).encode())
+    now = [None]
+
+    class DT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now[0].astimezone(tz) if tz else now[0]
+    import datetime as dtm
+    monkeypatch.setattr(dtm, "datetime", DT)
+    from arm import clock
+    monkeypatch.setattr(clock, "today_tw", lambda: dtm.date(2026, 12, 24))
+    now[0] = datetime(2026, 12, 23, 17, 23, tzinfo=timezone.utc)                     # 盤中
+    assert list(market.yahoo_hist_from("HYG", "2026-12-01")) == ["2026-12-21", "2026-12-22"]
+    now[0] = datetime(2026, 12, 23, 21, 20, tzinfo=timezone.utc)                     # 收盤後 20 分鐘
+    assert list(market.yahoo_hist_from("HYG", "2026-12-01"))[-1] == "2026-12-23"
 
 
 def test_ndc_exports_header_by_name_and_missing_column_raises():
