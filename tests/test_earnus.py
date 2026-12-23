@@ -1,4 +1,4 @@
-"""美股財報季（arm/lab/earnusdata.py 抓、arm/lab/earnus.py 算；規格 arm/lab/ernusspec.py VER 1）。
+"""美股財報季（arm/lab/earnusdata.py 抓、arm/lab/earnus.py 算；規格 arm/lab/ernusspec.py VER 2）。
 假資料照 2026-11-20 資料探針（scripts/probe_earnus.py）印出來的 Yahoo、那斯達克格式。"""
 import json
 from datetime import datetime, timezone
@@ -81,6 +81,47 @@ def test_nq_need_and_keep():
     assert D.nq_keep([["BRK/B", 1.0, 0.9, 3, "Sep/2026"], ["XYZ", 1, 1, 1, ""]], {"BRK.B"}) == {"BRK.B": [1.0, 0.9, 3, "Sep/2026"]}
 
 
+def _facts():
+    """證監會 companyfacts 的樣子：今年第三季、去年第三季（去年那次先寫 1,000，今年的 10-Q 重編成 990）、全年與前三季（第四季用減的）。"""
+    u = lambda rows: {"units": {"USD": [dict(zip(("start", "end", "val", "filed", "form"), r)) for r in rows]}}  # noqa: E731
+    return {"facts": {"us-gaap": {
+        "Revenues": u([("2025-07-01", "2025-09-30", 1000, "2025-10-30", "10-Q"), ("2025-07-01", "2025-09-30", 990, "2026-10-30", "10-Q"),
+                       ("2026-07-01", "2026-09-30", 1188, "2026-10-30", "10-Q"),
+                       ("2025-01-01", "2025-09-30", 3000, "2025-10-30", "10-Q"), ("2025-01-01", "2025-12-31", 4100, "2026-02-20", "10-K")]),
+        "NetIncomeLoss": u([("2025-07-01", "2025-09-30", 146, "2025-10-30", "10-Q"), ("2026-07-01", "2026-09-30", 217, "2026-10-30", "10-Q")])}}}
+
+
+def test_sec_latest_numbers_and_need():
+    x = D.parse_sec(_facts())
+    assert x["rev"]["Revenues"] == {"2025-09-30": 990, "2025-12-31": 1100, "2026-09-30": 1188}      # 去年同季用今年重編過的；第四季＝全年−前三季
+    assert x["ni"] == {"2025-09-30": 146, "2026-09-30": 217} and D.parse_sec({"facts": {}}) is None
+    q = {"2026-09-30": {"rt": "2026-10-29T07:00"}}
+    assert D.sec_need({"q": q}, "2026-10-30T09:00")                                              # 沒看過
+    assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")       # 最新那一季有了
+    old = {"rev": {}, "ni": {"2026-06-30": 1}}
+    assert D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-29"}, "2026-10-30T09:00")   # 新的一季還沒有：每天看
+    assert not D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-30"}, "2026-10-30T20:00")   # 今天看過了
+    assert not D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-28"}, "2026-10-30T09:00")            # 查不到編號：隔 7 天再看
+    assert D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-20"}, "2026-10-30T09:00")
+
+
+def test_yoy_uses_one_source():
+    """VER 1 的錯：這一季用分析師口徑（扣掉轉付費用 712）、去年用財報口徑（1,142）→ −37.6%；實際 1,359 對 1,142＝+19%。"""
+    E9, A9 = "2026-09-30", "2025-09-30"
+    q = {E9: {"rt": "2026-10-30T08:30", "ea": 3, "ee": 2.8, "rev": 712, "ni": 300}, A9: {"rev": 1142, "ni": 250}}      # 去年那一列沒有公布時間＝舊檔混進來的財報口徑
+    sec = {"rev": {"Revenues": {E9: 1359, A9: 1142}}, "ni": {E9: 300, A9: 250}}
+    assert E.pair({"q": q, "sec": sec}, E9, "rev") == (1359, 1142, "sec")
+    assert E.pair({"q": q}, E9, "rev") == (712, None, "ych")                                      # 湊不齊：不算，不拿兩種口徑硬比
+    r = E.company("CBOE", {"q": q, "sec": sec}, {}, E9, "2026-11-19T20:00")
+    assert r["rev"] == 1359 and r["rev_yoy"] == 19.0 and r["rev_a"] == 712 and r["ni_yoy"] == 20.0 and r["rev_src"] == "sec"
+    # 證監會的項目只是一部分收入（合約收入 6,100，財報總收入 6,701）→ 改用 Yahoo 財報口徑
+    part = {"q": q, "ts": {E9: {"rev": 6701}, A9: {"rev": 6000}}, "sec": {"rev": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 6100, A9: 5800}}, "ni": {}}}
+    assert E.pair(part, E9, "rev") == (6701, 6000, "yts")
+    # 期末日差幾天（公司自己的季底）照樣對得到；8 季裡同一季不重複
+    s2 = {"q": {"2026-10-31": {"rt": "2026-12-01T16:05", "rev": 5}}, "sec": {"rev": {"Revenues": {"2026-11-01": 5, "2025-11-02": 4}}, "ni": {"2026-11-01": 1, "2025-11-02": 1}}}
+    assert E.pair(s2, "2026-10-31", "rev") == (5, 4, "sec") and E.quarters(s2, "2026-10-31") == ["2025-11-02", "2026-10-31"]
+
+
 def test_update_writes_once_per_close(tmp_path):
     p = tmp_path / "raw.json"
     now = datetime(2026, 11, 20, 0, 30, tzinfo=timezone.utc)                       # 美東 11/19 19:30，收盤後
@@ -92,12 +133,14 @@ def test_update_writes_once_per_close(tmp_path):
 
     def nq(d):
         return d, ([["CROX", 3.69, 3.31, 9, "Sep/2026"]] if d == "2026-10-29" else []), "ok"
-    st = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, path=p, made="2026-11-20")
+    sec = {"email": "a@b.c", "tickers": lambda e: {"CROX": 7}, "facts": lambda cik, e: _facts()}
+    st = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-11-20")
     assert st["ok"] == 1 and st["changed"] and calls == ["CROX"]
     doc = json.loads(p.read_text())
     assert doc["at"] == "2026-11-19" and doc["nq"] == {"2026-10-29": {"CROX": [3.69, 3.31, 9, "Sep/2026"]}}
     assert "2026-12-31" in doc["s"]["CROX"]["snap"] and doc["s"]["CROX"]["ev"]["2026-09-30"][-1] == ["2026-10-29", 150.52]
-    st2 = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, path=p, made="2026-11-20")
+    assert doc["s"]["CROX"]["cik"] == 7 and doc["s"]["CROX"]["sec"]["ni"]["2026-09-30"] == 217 and doc["s"]["CROX"]["ts"] == {}
+    st2 = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-11-20")
     assert "skip" in st2 and calls == ["CROX"]                 # 同一個收盤不再抓
 
 
@@ -108,8 +151,8 @@ def test_quarter_mapping_and_season():
 
 def test_beat_two_sources():
     assert E.beat(3.69, 3.31) == "hi" and E.beat(0.46, 0.52) == "lo" and E.beat(1.34, 1.33) == "ok" and E.beat(0.10, 0.105) == "ok"
-    raw = {"q": {"2026-09-30": {"rt": "2026-10-29T07:00", "ea": 3.69, "ee": 3.31, "rev": 1042.6, "ni": 216.8},
-                 "2025-09-30": {"rev": 996.3, "ni": 145.8}},
+    raw = {"q": {"2026-09-30": {"rt": "2026-10-29T07:00", "ea": 3.69, "ee": 3.31, "rev": 1042.6, "ni": 216.8}},
+           "ts": {"2026-09-30": {"rev": 1042.6, "ni": 216.8}, "2025-09-30": {"rev": 996.3, "ni": 145.8}},
            "snap": {"2026-09-30": {"r": 1000.0, "d": "2026-10-28"}},
            "ev": {"2026-09-30": [["2026-10-27", 102], ["2026-10-28", 119.69], ["2026-10-29", 150.52], ["2026-10-30", 151]]},
            "p1m": [["2026-11-19", 157.31], ["2026-10-21", 110.0]]}
@@ -163,7 +206,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 1
+    assert S.VER == 2
 
 
 def _usdoc():

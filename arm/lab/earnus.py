@@ -1,4 +1,4 @@
-"""美股財報季（規格 arm/lab/ernusspec.py VER 1；docs/lab_earnings_plan.md 第 11.2 節）。只讀 repo 裡的資料、不連網。
+"""美股財報季（規格 arm/lab/ernusspec.py VER 2；docs/lab_earnings_plan.md 第 11.2 節）。只讀 repo 裡的資料、不連網。
 
   members()      → 清單：{代號: {"n": 名稱, "who": [[來源, 比重或 None], ...]}}（規格第 1 點；CI 抓資料也用這一份）
   season(today)  → 這一季的季底（規格第 3 點）
@@ -139,15 +139,51 @@ def nasdaq(nq: dict, c: str, end: str, rt: str | None) -> list | None:
     return None
 
 
-def ly(q: dict, end: str) -> dict | None:
-    """去年同季：期末日離「一年前」最近、相差 20 天以內的那一季。"""
-    t = date.fromisoformat(end) - timedelta(days=365)
-    best = None
-    for k in q:
+def _at(d: dict | None, end: str, tol: int = S.SEC_END_D):
+    """{期末日: 值} 裡離 end 最近、差 tol 天以內的值；沒有＝None。"""
+    t, best = date.fromisoformat(end), None
+    for k, v in (d or {}).items():
         gap = abs((date.fromisoformat(k) - t).days)
-        if gap <= 20 and (best is None or gap < best[0]):
-            best = (gap, k)
-    return q[best[1]] if best else None
+        if v is not None and gap <= tol and (best is None or gap < best[0]):
+            best = (gap, v)
+    return best[1] if best else None
+
+
+def _ago(end: str) -> str:
+    return (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+
+
+def pair(raw: dict, end: str, key: str) -> tuple:
+    """規格第 6 點（VER 2）：這一季和去年同季，兩邊同一個來源 → (這一季, 去年同季, 來源)；key＝rev／ni。
+    來源 sec＝證監會季報、yts＝Yahoo 財報口徑、ych＝Yahoo 分析師口徑；湊不齊＝(最好的那個這一季, None, 來源)。"""
+    ago, sec = _ago(end), raw.get("sec") or {}
+    q = {k: v.get(key) for k, v in (raw.get("q") or {}).items() if any(v.get(x) is not None for x in ("rt", "ea", "ee"))}
+    ts = {k: v.get(key) for k, v in (raw.get("ts") or {}).items()}
+    tc, tl = _at(ts, end), _at(ts, ago)
+    small = lambda a, b: b is not None and b > 0 and a < b * (1 - S.SEC_TOL)      # noqa: E731 —— 只是一部分收入
+    if key == "ni":
+        cand = [("sec", _at(sec.get("ni"), end), _at(sec.get("ni"), ago))]
+    else:
+        cand = [("sec", _at(d, end), _at(d, ago)) for d in ((sec.get("rev") or {}).get(t) for t in S.SEC_REV) if d]
+        cand = [x for x in cand if x[1] is not None and not small(x[1], tc) and (x[2] is None or not small(x[2], tl))]
+    cand += [("yts", tc, tl), ("ych", _at(q, end), _at(q, ago))]
+    for src, a, b in cand:
+        if a is not None and b is not None:
+            return a, b, src
+    for src, a, b in cand:
+        if a is not None:
+            return a, None, src
+    return None, None, None
+
+
+def quarters(raw: dict, end: str, n: int = 8) -> list[str]:
+    """這一季往前 n 季的期末日（三個來源有的都算；差 SEC_END_D 天以內算同一季）。"""
+    ks: list[str] = []
+    for d in (raw.get("q"), raw.get("ts"), (raw.get("sec") or {}).get("ni")):
+        for k in d or {}:
+            if k <= end and all(abs((date.fromisoformat(k) - date.fromisoformat(x)).days) > S.SEC_END_D for x in ks):
+                ks.append(k)
+    return sorted(ks)[-n:]
 
 
 def ni_yoy(ni, ni_ly):
@@ -200,7 +236,11 @@ def company(c: str, raw: dict, nq: dict, sq: str, now_et: str) -> dict:
         return r
     end = mine[-1]
     x = q[end]
-    r.update({"in": True, "end": end, "rt": x["rt"], "rev": x.get("rev"), "ni": x.get("ni")})
+    rev, rev_ly, rsrc = pair(raw, end, "rev")
+    ni, ni_ly, nsrc = pair(raw, end, "ni")
+    r.update({"in": True, "end": end, "rt": x["rt"], "rev": rev, "ni": ni, "rev_src": rsrc, "ni_src": nsrc})
+    if rev and x.get("rev") and abs(x["rev"] / rev - 1) > S.SEC_TOL:      # 分析師看的營收口徑不一樣（交易所扣掉轉付費用、平台看預訂金額…）
+        r["rev_a"] = x["rev"]
     # EPS 對預估（兩家）
     ya, ye = x.get("ea"), x.get("ee")
     n = nasdaq(nq, c, end, x.get("rt"))
@@ -221,15 +261,11 @@ def company(c: str, raw: dict, nq: dict, sq: str, now_et: str) -> dict:
     else:
         r["revb"] = {"k": "nosnap"}
     # 比去年同季
-    lq = ly(q, end) or {}
-    r["rev_yoy"] = _pc(x.get("rev"), lq.get("rev"))
-    r["ni_yoy"], r["ni_txt"] = ni_yoy(x.get("ni"), lq.get("ni"))
-    r["ni_ly"] = lq.get("ni")
-    r["suspect"] = bool((r["rev_yoy"] or 0) >= S.SUSPECT_REV and x.get("ni") is not None and x["ni"] < 0 < (lq.get("ni") or 0))
-    r["rev8"] = []
-    for k2 in sorted(q)[-8:]:
-        if k2 <= end:
-            r["rev8"].append([k2, _pc(q[k2].get("rev"), (ly(q, k2) or {}).get("rev"))])
+    r["rev_yoy"] = _pc(rev, rev_ly)
+    r["ni_yoy"], r["ni_txt"] = ni_yoy(ni, ni_ly)
+    r["ni_ly"] = ni_ly
+    r["suspect"] = bool((r["rev_yoy"] or 0) >= S.SUSPECT_REV and ni is not None and ni < 0 < (ni_ly or 0))
+    r["rev8"] = [[k2, _pc(*pair(raw, k2, "rev")[:2])] for k2 in quarters(raw, end)]
     r["react"] = react((raw.get("ev") or {}).get(end), x.get("rt"))
     return r
 
