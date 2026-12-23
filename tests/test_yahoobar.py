@@ -48,6 +48,7 @@ def test_previous_close_fills_the_hole_while_the_next_session_trades(monkeypatch
     monkeypatch.setattr(HU, "_get", lambda u, timeout=60: json.dumps(one if f"period1={ts(23, 0)}&" in u else D).encode())
     monkeypatch.setattr(HU.time, "time", lambda: ts(23, 12))
     monkeypatch.setattr(HU, "_merge", lambda n, s, new: got.update(new) or len(new))
+    monkeypatch.setattr(HU.HD, "load", lambda n: {})                      # 不讀真的落檔：12/22 補回來以後，讀真檔的話「已經有值」就不查了
     HU.yahoo_us("us_dxy", "DX-Y.NYB")
     assert got == {"2026-12-21": 731.48, "2026-12-22": 728.7}
     got.clear()

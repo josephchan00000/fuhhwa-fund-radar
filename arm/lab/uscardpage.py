@@ -368,8 +368,10 @@ def sx_check(g: list | None, rec: dict, cal: list, rs: float | None) -> dict:
     → {"ck": [[鍵, 條件, 符合（None＝資料不夠）]], "tt": [[條件, 符合]]（趨勢樣板 8 項）, "tech": {…}}。"""
     g = g or []
 
-    def at(i, k):
-        return g[i][k] if -len(g) <= i < len(g) else None
+    def at(i, k):                                              # 倒數第幾季；中間缺一季的（NEE 合併後換編號）往前都不算，不拿隔了半年的當上一季
+        if not -len(g) <= i < len(g) or (i < 0 and (_d(g[-1][0]) - _d(g[i][0])).days > 100 * (-i - 1) + 5):
+            return None
+        return g[i][k]
 
     def yoy_row(i):                                            # 去年同一季那一列（季底差 350～380 天）
         if not g or abs(i) > len(g):
@@ -967,7 +969,7 @@ function ucFinNo(t,S){return `<h3>${t}</h3><p class=st>${S&&S.hd?'還沒有這�
 function ucFinSub(F){return `${F.src.y?'Yahoo Finance':'SEC 季報'}・最新一季到 ${ucDt(F.src.end)}（${ucMd(F.src.fd)} 公布）`;}
 function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1];
-  const r4=g.length>=8?[g.slice(-4),g.slice(-8,-4)].map(a=>a.every(r=>r[2]!=null)?a.reduce((t,r)=>t+r[2],0):null):[null,null];
+  const r4=g.length>=8?[g.slice(-4),g.slice(-8,-4)].map(a=>a.every(r=>r[2]!=null)&&Date.parse(a[3][0])-Date.parse(a[0][0])<300*864e5?a.reduce((t,r)=>t+r[2],0):null):[null,null];
   let h=`<h3>成長<span class=sub>${esc(ucFinSub(F))}</span></h3><div class="kpis kps k3">`+
     kp('最新一季營收','',ucYi(l[2]),ucYoY(l[3]),cls(l[3]))+kp('最新一季 EPS','',l[7]==null?'—':f(l[7],2),ucYoY(l[8]),cls(l[8]))+
     kp('近四季營收','',ucYi(r4[0]),r4[0]!=null&&r4[1]?`比前四季 ${pctT((r4[0]/r4[1]-1)*100,0)}`:'',r4[0]!=null&&r4[1]?cls(r4[0]-r4[1]):'')+`</div>`;
@@ -1020,7 +1022,7 @@ function ucSx(S){const X=S.sx;if(!X)return `<h4 class=sh>飆股體質檢查</h4>
   const ck=X.ck||[],tt=X.tt||[],T=X.tech||{},tok=tt.filter(x=>x[1]===true).length,tno=tt.filter(x=>x[1]===false).length,tn=tt.filter(x=>x[1]!=null).length;
   const rows=ck.concat(tt.length?[['tt',`趨勢樣板 8 項都符合（${tok}／8）`,tno?false:(tn===8?true:null)]]:[]);
   const ok=rows.filter(r=>r[2]===true).length,av=rows.filter(r=>r[2]!=null).length;
-  let h=`<h4 class=sh>飆股體質檢查<span class=sub>符合 ${ok}／${av} 項</span></h4><div class=tw><table class=chkt><thead><tr><th class=l>條件</th><th>這檔</th></tr></thead><tbody>`+
+  let h=`<h4 class=sh>飆股體質檢查<span class=sub>${av?`符合 ${ok}／${av} 項`:'資料還不夠'}</span></h4><div class=tw><table class=chkt><thead><tr><th class=l>條件</th><th>這檔</th></tr></thead><tbody>`+
     rows.map(r=>`<tr><td class=l>${esc(r[1])}</td><td>${ucMark(r[2],1)}</td></tr>`).join('')+`</tbody></table></div>`;
   if(tt.length)h+=`<details class=mr><summary>趨勢樣板 8 項明細（${tok}／8）</summary><ul class=chk>${tt.map(x=>`<li>${ucMark(x[1])}<span>${esc(x[0])}</span><span></span></li>`).join('')}</ul></details>`;
   return h+`<p class=note>條件照《超級績效》（Minervini）找飆股看的：獲利與營收高成長而且在加速、毛利率變好、股價在長期上升趨勢、強度高。季報用 SEC 的數字；強度只有這週名單上的股票才有。</p>`;}
@@ -1034,7 +1036,7 @@ function ucTa(S){const T=((S.sx||{}).tech)||{};if(T.px==null)return '';let h='';
     const m=[T.m20,T.m50,T.m150,T.m200],bull=m.every(v=>v!=null)&&T.px>T.m20&&T.m20>T.m50&&T.m50>T.m150&&T.m150>T.m200;
     h+=`<p class=st>${bull?'均線多頭排列：收盤高於 20 日線，20、50、150、200 日線由上到下排好。':'均線沒有完整的多頭排列（收盤、20、50、150、200 日線由上到下）。'}</p>`;}
   return h;}
-function ucInd(c,S){const P=(S.fin||{}).peer;if(!P)return `<h3>同產業</h3><p class=st>${S.fin?'這家公司不在 S&amp;P 500／400／600 裡，沒有同產業的分類可以比。':'季報還沒有（每週六更新）。'}</p>`;
+function ucInd(c,S){const P=(S.fin||{}).peer;if(!P)return `<h3>同產業</h3><p class=st>${S.fin?'這家公司不在 S&amp;P 500／400／600 裡，沒有同產業的分類可以比。':S.hd?'還沒有這家公司的季報，不能和同產業比。':'季報還沒有（每週六更新）。'}</p>`;
   const pc=v=>v==null?'—':pctT(v*100,0);
   let h=`<h3>同產業<span class=sub>GICS：${esc(P.ind)}</span></h3><p class=st>S&amp;P 1500 裡這個細產業有 ${P.n} 家，${esc(c)} 市值排第 ${P.rk}；下面是市值最接近的幾家。</p>`;
   h+=`<div class=tw><table class="qt ucpeer"><thead><tr><th class=l>公司</th><th>市值<span>億美元</span></th><th>營收年增</th><th>營益率</th><th>ROE</th><th>本益比</th><th>近一年<span>股價</span></th></tr></thead><tbody>`+

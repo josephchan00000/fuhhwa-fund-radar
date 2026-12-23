@@ -514,3 +514,11 @@ def test_us_label_prefers_the_name_people_use():
     for c, want in (("SPCX", "SpaceX"), ("BAC", "美國銀行"), ("NVDA", "輝達"), ("GOOGL", "Alphabet"), ("META", "Meta Platforms"), ("SPOT", "Spotify")):
         assert C.us_label(c)[0] == want, c
     assert C.us_label("GOOGL")[1] == "Google 母公司"
+
+
+def test_missing_quarter_is_not_treated_as_the_previous_one():
+    """中間缺一季（NEE：3 月之後直接是 9 月）：「比上一季」不算，不拿隔了半年的當上一季。"""
+    g = UCP.growth_rows(_fin())
+    full = {k[0]: k[2] for k in UCP.sx_check(g, {}, ["x"], None)["ck"]}
+    gap = {k[0]: k[2] for k in UCP.sx_check(g[:-2] + g[-1:], {}, ["x"], None)["ck"]}
+    assert full["racc"] is not None and gap["racc"] is None and gap["ry25"] == full["ry25"]
