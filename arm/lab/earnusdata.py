@@ -13,7 +13,7 @@ data/lab/earn_us_raw.json：
                "ed": [下次財報日], "ede": 日期是不是估的,
                "ev": {期末日: [[日期, 收盤], ...]}（公布日前後各 EV_N 個交易日；後面湊齊就不再改）,
                "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因,
-               "ts": {期末日: {"rev", "ni"}}（Yahoo 財報口徑，和 q 的分析師口徑分開放；規格 VER 2）,
+               "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2）,
                "cik": 證監會編號（0＝查不到）, "sec_at": 上次看證監會的日期（美東）,
                "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}}（最多 KEEP_SEC 季）}},
    "nq": {日期: {代號: [實際 EPS, 預估 EPS, 家數, 會計季]}}（只留清單內）, "nq_done": [抓過的日期]}
@@ -134,10 +134,9 @@ def parse_qs(o: dict) -> dict:
 
 
 def parse_ts(o: dict) -> dict:
-    """fundamentals-timeseries → {期末日: {"rev", "ni"}}（只收三個月的）。營收先用 TotalRevenue、沒有才用 OperatingRevenue：
-    2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的（連年報也空），同樣的數字改放在 quarterlyOperatingRevenue。"""
+    """fundamentals-timeseries → {期末日: {"rev"（總營收）, "op"（營業收入）, "ni"}}（只收三個月的）。
+    2026-12-23 起 Yahoo 的 quarterlyTotalRevenue 整批是空的（連年報也空），所以另外拿 quarterlyOperatingRevenue；它對有些公司不是總營收，什麼時候能用見規格第 6 點。"""
     out: dict[str, dict] = {}
-    op: dict[str, float] = {}
     try:
         rs = ((o.get("timeseries") or {}).get("result")) or []
     except Exception:                                        # noqa: BLE001
@@ -153,12 +152,7 @@ def parse_ts(o: dict) -> dict:
             v = _rv((x.get("reportedValue") or {}))
             d = str(x.get("asOfDate") or "")[:10]
             if v is not None and len(d) == 10:
-                if key == "op":
-                    op[d] = v
-                else:
-                    out.setdefault(d, {})[key] = v
-    for d, v in op.items():
-        out.setdefault(d, {}).setdefault("rev", v)
+                out.setdefault(d, {})[key] = v
     return out
 
 

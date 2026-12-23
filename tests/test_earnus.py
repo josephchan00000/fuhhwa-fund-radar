@@ -38,7 +38,24 @@ def test_revenue_moves_to_operating_revenue_when_total_is_empty():
     o = {"timeseries": {"result": [{"meta": {"type": ["quarterlyTotalRevenue"]}, "quarterlyTotalRevenue": [pt("2026-06-30", 11)]},
                                    {"meta": {"type": ["quarterlyOperatingRevenue"]}, "quarterlyOperatingRevenue": [pt("2026-06-30", 9), pt("2026-09-30", 12)]},
                                    {"meta": {"type": ["quarterlyNetIncome"]}, "quarterlyNetIncome": [pt("2026-09-30", 3)]}]}}
-    assert D.parse_ts(o) == {"2026-06-30": {"rev": 11}, "2026-09-30": {"ni": 3, "rev": 12}}
+    assert D.parse_ts(o) == {"2026-06-30": {"rev": 11, "op": 9}, "2026-09-30": {"ni": 3, "op": 12}}
+
+
+def test_which_revenue_can_be_used():
+    """規格 VER 3 第 6 點：Visa 的「營業收入」不是總營收（15,615，證監會與分析師都是 12,139）→ 不能拿來否決證監會、也不能拿來算；
+    證監會的項目只有一部分收入（比每一種口徑都少）→ 整家不用；房貸公司的負數不算年增。"""
+    E9, A9 = "2026-09-30", "2025-09-30"
+    q = lambda rev: {E9: {"rt": "2026-10-28T16:05", "rev": rev}}      # noqa: E731
+    ts = {E9: {"op": 15615}, A9: {"op": 13796}}
+    X, Y = "RevenueFromContractWithCustomerExcludingAssessedTax", "InterestIncomeExpenseNet"
+    assert E.pair({"q": q(12139), "ts": ts, "sec": {"rev": {X: {E9: 12139, A9: 10724}}}}, E9, "rev") == (12139, 10724, "sec")
+    assert E.pair({"q": q(12139), "ts": ts}, E9, "rev") == (12139, None, "ych")                       # 差 29%：營業收入不能用
+    ok = {E9: {"op": 5598}, A9: {"op": 5000}}
+    assert E.pair({"q": q(5676), "ts": ok, "sec": {"rev": {Y: {E9: 1423, A9: 1300}}}}, E9, "rev") == (5598, 5000, "yts")      # 銀行的淨利息收入只是一部分
+    assert E.pair({"q": q(1697), "ts": {E9: {"op": 1572}, A9: {"op": 1360}}, "sec": {"rev": {X: {E9: 1572, A9: 1360}}}}, E9, "rev")[2] == "sec"      # 分析師看預訂金額，比財報多
+    reit = {"q": q(544), "ts": {E9: {"op": -931}, A9: {"op": 886}}}
+    assert E.pair(reit, E9, "rev") == (544, None, "ych") and E.rev_yoy(-931, 886) is None and E.rev_yoy(886, -1) is None
+    assert E.pair({**reit, "sec": {"rev": {Y: {E9: 544, A9: 400}}}}, E9, "rev") == (544, 400, "sec") and E.rev_yoy(544, 400) == 36.0
 
 
 def test_sec_revenue_survives_a_renamed_profit_tag():
@@ -227,7 +244,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 2
+    assert S.VER == 3
 
 
 def _usdoc():
