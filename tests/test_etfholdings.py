@@ -752,6 +752,17 @@ def test_fhtrust_source_excludes_hedge_futures(monkeypatch):
     assert fut == [{"id": "TXF", "name": "臺股期貨避險", "qty": -20, "weight": None, "amt": None}]
 
 
+def test_rows_the_old_parser_missed_are_not_new_buys():
+    """同一來源、同一揭露日重抓多出一列，其他列股數都沒變＝上一版解析漏的 → 前一揭露日也補，不報「新增」（00986D 的 TLTW）。"""
+    a, b, t = ({"stock_id": x, "name": x, "shares": n, "weight": w} for x, n, w in (("A1", 10, 60.0), ("B1", 20, 34.0), ("TLTW US", 156683, 5.801)))
+    old = {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, b], "prev": {"A1": {"shares": 9, "weight": 59.0, "name": "A1"}}, "prev_date": "2026-12-21", "prev_src": "fhtrust"}
+    m = eh.merge_one(old, {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, b, t]})
+    assert m["prev"]["TLTW US"]["shares"] == 156683 and "B1" not in m["prev"] and m["prev"]["A1"]["shares"] == 9
+    c = {**b, "shares": 25}                                                # 別的列也變了＝當天的揭露更新，照舊不動 prev
+    assert "TLTW US" not in eh.merge_one(old, {"date": "2026-12-22", "src": "fhtrust", "holdings": [a, c, t]})["prev"]
+    assert "TLTW US" not in eh.merge_one(old, {"date": "2026-12-22", "src": "etfinfo", "holdings": [a, b, t]})["prev"]
+
+
 def test_merge_rejects_date_regression():
     """換來源時新來源可能給較舊的快照（fhtrust T-1 vs 稍早 etfinfo 當日）——
     不可把較新的快照降級成 prev，否則出現「揭露日 07-28（對比 07-29）」倒轉比較

@@ -53,6 +53,14 @@ def snap(p: float) -> float:
     return round(round(p / t) * t, 2)
 
 
+@store.memo("heat/turnover.json.gz", "heat/taiex.json.gz")
+def twdays() -> list[str]:
+    """台股真的有開盤的日子（證交所 FMTQIK；1997-07 起）。交易日曆只看這一份：Yahoo 的加權指數與個股在颱風停市日有假的一列、
+    補班的星期六整天沒有，2025-08-01 個股也沒有（wiki/lab/heat-tw.md 踩過的坑 3-⑦；2026-12-23 又踩一次）。"""
+    from . import heatcalc, heatdata as HD
+    return heatcalc.calendar({k: HD.load(k) for k in ("turnover", "taiex")})[0]
+
+
 def load_ev() -> dict[str, list[tuple]]:
     """代號 → [(除權息日, 前收, 參考價, 類別, 值, 現金, 每仟股配股)]，依日期排。"""
     out: dict[str, list[tuple]] = {}

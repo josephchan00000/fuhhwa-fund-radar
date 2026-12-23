@@ -69,7 +69,7 @@ def _is_header(row: list[str]) -> str | None:
     head = row[0] or ""
     if head == "期貨代號":
         return "future"
-    if head == "證券代號":
+    if head in ("證券代號", "ETF代號"):     # ETF 持有的 ETF 自成一段（單位數、金額、權重，欄位和股票一樣）：00986D 的 TLTW 漏了五個月（2026-12-23）
         return "equity"
     if head == "證券代碼":     # 債券區段用「證券代碼」+面額/債券市值
         return "bond"
