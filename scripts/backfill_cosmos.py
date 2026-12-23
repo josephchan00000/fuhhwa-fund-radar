@@ -24,7 +24,7 @@ OUT = ROOT / "data" / "lab" / "cosmos"
 
 def daily(k: str = "gold") -> int:
     from arm import clock, fileio
-    from arm.lab import cosmoslive as L
+    from arm.lab import cosmoslivespec as L
     p, sym, now = OUT / f"{k}.json", S.FRESH_YH[k], int(time.time())
     old = json.loads(p.read_text(encoding="utf-8"))
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?period1={now - 31 * 86400}&period2={now}&interval=1d"

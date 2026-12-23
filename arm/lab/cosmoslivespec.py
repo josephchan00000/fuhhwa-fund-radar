@@ -13,7 +13,9 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from . import cosmospec as S
 
@@ -27,3 +29,8 @@ STOP_X = 1.5
 
 LIVE = Path(__file__).resolve().parents[2] / "data" / "lab" / "cosmos_live.json"
 AS = S.STACK["assets"]
+
+
+def last_done(now: datetime) -> str:
+    """最後一個確定過完的美東日期：黃金期貨交易到美東 17:00，當天的收盤價可能是盤中價，所以只收到昨天。"""
+    return (now.astimezone(ZoneInfo("America/New_York")).date() - timedelta(days=1)).isoformat()

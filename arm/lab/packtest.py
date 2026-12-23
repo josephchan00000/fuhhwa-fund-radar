@@ -83,11 +83,12 @@ def _me_shares() -> dict[str, list[tuple[str, int]]]:
 
 def _moved(c: str, a: str, b: str, r: float) -> float:
     """官方表上沒有、收盤卻從 a 到 b 差了 1.8 倍以上（r＝a ÷ b）：看月底的發行股數有沒有跟著變。跟著變＝照股數換（華冠 8101 2024 年停牌期間減資，
-    股數少 63%、恢復買賣又漲一倍）；三個月底都沒變＝真的漲跌，不換（鈞泰 6131 停牌 11 個月後從 13.35 掉到 3.42）；還看不出來先照股價換。"""
+    股數少 63%、恢復買賣又漲一倍）；三個月底都沒變＝真的漲跌，不換（鈞泰 6131 停牌 11 個月後從 13.35 掉到 3.42）；還看不出來先照股價換；
+    恢復買賣後沒撐到月底就下市的，大跌＝真的跌（聯福生 5467 2013 年下市前 2.94 → 0.75），不能換掉。"""
     h = _me_shares().get(c) or []
     n0, after = next((n for d, n in reversed(h) if d <= a), None), [n for d, n in h if d >= b][:ME_FAR]
     if not n0 or not after:
-        return r
+        return 1.0 if n0 and r > 1 and any(v[-1][0] >= b for v in _me_shares().values()) else r
     q = next((n / n0 for n in after if math.log(n / n0) / math.log(r) >= 0.5), None)
     return q or (1.0 if len(after) >= 3 else r)
 

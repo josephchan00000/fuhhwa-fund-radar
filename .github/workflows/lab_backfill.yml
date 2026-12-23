@@ -186,7 +186,7 @@ jobs:
             timeout 1500 python3 scripts/probe_dims.py $(echo "${MODE#dimsprobe}" | tr ":," "  ")
           elif [ "$MODE" = "cosmosday" ]; then
             # 宇宙策略的紙上成績每天那一步（txo_data.yml 同兩行）單獨跑
-            python3 scripts/backfill_cosmos.py --daily && python3 scripts/run_cosmoslive.py
+            pip install --quiet numpy && python3 scripts/backfill_cosmos.py --daily && python3 scripts/run_cosmoslive.py
           elif [ "$MODE" = "cosmos" ]; then
             # 宇宙策略（docs/lab_cosmos_plan.md）：七個從沒看過的市場＋對照用的期貨與正 2 ETF 日線 → data/lab/cosmos
             timeout 600 python3 scripts/backfill_cosmos.py

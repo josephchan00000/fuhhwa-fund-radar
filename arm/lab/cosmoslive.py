@@ -8,25 +8,18 @@ scripts/run_cosmoslive.py 叫它（.github/workflows/txo_data.yml 每天）；�
 from __future__ import annotations
 
 import bisect
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 import numpy as np
 
 from . import cosmos as C
 from . import cosmospec as S
-from .cosmoslivespec import AS, BASE, CHECK, LIVE, LIVE_DATE, LIVE_VER, MAIN_RES, RESERVE, STOP_X  # noqa: F401
+from .cosmoslivespec import AS, BASE, CHECK, LIVE, LIVE_DATE, LIVE_VER, MAIN_RES, RESERVE, STOP_X, last_done  # noqa: F401
 
 ROLL = np.array([S.ROLL[a] for a in AS], float)
 
 
 def new_book() -> dict:
     return {"ver": LIVE_VER, "spec": S.VER, "date": LIVE_DATE, "base": BASE, "days": {}}
-
-
-def last_done(now: datetime) -> str:
-    """最後一個確定過完的美東日期：黃金期貨交易到美東 17:00，當天的收盤價可能是盤中價，所以只收到昨天。"""
-    return (now.astimezone(ZoneInfo("America/New_York")).date() - timedelta(days=1)).isoformat()
 
 
 def world(A: dict, upto: str, nxt=None) -> dict:
