@@ -11,7 +11,7 @@
 - 每日 `company.market_table` 算（`watchlist.tags_for`；VCP 用 `arm/lab/vcp.py` 純 Python 版，`tests/test_watchlist.py` 逐日比對研究版一致）；過去成績 `data/lab/watch_research.json`（`tw-superstock-lab/scripts/run_watch.py` → `export_watch.py`）。
 - 名單成員用較寬的 `vcp.SPEC`（研究的名單成績用它算；標籤「收斂整理＋樣板」以免和照書版混淆）；「位置」欄用照書 VCP（`vcp.SPEC_V3`，`sepa.plan_today` 預設；使用者同意）。
 - 第二層 `company._layer`（失敗印「[layer] 第二層篩選失敗」、不影響其他區塊）→ `market_table` 的 `layer` → `analyze.run` pop 後 `wl["lay"] = layer.page_data(layer.load_res(), …)`；研究檔 `data/lab/layer_research.json`（`run_w3.py`＋`run_w4.py` 匯出）；
-  兩個研究檔都在規格或資料改了才重跑。純 Python 核心 `arm/lab/sepa.py`／`layer.py`，研究版逐日比對在 `tw-superstock-lab/tests/test_layer.py`。
+  兩個研究檔都在規格或資料改了才重跑（2026-12-23 用官方行情重跑：一樣選 S9、一樣不分層、大盤時機一樣過關；10 倍股 122 → 120 檔、抓得早 93 → 91 檔）。純 Python 核心 `arm/lab/sepa.py`／`layer.py`，研究版逐日比對在 `tw-superstock-lab/tests/test_layer.py`。
 
 **頁面＝機會頁「飆股」一段**（`copage.wlSec`，段 `o-sx`；原「飆股候選」與「超級飆股觀察名單」兩段合併，`o-wl` 已拿掉；機會頁現在在研究紀錄，見 [總經策略／個股策略頁](strategy-pages.md)）：
 - 預設只顯示「到買點／快到買點」：到買點（準備好／今天突破／突破後仍在買點：買點～追價上限 1.05 倍、停損）＋快到買點（強勢、打底中、離 52 週高點 10% 內：突破 52 週高點才算）；其他強勢（離高點較遠：突破 52 週高點才算；漲太遠：拉回 50 日線參考）與名單其餘收起來，一檔都不少；手機版把參考價位放在位置底下、RS 放在收盤底下（不橫捲）。

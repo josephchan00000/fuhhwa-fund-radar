@@ -27,6 +27,9 @@
 - **交易日曆只看 `trades.twdays()`**（證交所每天的成交統計）：不要用指數檔或個股檔有哪幾天當日曆（見踩過的坑）。
 - **長歷史股價 `v3px`（2013 年起，含已下市）全部是證交所與櫃買的每日收盤行情、當時的成交價**，沒有換算過任何東西；換算只在讀的時候做一次，用上面兩張官方表（見[回測方法 v3](backtest-v3.md)「價格的股數單位」）。
   2026-12-23 一次抓齊約 3,290 天；之後不必再抓，`v3data.extend_px(到哪一天)` 從每天的分片 `mkt` 接上去（重找規則、重跑研究的時候才接）。`yh`（兩年）、`yhl`（五年）是 `v3data.cut_daily()` 從它切出來的，給每日頁面讀，切到 `mkt` 有收盤行情的前一天。
+- **長歷史股價（`v3px`）換過之後要重跑的**（2026-12-23 漏了三個，隔一輪才補）：`run_bt3.py`、`run_core.py`、`run_def.py`、`run_bubind.py`、`run_breadth.py`、`run_opt.py`（不等週一）、`run_cands.py`（重算候選）；
+  飆股名單 `tw-superstock-lab/scripts/`：`run_watch.py` → `export_watch.py`、`run_w3.py --stage is／val`、`run_w4.py --stage is／val`、`run_w5.py`、`run_n8_range.py`。`heat/breadth`、`heat/bdepth` 由 CI 每天整段重算，不用管。
+  **鎖住、不跟著重跑**（重跑等於換規則或換掉事前的紀錄）：`super_research.json`、`sxlive_rules.json`、`sx_n8_curve.json`、`sxlive_seed*.json`、`sxlive_hist.json`、`ks_bounds.json`、`ytd_tw.json`、W7～W11 的結果。
 - `tdcc/{資料日}.json.gz`：集保股權分散表（千張大戶%、400 張以上%、股東人數），每週一次。
 - `mkt_nodata.json`：官方明示查無的（日期, 部件），休市日不再重打；近 3 天的查無不登記（可能只是尚未公布）。
   當日尚未公布時部分端點回「空表」而非查無（m_tp 解析 0 列、l_tw 0 列）→ 歸為 err、不登記查無，下一班自然補上。
