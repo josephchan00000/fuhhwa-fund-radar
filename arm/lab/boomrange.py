@@ -20,8 +20,8 @@ def load() -> dict:
 
 
 def txt(k: str = "boom") -> dict | None:
-    """k＝boom（那本帳自己）／plan（整個台股計畫）→ {"yr": "29～47%", "mid": "37%", "mdd": "52%",
-    "mr": "45～59%", "deep": 0.5943（十次裡最慘那次）, "beat": 92, "n": 100}；yr、mr＝100 次的中間八成。沒有檔案＝None。"""
+    """k＝boom（那本帳自己）／plan（整個台股計畫）→ {"yr": "29～48%", "mid": "37%", "mdd": "49%",
+    "mr": "44～56%", "deep": 0.5627（十次裡最慘那次）, "beat": 93, "n": 100}；yr、mr＝100 次的中間八成。沒有檔案＝None。"""
     d = load()
     if not d:
         return None

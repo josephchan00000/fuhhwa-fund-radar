@@ -972,7 +972,7 @@ def _qm_care(mk: str, qm: dict | None) -> list[str]:
 
 
 def _boom_perf(s: dict) -> str:
-    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做一年大約 29～47%（同一段大盤 27.4%），最慘時大約跌 52%。」"""
+    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做一年大約 29～48%（同一段大盤 27.4%），最慘時大約跌 49%。」"""
     bm, G = (s or {}).get("boom") or {}, BR.txt()
     if bm.get("cagr") is None or not G:
         return "。"
