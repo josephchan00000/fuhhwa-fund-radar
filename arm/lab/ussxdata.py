@@ -469,7 +469,8 @@ def clean_name(x) -> str:
 
 def names_for(codes, old: dict | None = None, fetch=None) -> dict:
     """{代號: 英文公司名}（配置頁美股的名稱後備；中文簡介在 config/holding_profiles.json）。先看資料夾裡的篩選器檔
-    （2026-10-24 以前存的沒有名稱欄），缺的再抓一次篩選器（三個請求）；都沒有就沿用 old。只回 codes 裡的代號。"""
+    （2026-10-24 以前存的沒有名稱欄）、再看 old，都沒有的才抓一次篩選器（三個請求；2026-12-17 起從 GitHub 一直連不上，
+    一輪白等幾分鐘）。只回 codes 裡的代號。"""
     codes = [c for c in dict.fromkeys(codes or []) if c]
     out = {}
     try:
@@ -480,19 +481,18 @@ def names_for(codes, old: dict | None = None, fetch=None) -> dict:
         r = scr.get(c) or []
         if len(r) > 6 and r[6]:
             out[c] = r[6]
+        elif (old or {}).get(c):
+            out[c] = old[c]
     if any(c not in out for c in codes):
         try:
             got = (fetch or fetch_screen)()
         except Exception as e:                              # noqa: BLE001
-            _log(f"名稱：篩選器抓不到（{type(e).__name__}），沿用舊的")
+            _log(f"名稱：篩選器抓不到（{type(e).__name__}）")
             got = {}
         for c in codes:
             r = got.get(c) or []
             if c not in out and len(r) > 6 and r[6]:
                 out[c] = r[6]
-    for c in codes:
-        if c not in out and (old or {}).get(c):
-            out[c] = old[c]
     return out
 
 

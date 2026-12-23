@@ -194,11 +194,18 @@ def _us_names(doc: dict) -> dict:
     from arm.lab import ussxdata as UD
     codes = sorted({t["c"] for t in doc["year_part"]["trades"]})
     fetch = None if os.environ.get("GITHUB_ACTIONS") == "true" else (lambda: {})
+    old = {}
+    for f, pick in (("ussx_gics.json", lambda d: {c: v[3] for c, v in d["s"].items() if len(v) > 3}), ("ussx_fin.json", lambda d: d["names"])):
+        try:                                                 # 篩選器連不上時的來源：標普三個指數的公司名、個股卡季報那一份
+            old.update({c: v for c, v in pick(json.loads((OUT_US.parent / f).read_text(encoding="utf-8"))).items() if v})
+        except (OSError, ValueError, KeyError):
+            pass
+    old.update(doc.get("names") or {})
     try:
-        return UD.names_for(codes, old=doc.get("names"), fetch=fetch)
+        return UD.names_for(codes, old=old, fetch=fetch)
     except Exception as e:                                   # noqa: BLE001 —— 名稱只是顯示
         log(f"[ytd] 公司名沒有更新：{type(e).__name__}: {e}")
-        return {c: v for c, v in (doc.get("names") or {}).items() if c in codes}
+        return {c: v for c, v in old.items() if c in codes}
 
 
 def write_us(doc: dict) -> None:
