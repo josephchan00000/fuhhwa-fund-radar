@@ -1080,6 +1080,41 @@ def twse_exright_detail(code: str, d: str) -> list[float] | None:
                                             f"除權息明細 {code} {d}"))
 
 
+def parse_divann(h: str) -> list[list] | None:
+    """公開資訊觀測站「公司股利分派公告資料彙總表」（t108sb27，一年一市場）→ [[代號, 除權日, 每千股配股, 除息日, 每股現金股利, 每千股認購, 認購價, 公告日, 面額]]
+    （沒有的日期＝None、沒有的數字＝0）。配股寫「元／股」，除以面額才是比例。表頭對不上＝None。"""
+    rows = [[_TAG.sub("", c).replace("&nbsp;", "").strip() for c in _TD.findall(tr)] for tr in _TR.findall(h)]
+    head = [c for r in rows if r and ("公司代號" in r[0] or "盈餘轉增資配股" in r[0]) for c in r]
+    if [w for w in ("盈餘轉增資配股", "法定盈餘公積、資本公積轉增資", "除權交易日", "股東現金股利", "發放之現金", "特別股", "除息交易日", "認股比率", "認購價", "面額") if not any(w in x for x in head)]:
+        return None
+    day = lambda x: (f"{int(m[1]) + 1911}-{m[2]}-{m[3]}" if (m := re.fullmatch(r"(\d{2,3})/(\d{2})/(\d{2})", x)) else None)    # noqa: E731
+    out = []
+    for r in rows:
+        if len(r) != 18 or not re.fullmatch(r"\d{4}", r[0]):
+            continue
+        n = lambda i: num(r[i]) or 0.0                                    # noqa: E731, B023
+        par = num(re.sub(r"[^\d.]", "", r[17])) or 10.0
+        x = [r[0], day(r[6]), round((n(4) + n(5)) / par * 1000, 6), day(r[10]), round(n(7) + n(8), 8), round(n(13) * 10, 6), n(14), day(r[15]), par]
+        if x[1] or x[3]:
+            out.append(x)
+    return out
+
+
+def fetch_divann(y: int, mkt: str) -> list[list] | None:
+    """一年、一個市場（sii／otc）的股利與增資公告；抓不到或表頭變了＝None。"""
+    try:
+        b = post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
+                       {"encodeURIComponent": 1, "step": 1, "firstin": 1, "off": 1, "TYPEK": mkt, "year": y - 1911}, timeout=120)
+    except Exception as e:                                                # noqa: BLE001
+        log(f"股利公告 {y} {mkt} ✗ {str(e)[:120]}")
+        return None
+    time.sleep(3)
+    out = parse_divann(_decode(b))
+    if not out:
+        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）")
+    return out
+
+
 def fetch_units(k: int, d0: str, d1: str) -> list[list] | None:
     """UNIT_SRC 第 k 張表、指定區間（ISO 日期）；抓不到或看不懂 None。"""
     nm, url, sep = UNIT_SRC[k]

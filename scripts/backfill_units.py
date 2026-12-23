@@ -66,25 +66,14 @@ def units() -> None:
             store.write_json("unit_hist.json", {"rows": sorted(rows), "got": got})
 
 
-def probe_mops() -> None:
-    """試公開資訊觀測站「除權息公告」彙總表（t108sb27，一年一張）：只印表頭與樣本列，不寫檔。"""
-    import re
-    for mk, extra in (("sii", {}), ("sii", {"month": "", "b_date": "", "e_date": "", "type": "1"}), ("otc", {})):
-        t0 = time.time()
-        try:
-            b = market.post_bytes("https://mopsov.twse.com.tw/mops/web/ajax_t108sb27",
-                           {"encodeURIComponent": 1, "step": 1, "firstin": 1, "off": 1, "TYPEK": mk, "year": 107, **extra}, retries=1, timeout=240)
-        except Exception as e:                                           # noqa: BLE001
-            print(f"[試] {mk} {extra} ✗ {time.time() - t0:.0f}s {str(e)[:150]}", flush=True)
-            continue
-        h = market._decode(b)
-        rows = [[re.sub(r"<[^>]+>", "", c).replace("&nbsp;", "").strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S | re.I)]
-                for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", h, re.S | re.I)]
-        rows = [r for r in rows if r]
-        print(f"[試] {mk} {extra}：{len(b)}B {time.time() - t0:.0f}s 列 {len(rows)}；開頭 {re.sub(r'<[^>]+>', ' ', h[:900]).split()[:25]}", flush=True)
-        for r in rows[:4] + [r for r in rows if r and r[0] in ("2603", "1809", "4162", "6446", "2327")][:6]:
-            print("   ", r, flush=True)
-        time.sleep(5)
+def mops() -> None:
+    """公開資訊觀測站「公司股利分派公告資料彙總表」（t108sb27）：一年一個市場一張 → data/lab/divann/{年}.json.gz（market.fetch_divann）。"""
+    from arm import clock
+    for y in range(FROM, clock.today_tw().year + 1):
+        got = {m: market.fetch_divann(y, m) for m in ("sii", "otc")}
+        print(f"[股利公告] {y}：上市 {len(got['sii'] or [])}、上櫃 {len(got['otc'] or [])} 列", flush=True)
+        if all(got.values()):
+            store.write("divann", str(y), {"rows": sorted(got["sii"] + got["otc"], key=str)})
 
 
 def detail(end: float) -> None:
@@ -124,7 +113,7 @@ if __name__ == "__main__":
     o = ap.parse_args()
     t0 = time.time()
     if o.only == "mops":
-        probe_mops()
+        mops()
     if o.only in (None, "units"):
         units()
     if o.only in (None, "detail"):
