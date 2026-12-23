@@ -1,0 +1,16 @@
+"""宇宙策略規格鎖定（arm/lab/cosmospec.py VER 1，2026-12-23）：看過結果之後不准改，要改＝VER＋1、改這裡、原因寫進 docs/lab_cosmos_plan.md。"""
+import hashlib
+
+from arm.lab import cosmospec as S
+
+
+def test_locked():
+    keys = [k for k in vars(S) if k.isupper()]
+    s = repr([(k, getattr(S, k)) for k in sorted(keys)])
+    assert (S.VER, hashlib.sha256(s.encode()).hexdigest()[:16]) == (1, "be219292097022fc")
+
+
+def test_shape():
+    assert set(S.EQ) < set(S.ASSETS) and S.CAP_TREND + S.CAP_PULL == 2.0
+    assert set(S.FRESH) == set(S.FRESH_YH) and S.FRESH_MIN <= len(S.FRESH)
+    assert (S.LOOKS in S.GRID["LOOKS"]) and (S.VOL_T in S.GRID["VOL_T"]) and (S.CAP_TREND in S.GRID["CAP_TREND"])
