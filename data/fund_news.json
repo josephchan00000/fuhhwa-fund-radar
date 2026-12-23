@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/24 00:55",
+  "as_of": "2026/12/24 06:50",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -9,13 +9,6 @@
       "source": "壹蘋新聞網",
       "date": "2026-12-21 15:40",
       "datetime": "2026-12-21T15:40:00+08:00"
-    },
-    {
-      "title": "2027 ETF 創富／平衡復華精準高息 ETF 經理人曹君龍：股息、債息雙抱 擴大財源",
-      "url": "https://money.udn.com/money/story/5648/9944837",
-      "source": "經濟日報",
-      "date": "2026-12-17 02:32",
-      "datetime": "2026-12-17T02:32:31+08:00"
     }
   ],
   "funds": [
@@ -26,15 +19,7 @@
       "short_names": [
         "00929"
       ],
-      "items": [
-        {
-          "title": "普發一萬買0050、00929「5檔誰最賺」？他多賺5千元奪冠",
-          "url": "https://tw.stock.yahoo.com/news/%E6%99%AE%E7%99%BC%E4%B8%80%E8%90%AC%E8%B2%B70050%E3%80%8100929%E3%80%8C5%E6%AA%94%E8%AA%B0%E6%9C%80%E8%B3%BA%E3%80%8D%EF%BC%9F%E4%BB%96%E5%A4%9A%E8%B3%BA5%E5%8D%83%E5%85%83%E5%A5%AA%E5%86%A0-040130460.html",
-          "source": "Yahoo股市",
-          "date": "2026-12-22 12:01",
-          "datetime": "2026-12-22T12:01:30+08:00"
-        }
-      ]
+      "items": []
     },
     {
       "base": "主動復華未來50",
@@ -488,7 +473,7 @@
       "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
       "url": "https://www.youtube.com/shorts/4FCgOpSWXUI",
       "date": "2026-12-19",
-      "views": 32970,
+      "views": 33518,
       "short": true
     },
     {
@@ -497,7 +482,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6545
+      "views": 6553
     },
     {
       "platform": "youtube",
@@ -505,7 +490,7 @@
       "channel": "鐵蛋存錢日記",
       "url": "https://www.youtube.com/shorts/oWo_77x-4O0",
       "date": "2026-12-20",
-      "views": 3800,
+      "views": 4088,
       "short": true
     },
     {
@@ -514,7 +499,7 @@
       "channel": "凱基投信",
       "url": "https://www.youtube.com/watch?v=XCqLSKrwaN4",
       "date": "2026-12-19",
-      "views": 369949,
+      "views": 370449,
       "peer": true,
       "cat": "主動式"
     },
@@ -524,7 +509,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=jHUYE4wAvfc",
       "date": "2026-12-19",
-      "views": 196288,
+      "views": 197266,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -534,7 +519,7 @@
       "channel": "G MONEY",
       "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
       "date": "2026-12-22",
-      "views": 145941,
+      "views": 148727,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -544,7 +529,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/watch?v=cGAbxQASMo4",
       "date": "2026-12-19",
-      "views": 142641,
+      "views": 143304,
       "peer": true,
       "cat": "高股息"
     },
@@ -554,9 +539,19 @@
       "channel": "郭哲榮分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=WSuBcMaLrSk",
       "date": "2026-12-22",
-      "views": 107807,
+      "views": 107969,
       "peer": true,
       "cat": "主動式"
+    },
+    {
+      "platform": "youtube",
+      "title": "台股補漲! 但美三大禁令參院過關 將成台積電/老AI伺服器利空!? 廣達/緯創/鴻海/技嘉/仁寶/華碩/群聯/0050 張貽程分析師 主持人 葉蕙菱 有字幕 2026.12.21",
+      "channel": "張貽程分析師-摩爾證券投顧-外資超錢線",
+      "url": "https://www.youtube.com/watch?v=oce0zdWJKCQ",
+      "date": "2026-12-21",
+      "views": 81613,
+      "peer": true,
+      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -564,7 +559,7 @@
       "channel": "非凡 股市現場",
       "url": "https://www.youtube.com/watch?v=ugQ3IlQQfaE",
       "date": "2026-12-23",
-      "views": 64197,
+      "views": 65803,
       "peer": true,
       "cat": "基金"
     },
@@ -574,7 +569,7 @@
       "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
       "url": "https://www.youtube.com/shorts/aE2hHRWmfOQ",
       "date": "2026-12-19",
-      "views": 58388,
+      "views": 59152,
       "peer": true,
       "short": true,
       "cat": "市值型"
@@ -585,35 +580,25 @@
       "channel": "江國中分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=-5CXMfo0Osw",
       "date": "2026-12-22",
-      "views": 55421,
+      "views": 55504,
       "peer": true,
       "cat": "債券"
     },
     {
       "platform": "youtube",
-      "title": "存股族縮手 台股ETF定期定額人數下滑 23家投信僅4家逆增 前5大扣款月減7萬人次｜非凡財經新聞｜20261220",
-      "channel": "USTV 非凡電視",
-      "url": "https://www.youtube.com/watch?v=p2GhOsoGyB4",
-      "date": "2026-12-20",
-      "views": 52729,
+      "title": "【#財經風向球】00981A配息縮水.0050回本都想賣?你在投資ETF還是炒短線? ft.蕭碧燕 20261223 @中天電視CtiTv @中天財經頻道CtiFinance",
+      "channel": "中天財經頻道",
+      "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
+      "date": "2026-12-23",
+      "views": 55439,
       "peer": true,
-      "cat": "綜合"
-    },
-    {
-      "platform": "youtube",
-      "title": "【週末鈔能力】台股反攻行情漲到封關？0050+這2檔ETF報酬率20%！ft.超馬芭樂、黃柏仁｜應佳臻 #財經鈔能力",
-      "channel": "TVBS財經",
-      "url": "https://www.youtube.com/watch?v=dAyXMTrpBDU",
-      "date": "2026-12-19",
-      "views": 52163,
-      "peer": true,
-      "cat": "市值型"
+      "cat": "高股息"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00929、00998A、00983T（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00998A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
     "社群聲量最高：7次股災都比大盤抗跌，這檔美股ETF近15年年化賺逾11％（0 推）",
-    "YouTube 熱片：不是世界變小，是我決定走出去！｜凱基00430A《Go to AI World》（凱基投信・369,949 次觀看）"
+    "YouTube 熱片：不是世界變小，是我決定走出去！｜凱基00430A《Go to AI World》（凱基投信・370,449 次觀看）"
   ]
 }
