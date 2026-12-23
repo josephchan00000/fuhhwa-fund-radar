@@ -1126,7 +1126,7 @@ function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
     `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。${F.src.ads?`在美國掛牌的一股等於 ${F.src.ads} 股普通股，EPS 已經換算好。`:''}${gp.length?`中間少了 ${gp.map(ucDt).join('、')} 之前的季報，圖上那兩根不是連續的兩季。`:''}${re?'去年的營收後來重編過（賣掉業務、改會計方法）：年增用重編後的比，和圖上兩根相除不一樣。':''}</p>`;
   if(F.src.nii)h+=`<p class=note>這家公司的「營收」是淨利息收入（利息收入減利息支出），手上債券的賺賠不在裡面，所以不算淨利率。</p>`;
   if(F.src.cur)h+=`<p class=note>這家公司用${cu}記帳，營收、EPS 都是${cu}，股價是美元。</p>`;
-  if(!g.some(r=>r[7]!=null))h+=`<p class=note>這家公司的季報不在這裡用的 SEC 資料裡，沒有每一季的 EPS。</p>`;
+  if(!g.some(r=>r[7]!=null))h+=`<p class=note>資料來源沒有這家公司每一季的 EPS（在國外申報，或分成好幾種股票的公司）。</p>`;
   return h;}
 function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   if(F.g.length<2)return `<h3>獲利</h3><p class=st>只有最近一季的營收與淨利，算不出三率和近四季 ROE。</p>`;
