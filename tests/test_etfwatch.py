@@ -716,7 +716,9 @@ def test_upcoming_single_source_is_data_file():
     「ETF 募集週掃」Routine 只推資料檔即可經 daily.yml 併檔段自動入 main，不需人工
     merge 程式碼分支。壞檔會讓 UPCOMING 變空 → 本測試與 seminar/required-fields 一起紅。"""
     doc = json.loads(etfwatch.UPCOMING_FP.read_text(encoding="utf-8"))
-    assert doc["items"] == etfwatch.UPCOMING and len(doc["items"]) >= 1
+    # 掛牌日還沒查證填進檔案、官方收盤已經看到代號的那幾天，程式會自己補（auto_list，list_auto）——那兩個欄位不比
+    raw = [{k: v for k, v in it.items() if not (it.get("list_auto") and k in ("list_auto", "list_date"))} for it in etfwatch.UPCOMING]
+    assert doc["items"] == raw and len(doc["items"]) >= 1
     assert doc.get("as_of")                    # daily.yml 併檔段以 as_of 比新舊，必填
 
 

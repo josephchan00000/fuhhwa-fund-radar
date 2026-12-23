@@ -362,12 +362,23 @@ def tx_text(t: str) -> str:
     return t
 
 
-def chips(a: dict | None) -> dict | None:
+SHORT_MIN, SHORT_OLD_D = 0.001, 75                             # 做空占流通股不到 0.1%＝不是普通股的數字；資料超過 75 天＝停住了（每月公布兩次）
+
+
+def chips(a: dict | None, at: str | None = None) -> dict | None:
     """uscard 的分析師紀錄 → 籌碼段：{"sh": [做空占流通股, 回補天數, 做空股數, 上個月, 資料日], "mh": [內部人, 法人, 法人家數],
-    "ns": [期間, 買筆數, 買股數, 賣筆數, 賣股數, 淨買股數, 淨買占內部人持股], "tx": [[日期, 姓名, 職稱, 中文說明, 股數, 金額]]}；都沒有＝None。"""
+    "ns": [期間, 買筆數, 買股數, 賣筆數, 賣股數, 淨買股數, 淨買占內部人持股], "tx": [[日期, 姓名, 職稱, 中文說明, 股數, 金額]],
+    "shx": 做空不寫的原因}；at＝卡片的資料日；都沒有＝None。"""
     if not a:
         return None
     out = {k: a[k] for k in ("sh", "mh", "ns") if a.get(k)}
+    sh = out.get("sh")
+    if sh and at and sh[4] and (_d(at) - _d(sh[4])).days > SHORT_OLD_D:
+        out["shx"] = "old"                                     # CBOE：Yahoo 停在 2018 年
+        del out["sh"]
+    elif sh and sh[0] is not None and sh[0] < SHORT_MIN:
+        out["shx"] = "cls"                                     # 有特別股的（BAC、NEE、BNY…）Yahoo 給的是特別股的做空，只有幾萬股
+        del out["sh"]
     if a.get("tx"):
         out["tx"] = [[r[0], r[1], r[2], tx_text(r[3]), r[4], r[5]] for r in a["tx"][:8]]
     return out or None
@@ -865,7 +876,7 @@ def build(G: dict, card: dict | None, cash: bool = False, fin: dict | None = Non
             fv = None
         if fv:
             x["fin"] = fv
-        ch_ = chips(s.get("an"))
+        ch_ = chips(s.get("an"), cal[-1] if cal else None)
         if ch_:
             x["chip"] = ch_
         met = (n.get("met") or {}).get(c) or []               # 這週的五個條件（順序同 five_rows；強度在第一個）
@@ -947,7 +958,7 @@ def _add_held(res: dict, held: dict | None, who: dict | None, earn: dict | None,
                 x["fin"] = fin_view(FS.get(c), s, cal, px, s.get("an"), fin or {}, er, c)
             except Exception as e:                             # noqa: BLE001
                 print(f"[美股個股卡] {c} 季報算不出來：{type(e).__name__}: {e}")
-            ch_ = chips(s.get("an"))
+            ch_ = chips(s.get("an"), cal[-1] if cal else None)
             if ch_:
                 x["chip"] = ch_
             x = {k: v for k, v in x.items() if v is not None}
@@ -1184,8 +1195,9 @@ function ucCh(S){const C=S.chip;if(!C)return `<h3>籌碼</h3><p class=st>資料�
     kp('法人持股','',mh&&mh[1]!=null?ucPc(mh[1],1):'—',mh&&mh[2]?`${f(mh[2],0)} 家`:'')+
     kp('內部人持股','',mh&&mh[0]!=null?ucPc(mh[0],1):'—','董事、主管、大股東')+`</div>`;
   if(sh&&sh[4])h+=`<p class=st>做空資料到 ${ucDt(sh[4])}（每月公布兩次）；回補要幾天＝做空股數 ÷ 平常一天的成交量。</p>`;
+  if(C.shx)h+=`<p class=st>${C.shx==='old'?'Yahoo 這家公司的做空資料停住了，不寫。':'Yahoo 給的做空股數不是這檔普通股的（公司另外有特別股），不寫。'}</p>`;
   if(mh&&mh[1]!=null&&mh[1]>1)h+=`<p class=note>法人持股超過 100%：借出去放空的股票，被別的法人買走後又算一次。</p>`;
-  if(ns)h+=`<p class=ucl>內部人近 ${ns[0]==='6m'?'6 個月':esc(ns[0])}：取得 ${ns[1]==null?'—':f(ns[1],0)} 筆、${ns[2]==null?'—':w(ns[2])}（含執行選擇權、公司給股），賣出 ${ns[3]==null?'—':f(ns[3],0)} 筆、${ns[4]==null?'—':w(ns[4])}`+
+  if(ns&&(ns[1]||ns[3]))h+=`<p class=ucl>內部人近 ${ns[0]==='6m'?'6 個月':esc(ns[0])}：取得 ${ns[1]==null?'—':f(ns[1],0)} 筆、${ns[2]==null?'—':w(ns[2])}（含執行選擇權、公司給股），賣出 ${ns[3]==null?'—':f(ns[3],0)} 筆、${ns[4]==null?'—':w(ns[4])}`+
     (ns[5]!=null?`；淨${ns[5]>=0?'增加':'減少'} ${w(Math.abs(ns[5]))}${ns[6]!=null?`（內部人持股的 ${ucPc(Math.abs(ns[6]),1)}）`:''}`:'')+`。</p>`;
   if(tx.length)h+=`<details class=mr><summary>最近的內部人交易（${tx.length} 筆）</summary><div class=tw><table class="qt ucpeer uctx"><thead><tr><th>日期</th><th class=l>誰</th><th class="l ucdk">內容</th><th>股數</th><th>金額<span>萬美元</span></th></tr></thead><tbody>`+
     tx.map(r=>`<tr><td>${ucMd(r[0])}</td><td class=l>${esc(r[1])}<span class=st>${esc(r[2])}</span><span class="ucmb">${esc(r[3])}</span></td><td class="l ucdk">${esc(r[3])}</td><td>${r[4]==null?'—':f(r[4],0)}</td><td>${r[5]?f(r[5]/1e4,1):'—'}</td></tr>`).join('')+`</tbody></table></div></details>`;

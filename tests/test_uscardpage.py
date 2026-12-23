@@ -595,3 +595,15 @@ def test_net_income_source_is_checked_against_eps():
     q12 = [["2026-01-31", 408e6, None, -243.8e6, None, None, 0, -156.6e6], ["2026-04-30", 641.6e6, None, -24.1e6, None, None, 0, 63.2e6], ["2026-07-31", 480e6, 1.0, -5.1e6, None, None, 0, None]]
     A = UCP.align(F, {"in": True, "end": "2026-07-31", "rt": "2026-09-09", "rev": 480e6, "rev_yoy": 1.0, "q12": q12})
     assert [r[5] for r in A["q"]] == [-156.6, -24.1, -5.1]
+
+
+def test_short_interest_that_is_not_the_common_stock_is_hidden():
+    """BAC、NEE…：Yahoo 給的是特別股的做空（占 0.00%）；CBOE 停在 2018 年——都不寫數字、寫原因。內部人兩邊都是 0 筆的那一行不寫。"""
+    a = {"sh": [0.0, 0.0, 1044.0, 793.0, "2026-11-30"], "mh": [0.07, 0.72, 4569.0], "ns": ["6m", 0.0, 0.0, 0.0, None, 0.0, None]}
+    c = UCP.chips(a, "2026-12-23")
+    assert "sh" not in c and c["shx"] == "cls"
+    t = _run_fn("ucCh", json.dumps({"chip": c}))
+    assert "不是這檔普通股的" in t and "[做空股數:—" in t and "內部人近" not in t
+    b = UCP.chips({"sh": [0.0298, 2.87, 2549419.0, 2578029.0, "2018-08-31"]}, "2026-12-23")
+    assert b == {"shx": "old"} and "停住了" in _run_fn("ucCh", json.dumps({"chip": b}))
+    assert UCP.chips({"sh": [0.0098, 3.5, 2.6e7, 2.4e7, "2026-11-30"]}, "2026-12-23")["sh"][0] == 0.0098
