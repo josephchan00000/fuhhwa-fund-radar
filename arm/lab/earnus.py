@@ -153,27 +153,36 @@ def _ago(end: str) -> str:
     return (date.fromisoformat(end) - timedelta(days=365)).isoformat()
 
 
-def rev_sources(raw: dict) -> list[tuple[str, dict]]:
-    """規格第 6 點（VER 3）：這家公司可以用的營收來源，照順序 → [(來源, {期末日: 營收})]。一個項目、一種口徑整家一起算能不能用。"""
-    q = {k: v.get("rev") for k, v in (raw.get("q") or {}).items() if any(v.get(x) is not None for x in ("rt", "ea", "ee"))}
-    ts = raw.get("ts") or {}
+def _main_q(raw: dict, key: str) -> dict:
+    """分析師口徑的每一季（有公布時間或 EPS 的）。"""
+    return {k: v.get(key) for k, v in (raw.get("q") or {}).items() if any(v.get(x) is not None for x in ("rt", "ea", "ee"))}
+
+
+def rev_sources(raw: dict) -> list[tuple[str, dict, dict | None]]:
+    """規格第 6 點：這家公司可以用的營收來源，照順序 → [(來源, {期末日: 營收}, {期末日: 去年同季}或 None＝同一份裡找一年前)]。
+    一個項目、一種口徑整家一起算能不能用。"""
+    q, ts, sec = _main_q(raw, "rev"), raw.get("ts") or {}, raw.get("sec") or {}
     tot, op = ({k: v[x] for k, v in ts.items() if v.get(x) is not None} for x in ("rev", "op"))
 
-    def partial(d: dict) -> bool:
-        """只有一部分收入：有分析師口徑或總營收的那幾季，任何一季比每一種口徑都少 SEC_TOL 以上。"""
+    def whole(d: dict) -> bool:
+        """不是只有一部分收入：有分析師口徑或總營收可以對的那幾季（至少一季），沒有一季比每一種口徑都少 SEC_TOL 以上。"""
+        n = 0
         for e, v in d.items():
             main = [x for x in (_at(q, e), _at(tot, e)) if x is not None and x > 0]
+            n += bool(main)
             if main and v < min([*main, *(x for x in (_at(op, e),) if x is not None and x > 0)]) * (1 - S.SEC_TOL):
-                return True
-        return False
+                return False
+        return n > 0
 
-    sec = (raw.get("sec") or {}).get("rev") or {}
-    out = [("sec", sec[t]) for t in S.SEC_REV if sec.get(t) and not partial(sec[t])]
+    rev, ly = sec.get("rev") or {}, sec.get("ly") or {}
+    out = [("sec", rev[t], ly.get(t) or {}) for t in S.SEC_REV if rev.get(t) and whole(rev[t])]
     if tot:
-        out.append(("yts", tot))
-    if op and all(abs(v / x - 1) <= S.OP_TOL for e, v in op.items() if (x := _at(q, e))):
-        out.append(("yts", op))
-    return [*out, ("ych", q)]
+        out.append(("yts", tot, None))
+    out.append(("ych", q, None))
+    off = {e: abs(v / x - 1) for e, v in op.items() if (x := _at(q, e))}
+    if off and max(off.values()) <= S.OP_TOL:
+        out.append(("yts", {e: v for e, v in op.items() if off.get(e, 0) <= S.OP_Q_TOL}, None))
+    return out
 
 
 def pair(raw: dict, end: str, key: str, srcs: list | None = None) -> tuple:
@@ -183,9 +192,10 @@ def pair(raw: dict, end: str, key: str, srcs: list | None = None) -> tuple:
     if key == "rev":
         srcs = rev_sources(raw) if srcs is None else srcs
     else:
-        q = {k: v.get(key) for k, v in (raw.get("q") or {}).items() if any(v.get(x) is not None for x in ("rt", "ea", "ee"))}
-        srcs = [("sec", (raw.get("sec") or {}).get("ni") or {}), ("yts", {k: v.get(key) for k, v in (raw.get("ts") or {}).items()}), ("ych", q)]
-    cand = [(src, _at(d, end), _at(d, ago)) for src, d in srcs]
+        sec = raw.get("sec") or {}
+        srcs = [("sec", sec.get("ni") or {}, (sec.get("ly") or {}).get("ni") or {}),
+                ("yts", {k: v.get(key) for k, v in (raw.get("ts") or {}).items()}, None), ("ych", _main_q(raw, key), None)]
+    cand = [(src, _at(d, end), _at(d, ago) if ly is None else _at(ly, end)) for src, d, ly in srcs]
     for src, a, b in cand:
         if a is not None and b is not None:
             return a, b, src

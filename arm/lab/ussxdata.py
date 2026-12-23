@@ -27,7 +27,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from ..clock import today_tw
-from ..yahoobar import fill_last
+from ..yahoobar import fill_last, fill_prev
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -357,7 +357,12 @@ def fetch_since(sym: str, start: str, now: float | None = None, timeout: int = 6
     url = CHART_URL.format(sym=urllib.parse.quote(sym), p1=p1, p2=p2)
     for k in range(3):
         try:
-            s = parse_chart(json.loads(_get(url, timeout=timeout).decode("utf-8")))
+            doc = json.loads(_get(url, timeout=timeout).decode("utf-8"))
+            try:                                             # 隔天已經開盤、前一天還是空值：用前收補（50 日線的檢查才不會跳過那一天）
+                fill_prev((((doc or {}).get("chart") or {}).get("result") or [None])[0], sym, p2, lambda u: _get(u, timeout=timeout))
+            except Exception as e:                           # noqa: BLE001
+                _log(f"{sym} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
+            s = parse_chart(doc)
             return sym, (s if s is not None else {"d": []}), "ok"
         except Exception as e:                                # noqa: BLE001
             msg = str(e)

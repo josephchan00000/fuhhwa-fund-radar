@@ -254,6 +254,22 @@ def test_watch_lists_sells_and_errors():
     assert [e["c"] for e in W["err"]] == ["XX"] and W["d"] == "2026-10-23"
 
 
+def test_watch_keeps_a_sell_when_its_day_goes_missing():
+    """10/21 收盤跌破、提醒 10/22 開盤賣；下一次抓的日線少了 10/21（空值）→ 照上一次的，不能變成 10/22 才跌破、或整個不見。"""
+    ds = _cal("2026-06-01", "2026-10-23")
+    k0 = ds.index("2026-10-21")
+    L = {"now": {"d": "2026-10-16", "hold": [{"c": "DN", "ent": "2026-09-01", "above": True}]}}
+    for tail in ([100.0] * 3, [100.0, 500.0, 500.0]):                         # 之後還在均線下、或已經站回去
+        cs = [100 + k for k in range(k0)] + tail
+        W1 = QM.watch(L, fetch=lambda s, st: (s, _yahoo(ds[:k0 + 1], cs[:k0 + 1]), "ok"), made="2026-10-22")
+        assert W1["sell"] == [{"c": "DN", "trig": "2026-10-21", "on": "2026-10-22"}]
+        gap = _yahoo(ds[:k0] + ds[k0 + 1:], cs[:k0] + cs[k0 + 1:])
+        assert QM.watch(L, fetch=lambda s, st: (s, gap, "ok"), made="2026-10-24")["sell"] != W1["sell"]
+        assert QM.watch(L, fetch=lambda s, st: (s, gap, "ok"), made="2026-10-24", prev=W1)["sell"] == W1["sell"]
+        full = _yahoo(ds, [100 + k for k in range(len(ds))])                      # 那一天有值、其實沒跌破（收盤被更正）→ 照新的
+        assert QM.watch(L, fetch=lambda s, st: (s, full, "ok"), made="2026-10-24", prev=W1)["sell"] == []
+
+
 def test_watch_keeps_last_result_when_yahoo_fails(tmp_path):
     """抓不到的那一檔沿用上一次（同一週紀錄）的結果，已經觸發的賣出不會被洗掉；每一檔都抓不到就不寫檔
     （docs/code_ponytail_audit.md 第 2 條）。"""

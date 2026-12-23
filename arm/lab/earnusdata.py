@@ -15,7 +15,7 @@ data/lab/earn_us_raw.json：
                "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因,
                "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2）,
                "cik": 證監會編號（0＝查不到）, "sec_at": 上次看證監會的日期（美東）,
-               "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}}（最多 KEEP_SEC 季）}},
+               "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（最多 KEEP_SEC 季；每一季用自己那份財報的版本）}},
    "nq": {日期: {代號: [實際 EPS, 預估 EPS, 家數, 會計季]}}（只留清單內）, "nq_done": [抓過的日期]}
 """
 from __future__ import annotations
@@ -168,25 +168,58 @@ def merge_ts(old: dict | None, new: dict | None) -> dict:
     return {k: out[k] for k in sorted(out)[-KEEP_Q:]}
 
 
-# ── 證監會季報（規格 VER 2） ─────────────────────────────────────────────────────
+# ── 證監會季報（規格 VER 2、VER 4） ─────────────────────────────────────────────────────
 
 def sec_tags() -> dict:
     return {("us-gaap", t): "USD" for t in S.SEC_REV + ("NetIncomeLoss",)}
 
 
-def parse_sec(doc: dict) -> dict | None:
-    """companyfacts → {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}}（最新一次寫的數字、單季）；營收、淨利都沒有＝None。
-    公司換過項目名稱的（萬事達卡的淨利 2014 起改用 ProfitLoss、博通的營收 2018 起改名）會留著很久以前的舊季：比最新一季早 SEC_OLD_D 天以上的不要。"""
-    from . import secfin as SF
+def _own(rows: list) -> dict[str, tuple]:
+    """一個項目的每一次公布 → {期末日: (那一季, 去年同季或 None)}：站在那一季自己的財報送出那天看（規格 VER 4）。
+    第四季＝全年 − 前三季；全年的去年數字在這份年報裡重編過、前三季卻還是舊的 → 兩邊都不可靠，那一季不要。"""
     from . import ussxfeat as F
-    Q = F.sec_quarters(SF.extract(doc, "2018-01-01", tags=sec_tags(), latest=True))
-    cut = lambda d: {e: d[e][0] for e in sorted(d)[-KEEP_SEC:]}                # noqa: E731
+    from . import ussxspec as X
+    days = lambda s, e: (date.fromisoformat(e) - date.fromisoformat(s)).days          # noqa: E731
+    long = lambda r: r[0] and days(r[0], r[1]) >= X.SEC_Q_DAYS[0]                     # noqa: E731
+    rows = sorted((r for r in rows if long(r)), key=lambda r: r[3])
+    first: dict[tuple, float] = {}
+    for r in rows:
+        first.setdefault((r[0], r[1]), r[2])
+    redo = lambda r: abs(r[2] - first[(r[0], r[1])]) > S.RESTATE_TOL * abs(first[(r[0], r[1])] or 1)      # noqa: E731
+    out: dict[str, tuple] = {}
+    for fd in sorted({r[3] for r in rows}):
+        end = max(r[1] for r in rows if r[3] == fd)
+        ago = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+        near = lambda e, t: abs(days(t, e)) <= S.SEC_END_D                             # noqa: E731
+        snap = {(r[0], r[1]): r for r in rows if r[3] <= fd and days(r[1], end) <= 800}        # 送出那天為止，同一段期間最新的
+        q = F.sec_quarters({"x": list(snap.values())}).get("x") or {}
+        if end not in q:
+            continue
+        ly = next((v for e, (v, _) in q.items() if near(e, ago)), None)
+        if not any(e == end and days(b, e) <= X.SEC_Q_DAYS[1] for b, e in snap):       # 第四季是減出來的
+            fy = [r for r in snap.values() if near(r[1], ago) and days(r[0], r[1]) >= X.SEC_FY_DAYS[0]]
+            nine = [r for r in snap.values() if fy and r[0] == fy[0][0] and X.SEC_9M_DAYS[0] <= days(r[0], r[1]) <= X.SEC_9M_DAYS[1]]
+            if fy and nine and redo(fy[0]) and not redo(nine[0]):
+                out.pop(end, None)
+                continue
+        out[end] = (q[end][0], ly)
+    return out
+
+
+def parse_sec(doc: dict) -> dict | None:
+    """companyfacts → {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（單季，每一季用自己那份財報的版本）；
+    營收、淨利都沒有＝None。公司換過項目名稱的（萬事達卡的淨利 2014 起改用 ProfitLoss、博通的營收 2018 起改名）會留著很久以前的舊季：
+    比最新一季早 SEC_OLD_D 天以上的不要。"""
+    from . import secfin as SF
+    Q = {t: _own(rows) for t, rows in SF.extract(doc, "2018-01-01", tags=sec_tags(), every=True).items()}
     ends = [e for d in Q.values() for e in d]
     if not ends:
         return None
     lo = (date.fromisoformat(max(ends)) - timedelta(days=SEC_OLD_D)).isoformat()
-    new = {t: {e: v for e, v in cut(d).items() if e >= lo} for t, d in Q.items()}
-    return {"rev": {t: new[t] for t in S.SEC_REV if new.get(t)}, "ni": new.get("NetIncomeLoss") or {}}
+    keep = {t: {e: d[e] for e in sorted(d)[-KEEP_SEC:] if e >= lo} for t, d in Q.items()}
+    val, ly = ({t: {e: x[i] for e, x in d.items() if x[i] is not None} for t, d in keep.items()} for i in (0, 1))
+    return {"rev": {t: val[t] for t in S.SEC_REV if val.get(t)}, "ni": val.get("NetIncomeLoss") or {},
+            "ly": {("ni" if t == "NetIncomeLoss" else t): d for t, d in ly.items() if d}}
 
 
 def sec_need(r: dict, now_et: str) -> bool:
@@ -482,10 +515,18 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             if msg != "ok":
                 r["err"] = msg
             stat["ok"] += 1
+    nq, done = dict(old.get("nq") or {}), list(old.get("nq_done") or [])
+
+    def keep_doc() -> bool:
+        cut = (date.fromisoformat(want) - timedelta(days=400)).isoformat()
+        return save({"ver": VER, "made": made or today_tw().isoformat(), "at": want,
+                     "codes": sorted(codes), "s": {c: S_[c] for c in sorted(codes)},
+                     "nq": {d: v for d, v in nq.items() if d >= cut}, "nq_done": sorted(d for d in set(done) if d >= cut)}, path)
+
+    stat["changed"] = keep_doc()                              # 先存一次：後面兩段（證監會、那斯達克）拖到整支被砍，Yahoo 抓好的也留得住
     s2 = sec_update(S_, now_et, **({} if sec_fetch is None else sec_fetch))
     stat["sec"] = f"{s2['ok']}/{s2['need']}"
     stat["err"] += s2["err"]
-    nq, done = dict(old.get("nq") or {}), list(old.get("nq_done") or [])
     todo = nq_need(S_, nq, done, now.astimezone(_ny()).date().isoformat())
     if todo:
         if nq_fetch is None:
@@ -513,9 +554,5 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             if d not in done:
                 done.append(d)
             stat["nq"] += 1
-    cut = (date.fromisoformat(want) - timedelta(days=400)).isoformat()
-    doc = {"ver": VER, "made": made or today_tw().isoformat(), "at": want,
-           "codes": sorted(codes), "s": {c: S_[c] for c in sorted(codes)},
-           "nq": {d: v for d, v in nq.items() if d >= cut}, "nq_done": sorted(d for d in set(done) if d >= cut)}
-    stat["changed"] = save(doc, path)
+    stat["changed"] = keep_doc() or stat["changed"]
     return stat

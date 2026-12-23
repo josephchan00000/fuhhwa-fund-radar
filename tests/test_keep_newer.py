@@ -35,6 +35,29 @@ def test_pick_and_restore_in_a_real_repo(tmp_path, monkeypatch):
     assert "12-23" in f.read_text() and "12-23" in g.read_text()
 
 
+def test_slash_dates_and_fetch_times():
+    b = lambda d: json.dumps(d).encode()                                       # noqa: E731
+    assert K.last_day(b({"nav_date": "2026/12/23", "src": {"x": {"fetched": "2026-12-24 01:00"}}}), "a.json", "2026-12-24") == "2026-12-23"
+
+
+def test_same_day_shard_keeps_the_block_only_main_has(tmp_path, monkeypatch):
+    """2026-12-23 15:49：本班的分片沒有櫃買行情（q_tp），推上去就把 main 剛抓好的蓋掉了。"""
+    git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=tmp_path, check=True, capture_output=True)  # noqa: E731
+    f = tmp_path / "data/lab/mkt/2026-12-23.json.gz"
+    f.parent.mkdir(parents=True)
+    z = lambda d: gzip.compress(json.dumps(d).encode())                        # noqa: E731
+    git("init", "-q", "-b", "main")
+    f.write_bytes(z({"date": "2026-12-23", "q_tw": {"2330": 1}, "q_tp": {"6488": 2}, "i_tw": {}}))
+    git("add", "."), git("commit", "-q", "-m", "main")
+    f.write_bytes(z({"date": "2026-12-23", "q_tw": {"2330": 9}, "m_tw": {"2330": 3}}))
+    git("add", "."), git("commit", "-q", "-m", "本班")
+    monkeypatch.setattr(K, "ROOT", tmp_path)
+    monkeypatch.setattr(K.sys, "argv", ["x", "HEAD~1"])
+    K.main()
+    assert json.loads(gzip.decompress(f.read_bytes())) == {"date": "2026-12-23", "q_tw": {"2330": 9}, "m_tw": {"2330": 3}, "q_tp": {"6488": 2}}
+    assert K.add_missing("HEAD~1") == []
+
+
 def test_every_retry_loop_uses_it():
     for w in ("daily.yml", "afterhours_refresh.yml", "etf_holdings.yml"):
         s = (ROOT / ".github/workflows" / w).read_text(encoding="utf-8")

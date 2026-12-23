@@ -40,8 +40,8 @@ def test_previous_close_fills_the_hole_while_the_next_session_trades(monkeypatch
     """美元指數幾乎整天都在交易，昨天那根一直是空值：range=1d 的 chartPreviousClose 就是昨天的收盤（實測 S&P 500 12/22＝7,318.07 和官方一樣）。"""
     import json
     D = doc([731.48, None, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))
-    assert HU.hole_day(copy.deepcopy(D), ts(23, 12)) == "2026-12-22"
-    assert HU.hole_day(doc([731.48, 728.7, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23)), ts(23, 12)) is None
+    assert Y.hole(D["chart"]["result"][0], ts(23, 12)) == 1
+    assert Y.hole(doc([731.48, 728.7, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))["chart"]["result"][0], ts(23, 12)) is None
     one = doc([729.5], 23, ts(23, 12), 729.5, days=(23,))
     one["chart"]["result"][0]["meta"]["chartPreviousClose"] = 728.7
     got = {}
@@ -88,3 +88,39 @@ def test_holes_keep_the_old_value_scaled():
     got = HF.fill_holes(old, new)
     assert list(got) == ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"] and abs(got["2026-12-22"] - 101 * 0.99) < 1e-6
     assert HF.fill_holes({}, new) == new and HF.fill_holes(old, {"2026-12-23": 1.0}) == {"2026-12-23": 1.0}
+
+
+def test_fill_prev_scales_the_adjusted_close():
+    """用前收補的那一天，還原收盤要跟著換算：今天除息 2 元，Yahoo 已把昨天以前的還原收盤都乘 0.98；補 100 的還原收盤是 98，不是 100。"""
+    import json
+    one = json.dumps({"chart": {"result": [{"meta": {"exchangeTimezoneName": "America/New_York", "chartPreviousClose": 100.0,
+                                                     "currentTradingPeriod": {"regular": {"start": ts(23, 9, 30), "end": ts(23, 16)}}},
+                                            "timestamp": [ts(23, 9, 30)], "indicators": {"quote": [{"close": [98.5]}]}}]}}).encode()
+    D = doc([99.0, None, 98.5], 23, ts(23, 12), 98.5, days=(21, 22, 23))
+    r = D["chart"]["result"][0]
+    r["indicators"]["adjclose"] = [{"adjclose": [97.02, None, 98.5]}]
+    r["events"] = {"dividends": {"x": {"date": ts(23, 9, 30), "amount": 2.0}}}
+    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) == ("2026-12-22", 100.0)
+    assert r["indicators"]["quote"][0]["close"][1] == 100.0 and round(r["indicators"]["adjclose"][0]["adjclose"][1], 6) == 98.0
+    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) is None                                    # 補好了就沒有洞
+
+
+def test_added_bar_keeps_the_local_clock_across_winter_time():
+    """紐約 00:00 起算的商品：10/30 之後補 11/2（11/1 換冬令時間），不能掉到 11/1。"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    t = int(datetime(2026, 10, 30, tzinfo=ny).timestamp())
+    got = Y._same_clock({"exchangeTimezoneName": "America/New_York"}, t, datetime(2026, 11, 2).date())
+    assert datetime.fromtimestamp(got, ny) == datetime(2026, 11, 2, tzinfo=ny)
+
+
+def test_no_hole_on_a_us_holiday():
+    """美元指數在美股休市日可能有一根空值：那天本來就沒有收盤，不能用前收造一天出來。"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    at = lambda d, h=9: int(datetime(2026, 11, d, h, tzinfo=ny).timestamp())      # noqa: E731
+    r = {"meta": {"exchangeTimezoneName": "America/New_York", "currentTradingPeriod": {"regular": {"start": at(27), "end": at(27, 16)}}},
+         "timestamp": [at(25), at(26), at(27)], "indicators": {"quote": [{"close": [100.0, None, 101.0]}]}}
+    assert Y.hole(r, at(27, 12)) is None                                                               # 11/26 感恩節

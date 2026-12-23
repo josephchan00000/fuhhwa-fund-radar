@@ -194,7 +194,7 @@ def close_on(res: dict, day: str, now_ts: float) -> tuple[str, float | None, flo
 
 
 def last_done(res: dict, day: str, now_ts: float) -> list | None:
-    """當地 day 還沒收盤時，最近一個**已收盤**交易日的 [日期, 漲跌%]（那天或前一天的收盤是空值＝None，不拿更早的充數）。"""
+    """當地 day 還沒收盤時，最近一個**已收盤**交易日的 [日期, 漲跌%]（那天或前一天的收盤是空值、美股中間少一個交易日＝None，不拿更早的充數）。"""
     from ..yahoobar import fill_last
     fill_last(res, now_ts)
     meta = res.get("meta") or {}
@@ -207,6 +207,11 @@ def last_done(res: dict, day: str, now_ts: float) -> list | None:
     order = sorted(d for d in bars if d < day and (live is None or d < live))
     if len(order) < 2 or bars[order[-1]] is None or not bars[order[-2]]:
         return None
+    if meta.get("exchangeTimezoneName") == "America/New_York":            # 整根不見的那天看不出來，用休市表對（其他市場沒有表）
+        from datetime import date, timedelta
+        from ..usnews import _prev_us_trading_day
+        if _prev_us_trading_day(date.fromisoformat(order[-1]) - timedelta(days=1)).isoformat() != order[-2]:
+            return None
     return [order[-1], round((bars[order[-1]] / bars[order[-2]] - 1) * 100, 2)]
 
 

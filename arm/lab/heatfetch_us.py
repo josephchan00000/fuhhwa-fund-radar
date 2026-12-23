@@ -48,7 +48,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from ..clock import bar_day, today_tw
-from ..yahoobar import fill_last
+from ..yahoobar import fill_last, fill_prev, hole
 from . import heatdata as HD
 from .heatfetch import BROWSER, BLS, DBN, _get, _merge, _post_json, _replace, _twca_ctx, parse_dbnomics
 from .market import log
@@ -89,47 +89,22 @@ def parse_yahoo(doc: dict, now: float, adj: bool = False) -> dict:
     return out
 
 
-def hole_day(doc: dict, now: float) -> str | None:
-    """正在交易、而前一個交易日那根的收盤是空值 → 那一天；沒有洞＝None。"""
-    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
-    if not res:
-        return None
-    meta = res.get("meta") or {}
-    day = bar_day(meta)
-    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
-    if not (reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] + CLOSE_MARGIN_S):
-        return None
-    live = day(reg["start"])
-    cl = ((((res.get("indicators") or {}).get("quote") or [{}])[0]) or {}).get("close") or []
-    bars = [(day(t), c) for t, c in zip(res.get("timestamp") or [], cl) if day(t) < live and day(t).weekday() < 5]
-    return bars[-1][0].isoformat() if bars and bars[-1][1] is None else None
-
-
-def prev_close(sym: str, now: float) -> float | None:
-    """range=1d 的 chartPreviousClose＝前一個交易日的收盤；回來的那一根要是正在交易的這一天才算數。"""
-    res = (((json.loads(_get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=1d", timeout=30).decode("utf-8"))
-             .get("chart") or {}).get("result")) or [None])[0] or {}
-    meta, ts = res.get("meta") or {}, res.get("timestamp") or []
-    day, v = bar_day(meta), meta.get("chartPreviousClose")
-    st = ((meta.get("currentTradingPeriod") or {}).get("regular") or {}).get("start")
-    return float(v) if v and ts and st and day(ts[0]) == day(st) and st <= now else None
-
-
 def yahoo_us(name: str, sym: str, start: str = "1900-01-01", adj: bool = False) -> int:
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     p2 = int(time.time())
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
            f"?period1={p1}&period2={p2}&interval=1d" + ("&events=div%2Csplit" if adj else ""))
     doc = json.loads(_get(url, timeout=60).decode("utf-8"))
-    new = parse_yahoo(doc, time.time(), adj=adj)
-    if new and (h := hole_day(doc, time.time())) and h not in HD.load(name):
+    now = time.time()
+    res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
+    i = hole(res, now)
+    if i is not None and bar_day(res["meta"])(res["timestamp"][i]).isoformat() not in HD.load(name):
         try:
-            v = prev_close(sym, time.time())
+            got = fill_prev(res, sym, now, lambda u: _get(u, timeout=30))
+            log(f"[heat-us] {name} 前一天日線是空值，" + (f"用前收補 {got[0]} {got[1]}" if got else "前收也拿不到"))
         except Exception as e:                            # noqa: BLE001 —— 補不到就下一班再試
-            v = log(f"[heat-us] {name} {h} 是空值，前收也抓不到：{type(e).__name__}")
-        if v:
-            new[h] = round(v, 6 if adj else 4)
-            log(f"[heat-us] {name} {h} 日線是空值，用前收補 {new[h]}")
+            log(f"[heat-us] {name} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
+    new = parse_yahoo(doc, now, adj=adj)
     if adj:                                               # 含息還原會改寫整段歷史：整段換
         return _replace(name, "yahoo", new)
     return _merge(name, "yahoo", new)

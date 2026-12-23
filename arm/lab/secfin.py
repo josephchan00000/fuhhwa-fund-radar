@@ -98,9 +98,9 @@ def _rank(form: str, filed: str) -> tuple:
     return (filed, 1 if form in FORMS_A else 0)
 
 
-def extract(doc: dict, start: str = START, tags: dict | None = None, latest: bool = False) -> dict[str, list]:
+def extract(doc: dict, start: str = START, tags: dict | None = None, every: bool = False) -> dict[str, list]:
     """companyfacts 一家公司 → {項目: [[起日, 迄日, 數值, 公布日, 表單], ...]}（同一期間只留第一次公布的）。
-    latest＝留最新一次寫的（財報季頁的「比去年同季」：去年那一季要用這一次財報裡重編過的數字；選股與回測一律用第一次公布的）。"""
+    every＝每一次公布的都留（財報季頁的「比去年同季」要用那一季自己的財報寫的兩個數字；選股與回測一律用第一次公布的）。"""
     facts = (doc or {}).get("facts") or {}
     out = {}
     for (tax, tag), unit in (TAGS if tags is None else tags).items():
@@ -113,9 +113,9 @@ def extract(doc: dict, start: str = START, tags: dict | None = None, latest: boo
             if not filed or not end or val is None or end < start:
                 continue
             s = r.get("start") or ""
-            key = (s, end)
+            key = (s, end, filed) if every else (s, end)
             rk = _rank(form, filed)
-            if key not in best or (rk > best[key][0] if latest else rk < best[key][0]):
+            if key not in best or (rk > best[key][0] if every else rk < best[key][0]):
                 best[key] = (rk, [s, end, val, filed, form])
         if best:
             out[tag] = sorted(v for _, v in best.values())

@@ -42,20 +42,53 @@ def test_revenue_moves_to_operating_revenue_when_total_is_empty():
 
 
 def test_which_revenue_can_be_used():
-    """規格 VER 3 第 6 點：Visa 的「營業收入」不是總營收（15,615，證監會與分析師都是 12,139）→ 不能拿來否決證監會、也不能拿來算；
+    """規格第 6 點（VER 3、4）：Visa 的「營業收入」不是總營收（15,615，證監會與分析師都是 12,139）→ 不能拿來否決證監會、也不能拿來算；
     證監會的項目只有一部分收入（比每一種口徑都少）→ 整家不用；房貸公司的負數不算年增。"""
     E9, A9 = "2026-09-30", "2025-09-30"
     q = lambda rev: {E9: {"rt": "2026-10-28T16:05", "rev": rev}}      # noqa: E731
     ts = {E9: {"op": 15615}, A9: {"op": 13796}}
+    sec = lambda t, a, b: {"rev": {t: {E9: a}}, "ly": {t: {E9: b}}}      # noqa: E731
     X, Y = "RevenueFromContractWithCustomerExcludingAssessedTax", "InterestIncomeExpenseNet"
-    assert E.pair({"q": q(12139), "ts": ts, "sec": {"rev": {X: {E9: 12139, A9: 10724}}}}, E9, "rev") == (12139, 10724, "sec")
+    assert E.pair({"q": q(12139), "ts": ts, "sec": sec(X, 12139, 10724)}, E9, "rev") == (12139, 10724, "sec")
     assert E.pair({"q": q(12139), "ts": ts}, E9, "rev") == (12139, None, "ych")                       # 差 29%：營業收入不能用
     ok = {E9: {"op": 5598}, A9: {"op": 5000}}
-    assert E.pair({"q": q(5676), "ts": ok, "sec": {"rev": {Y: {E9: 1423, A9: 1300}}}}, E9, "rev") == (5598, 5000, "yts")      # 銀行的淨利息收入只是一部分
-    assert E.pair({"q": q(1697), "ts": {E9: {"op": 1572}, A9: {"op": 1360}}, "sec": {"rev": {X: {E9: 1572, A9: 1360}}}}, E9, "rev")[2] == "sec"      # 分析師看預訂金額，比財報多
+    assert E.pair({"q": q(5676), "ts": ok, "sec": sec(Y, 1423, 1300)}, E9, "rev") == (5598, 5000, "yts")      # 銀行的淨利息收入只是一部分
+    assert E.pair({"q": q(1697), "ts": {E9: {"op": 1572}, A9: {"op": 1360}}, "sec": sec(X, 1572, 1360)}, E9, "rev")[2] == "sec"      # 分析師看預訂金額，比財報多
     reit = {"q": q(544), "ts": {E9: {"op": -931}, A9: {"op": 886}}}
     assert E.pair(reit, E9, "rev") == (544, None, "ych") and E.rev_yoy(-931, 886) is None and E.rev_yoy(886, -1) is None
-    assert E.pair({**reit, "sec": {"rev": {Y: {E9: 544, A9: 400}}}}, E9, "rev") == (544, 400, "sec") and E.rev_yoy(544, 400) == 36.0
+    assert E.pair({**reit, "sec": sec(Y, 544, 400)}, E9, "rev") == (544, 400, "sec") and E.rev_yoy(544, 400) == 36.0
+    old = {"q": q(544), "sec": {"rev": {Y: {"2024-09-30": 544}}, "ly": {Y: {E9: 1}}}}
+    assert E.pair(old, E9, "rev") == (544, None, "ych")                                               # 沒有任何一季可以對的項目不用
+
+
+def test_bad_operating_revenue_quarter_is_not_used():
+    """美國銀行 2025 第四季：Yahoo 營業收入 31,180，證監會與分析師都是 28,367。一月中 10-K 還沒送：分析師口徑兩邊都有就用它；沒有的話那一季不用。"""
+    e = {"2025-12-31": 28367, "2026-03-31": 27400, "2026-06-30": 27900, "2026-09-30": 29958, "2026-12-31": 31204}
+    q = {k: {"rt": k + "T08:00", "rev": v} for k, v in e.items()}
+    ts = {k: {"op": 31180 if k == "2025-12-31" else v} for k, v in e.items()}
+    assert E.pair({"q": q, "ts": ts}, "2026-12-31", "rev") == (31204, 28367, "ych")
+    q.pop("2025-12-31")
+    q["2025-12-31"] = {"rt": "2026-01-14T06:45"}                                                      # 分析師口徑沒有去年那一季的營收
+    assert E.pair({"q": q, "ts": ts}, "2026-12-31", "rev")[2] == "yts"                                # 沒得對：只能用
+    ts["2026-06-30"]["op"] = 25800                                                                    # 差 7.5%：只丟那一季
+    assert "2026-06-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
+
+
+def test_each_quarter_uses_its_own_filing():
+    """賣掉一塊業務之後重編：APP 2025-03 那一季拿重編過的 1,159 比沒重編的 1,058，寫成 +9.5%；用那一季自己的財報是 1,484 比 1,058＝+40%。"""
+    u = lambda rows: {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [dict(zip(("start", "end", "val", "filed", "form"), r)) for r in rows]}}}}}  # noqa: E731
+    x = D.parse_sec(u([("2024-01-01", "2024-03-31", 1058, "2024-05-08", "10-Q"),
+                       ("2024-01-01", "2024-03-31", 1058, "2025-05-07", "10-Q"), ("2025-01-01", "2025-03-31", 1484, "2025-05-07", "10-Q"),
+                       ("2025-01-01", "2025-03-31", 1159, "2026-05-06", "10-Q"), ("2026-01-01", "2026-03-31", 1900, "2026-05-06", "10-Q")]))
+    assert x["rev"]["Revenues"] == {"2024-03-31": 1058, "2025-03-31": 1484, "2026-03-31": 1900}
+    assert x["ly"]["Revenues"] == {"2025-03-31": 1058, "2026-03-31": 1159}
+    # 第四季＝全年 − 前三季：年報把去年重編了、去年前三季還是舊的 → 減出來的兩個數字都不對，那一季不要；沒有重編就照減
+    q3 = [("2024-01-01", "2024-09-30", 76, "2024-10-30", "10-Q"), ("2024-01-01", "2024-12-31", 102, "2025-02-25", "10-K"),
+          ("2024-01-01", "2024-09-30", 76, "2025-10-30", "10-Q"), ("2025-01-01", "2025-09-30", 81, "2025-10-30", "10-Q"), ("2025-01-01", "2025-12-31", 112, "2026-02-25", "10-K")]
+    good = D.parse_sec(u([*q3, ("2024-01-01", "2024-12-31", 102, "2026-02-25", "10-K")]))
+    assert good["rev"]["Revenues"] == {"2024-12-31": 26, "2025-12-31": 31} and good["ly"]["Revenues"] == {"2025-12-31": 26}
+    bad = D.parse_sec(u([*q3, ("2024-01-01", "2024-12-31", 105, "2026-02-25", "10-K")]))
+    assert bad["rev"]["Revenues"] == {"2024-12-31": 26} and not bad["ly"]
 
 
 def test_sec_revenue_survives_a_renamed_profit_tag():
@@ -64,7 +97,7 @@ def test_sec_revenue_survives_a_renamed_profit_tag():
     doc = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [row("2025-07-01", "2025-09-30", 8602, "2025-10-30"), row("2026-07-01", "2026-09-30", 9807, "2026-10-29")]}},
                                  "NetIncomeLoss": {"units": {"USD": [row("2018-01-01", "2018-03-31", 5, "2018-05-01")]}}}}}
     x = D.parse_sec(doc)
-    assert x == {"rev": {"Revenues": {"2025-09-30": 8602, "2026-09-30": 9807}}, "ni": {}}
+    assert x == {"rev": {"Revenues": {"2025-09-30": 8602, "2026-09-30": 9807}}, "ni": {}, "ly": {"Revenues": {"2026-09-30": 8602}}}
     q = {"2026-09-30": {"rt": "2026-10-29T08:04", "rev": 9807, "ni": 4628}}
     assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")
     assert E.pair({"q": q, "sec": x}, "2026-09-30", "rev") == (9807, 8602, "sec")
@@ -131,7 +164,8 @@ def _facts():
 
 def test_sec_latest_numbers_and_need():
     x = D.parse_sec(_facts())
-    assert x["rev"]["Revenues"] == {"2025-09-30": 990, "2025-12-31": 1100, "2026-09-30": 1188}      # 去年同季用今年重編過的；第四季＝全年−前三季
+    assert x["rev"]["Revenues"] == {"2025-09-30": 1000, "2025-12-31": 1100, "2026-09-30": 1188}      # 每一季用自己那份財報寫的；第四季＝全年−前三季
+    assert x["ly"] == {"Revenues": {"2026-09-30": 990}, "ni": {"2026-09-30": 146}}                    # 去年同季用今年這份重編過的
     assert x["ni"] == {"2025-09-30": 146, "2026-09-30": 217} and D.parse_sec({"facts": {}}) is None
     q = {"2026-09-30": {"rt": "2026-10-29T07:00"}}
     assert D.sec_need({"q": q}, "2026-10-30T09:00")                                              # 沒看過
@@ -147,16 +181,17 @@ def test_yoy_uses_one_source():
     """VER 1 的錯：這一季用分析師口徑（扣掉轉付費用 712）、去年用財報口徑（1,142）→ −37.6%；實際 1,359 對 1,142＝+19%。"""
     E9, A9 = "2026-09-30", "2025-09-30"
     q = {E9: {"rt": "2026-10-30T08:30", "ea": 3, "ee": 2.8, "rev": 712, "ni": 300}, A9: {"rev": 1142, "ni": 250}}      # 去年那一列沒有公布時間＝舊檔混進來的財報口徑
-    sec = {"rev": {"Revenues": {E9: 1359, A9: 1142}}, "ni": {E9: 300, A9: 250}}
+    sec = {"rev": {"Revenues": {E9: 1359}}, "ni": {E9: 300}, "ly": {"Revenues": {E9: 1142}, "ni": {E9: 250}}}
     assert E.pair({"q": q, "sec": sec}, E9, "rev") == (1359, 1142, "sec")
     assert E.pair({"q": q}, E9, "rev") == (712, None, "ych")                                      # 湊不齊：不算，不拿兩種口徑硬比
     r = E.company("CBOE", {"q": q, "sec": sec}, {}, E9, "2026-11-19T20:00")
     assert r["rev"] == 1359 and r["rev_yoy"] == 19.0 and r["rev_a"] == 712 and r["ni_yoy"] == 20.0 and r["rev_src"] == "sec"
     # 證監會的項目只是一部分收入（合約收入 6,100，財報總收入 6,701）→ 改用 Yahoo 財報口徑
-    part = {"q": q, "ts": {E9: {"rev": 6701}, A9: {"rev": 6000}}, "sec": {"rev": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 6100, A9: 5800}}, "ni": {}}}
+    part = {"q": q, "ts": {E9: {"rev": 6701}, A9: {"rev": 6000}}, "sec": {"rev": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 6100, A9: 5800}}, "ni": {},
+            "ly": {"RevenueFromContractWithCustomerIncludingAssessedTax": {E9: 5800}}}}
     assert E.pair(part, E9, "rev") == (6701, 6000, "yts")
     # 期末日差幾天（公司自己的季底）照樣對得到；8 季裡同一季不重複
-    s2 = {"q": {"2026-10-31": {"rt": "2026-12-01T16:05", "rev": 5}}, "sec": {"rev": {"Revenues": {"2026-11-01": 5, "2025-11-02": 4}}, "ni": {"2026-11-01": 1, "2025-11-02": 1}}}
+    s2 = {"q": {"2026-10-31": {"rt": "2026-12-01T16:05", "rev": 5}}, "sec": {"rev": {"Revenues": {"2026-11-01": 5, "2025-11-02": 4}}, "ni": {"2026-11-01": 1, "2025-11-02": 1}, "ly": {"Revenues": {"2026-11-01": 4}}}}
     assert E.pair(s2, "2026-10-31", "rev") == (5, 4, "sec") and E.quarters(s2, "2026-10-31") == ["2025-11-02", "2026-10-31"]
 
 
@@ -244,7 +279,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 3
+    assert S.VER == 4
 
 
 def _usdoc():

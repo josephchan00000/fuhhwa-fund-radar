@@ -75,7 +75,7 @@ def _merge(name: str, src: str, new: dict) -> int:
     return n
 
 
-HOLE_N = 15
+HOLE_N = 250          # 一年：太短的話補好的那一天過幾週又會不見
 
 
 def fill_holes(old: dict, new: dict) -> dict:

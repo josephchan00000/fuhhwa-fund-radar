@@ -882,17 +882,23 @@ def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, lis
     from datetime import datetime, timezone
 
     from .. import clock
-    from ..yahoobar import fill_last
+    from ..yahoobar import fill_last, fill_prev
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     p2 = int(datetime.now(timezone.utc).timestamp())
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}"
-           f"?period1={p1}&period2={p2}&interval=1d")
+           f"?period1={p1}&period2={p2}&interval=1d" + ("&events=div%2Csplit" if adj else ""))
+    get = lambda u: get_bytes(u, retries=2, timeout=30, use_cache=False)      # noqa: E731
     try:
-        doc = json.loads(get_bytes(url, retries=2, timeout=30, use_cache=False).decode("utf-8"))
+        doc = json.loads(get(url).decode("utf-8"))
     except Exception as e:                                # noqa: BLE001
         log(f"Yahoo {sym} ✗ {str(e)[:80]}")
         return {}
     res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], p2)
+    try:
+        if (got := fill_prev(res, sym, p2, get)):
+            log(f"Yahoo {sym} {got[0]} 日線是空值，用前收補 {got[1]}")
+    except Exception as e:                                # noqa: BLE001 —— 補不到就下一班再試
+        log(f"Yahoo {sym} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
     if not res:
         return {}
     ts = res.get("timestamp") or []

@@ -16,6 +16,13 @@ RITM 12.6 億（17.6 億）；拿它檢查證監會的數字會把對的擋掉�
 所以第 6 點 (a) 改用分析師口徑或總營收當檢查的依據、(b) 加上「營業收入」什麼時候能用、營收任一邊 ≤ 0 不算；SEC_REV 最後加淨利息收入
 （房貸公司的分析師口徑就是它）。其他各點與門檻都沒動。
 
+VER 4（2026-12-24，獨立審查用 VER 3 的試跑資料找到兩種會算錯的情況，一樣還沒上線就改，照實寫）：
+① 重編過的季和沒重編的季混著比：證監會取「最新一次寫的」，公司賣掉一塊業務之後，今年的季是重編過的、更早一年的季沒有人重寫。APP 2025-03 那一季
+年增算成 9.5%（前後幾季都是 59～77%）、2023 第四季算成負的營收；美國銀行 2025 第四季 −3.2%。只影響 8 季走勢，目前這一季沒有錯。
+→ 每一季用「那一季自己的財報」寫的這一季與去年同季（第 6 點 (a)）。
+② Yahoo 的營業收入排在分析師口徑前面，個別一季會是壞的：美國銀行 2025 第四季 312 億（正確 284 億，差 9.9%，剛好過 10%），一月中換季、
+10-K 還沒送的時候會把年增算少 10 個百分點。→ 營業收入排到最後，而且單一季和分析師口徑差超過 OP_Q_TOL 的那一季不用。
+
 1. 清單＝三個來源的美股聯集，每家記「誰持有」：
    (a) 復華基金月報前十大（data/funds/*.json 的 top_holdings），名稱經 config/holding_profiles.json 對到國別「美國」且有代號的；
    (b) 復華自家 ETF（arm/etfwatch.WATCHLIST 名稱有「復華」的）持股代號以「 US」結尾的（data/etf_holdings.json）；
@@ -38,8 +45,11 @@ RITM 12.6 億（17.6 億）；拿它檢查證監會的數字會把對的擋掉�
    |實際 ÷ 預估 − 1| ≤ REV_FLAT%＝差不多。
 6. 比去年同季：營收、淨利（同台股 VER 2，用淨利不用每股盈餘）。這一季和去年同季一定用同一個來源（VER 2），依序：
    (a) 證監會季報——營收依 SEC_REV 的項目順序，取第一個兩邊都有、而且不是「只有一部分收入」的項目。只有一部分＝有分析師口徑或總營收可以對的
-       那幾季裡，任何一季比 Yahoo 的每一種口徑都少 SEC_TOL 以上（VER 3）；
-   (b) Yahoo 財報口徑（季資料）：總營收；沒有才用營業收入，而且它和分析師口徑同一季的差都在 OP_TOL 以內才用（VER 3）；(c) Yahoo 分析師口徑（近幾季，累積滿一年才會有）。三個都湊不齊＝不算、不寫百分比。
+       那幾季裡，任何一季比 Yahoo 的每一種口徑都少 SEC_TOL 以上（VER 3）；沒有任何一季可以對的不用（VER 4）。
+       兩個數字都用那一季自己的財報送出時的版本（VER 4）；第四季＝全年 − 前三季，全年的去年數字重編過（差 RESTATE_TOL 以上）、前三季卻沒重編的，那一季不算；
+   (b) Yahoo 財報口徑的總營收；(c) Yahoo 分析師口徑（近幾季，累積滿一年才會有）；
+   (d) Yahoo 財報口徑的營業收入：和分析師口徑至少有一季可以對、而且可以對的每一季都差在 OP_TOL 以內才用，單一季差超過 OP_Q_TOL 的那一季不用（VER 4）。
+   四個都湊不齊＝不算、不寫百分比。
    頁面寫的營收、淨利就是算年增用的那一個；第 5 點對預估照舊用分析師口徑，兩個口徑差 SEC_TOL 以上時另外寫出來。營收任一邊 ≤ 0 不算年增（VER 3）。去年同季的淨利 ≤ 0 或今年 ≤ 0 時不算百分比，寫「轉盈」「轉虧」「虧損」。
    成長／差不多／衰退＝淨利年增 > +FLAT%／之間／< −FLAT%。
 7. 財報後股價：看公布時間（美東）：OPEN 以前＝前一個交易日收盤 → 當天收盤；CLOSE 以後＝當天收盤 → 下一個交易日收盤；
@@ -57,7 +67,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-VER = 3
+VER = 4
 SPEC_DATE = "2026-12-24"
 
 QMAP_DAYS = 45        # 期末日往前幾天決定歸哪一個日曆季
@@ -72,6 +82,8 @@ PX1M = 21
 OPEN, CLOSE = "09:30", "16:00"
 SEC_TOL = 0.02        # 證監會的營收項目比 Yahoo 的每一種口徑都少超過 2%＝只是一部分收入，不用（VER 3）
 OP_TOL = 0.10         # Yahoo 的營業收入和分析師口徑同一季差超過 10%＝那家公司的營業收入不是總營收，不用（VER 3）
+OP_Q_TOL = 0.05       # 單一季差超過 5%＝那一季的數字是壞的，不用（VER 4）
+RESTATE_TOL = 0.005   # 同一段期間的數字和第一次寫的差超過 0.5%＝重編過（VER 4）
 SEC_REV = ("Revenues", "RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerExcludingAssessedTax",
            "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense", "InterestIncomeExpenseNet")
 SEC_END_D = 15        # 證監會和 Yahoo 的期末日差幾天以內算同一季
@@ -81,6 +93,6 @@ ALIAS = {"GOOG": "GOOGL", "BRK.A": "BRK.B", "BRK-A": "BRK.B"}
 
 def fingerprint() -> str:
     keys = ("VER", "QMAP_DAYS", "SEASON_LAG", "FLAT_PCT", "FLAT_ABS", "REV_FLAT", "FLAT", "SUSPECT_REV", "UPCOMING_DAYS",
-            "PX1M", "OPEN", "CLOSE", "NQ_DAYS", "ALIAS", "SEC_TOL", "SEC_REV", "SEC_END_D", "OP_TOL")
+            "PX1M", "OPEN", "CLOSE", "NQ_DAYS", "ALIAS", "SEC_TOL", "SEC_REV", "SEC_END_D", "OP_TOL", "OP_Q_TOL", "RESTATE_TOL")
     g = globals()
     return hashlib.sha256(json.dumps({k: g[k] for k in keys}, sort_keys=True).encode()).hexdigest()[:12]

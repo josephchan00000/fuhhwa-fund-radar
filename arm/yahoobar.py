@@ -7,7 +7,11 @@ ETF 持股明細的 yahooq.close_on 早就這樣補（2026-10-21），這支給�
 """
 from __future__ import annotations
 
+import json
 import time
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from .clock import bar_day
 
@@ -16,6 +20,63 @@ MARGIN_S = 900          # 收盤後再等 15 分鐘（收盤競價的價格才�
 
 def _num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x
+
+
+def _same_clock(meta: dict, t, d) -> int:
+    """d 那天、和 t 同一個當地鐘點的時間戳（跨夏令、冬令時間不能只加 86400 秒：紐約 00:00 起算的商品會掉到前一天）。"""
+    try:
+        tz = ZoneInfo(meta["exchangeTimezoneName"])
+    except (KeyError, TypeError, ValueError, OSError):
+        tz = timezone(timedelta(seconds=int(meta.get("gmtoffset") or 0)))
+    x = datetime.fromtimestamp(int(t), tz)
+    return int(datetime(d.year, d.month, d.day, x.hour, x.minute, x.second, tzinfo=tz).timestamp())
+
+
+def _shut(meta: dict, d) -> bool:
+    """美國的交易所、那一天休市。"""
+    from .usnews import _US_MKT_HOLIDAYS
+    return meta.get("exchangeTimezoneName") == "America/New_York" and d in _US_MKT_HOLIDAYS
+
+
+def hole(res: dict | None, now: float) -> int | None:
+    """正在交易、而前一個交易日那根的收盤是空值 → 那一根是第幾根；沒有洞＝None。這時候 meta 已經換成今天的價格，fill_last 補不到。"""
+    meta = (res or {}).get("meta") or {}
+    day = bar_day(meta)
+    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+    if not (reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] + MARGIN_S):
+        return None
+    live = day(reg["start"])
+    cl = ((((res.get("indicators") or {}).get("quote") or [{}])[0]) or {}).get("close") or []
+    ix = [i for i, t in enumerate((res.get("timestamp") or [])[:len(cl)]) if t is not None and day(t) < live and day(t).weekday() < 5]
+    return ix[-1] if ix and cl[ix[-1]] is None and not _shut(meta, day(res["timestamp"][ix[-1]])) else None
+
+
+def fill_prev(res: dict | None, sym: str, now: float, get) -> tuple[str, float] | None:
+    """hole 那一根用前收補（range=1d 的 chartPreviousClose；回來的那一根要是正在交易的這一天才算數）→ (日期, 收盤)；沒有洞、拿不到＝None。
+    get(網址) → bytes。還原收盤照前一根的「還原÷收盤」換算（今天除息的已經算在裡面），那一天自己除息的再除回去。"""
+    i = hole(res, now)
+    if i is None:
+        return None
+    r1 = (((json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=1d").decode("utf-8"))
+            .get("chart") or {}).get("result")) or [None])[0] or {}
+    m1, t1 = r1.get("meta") or {}, r1.get("timestamp") or []
+    d1, v = bar_day(m1), m1.get("chartPreviousClose")
+    st = ((m1.get("currentTradingPeriod") or {}).get("regular") or {}).get("start")
+    if not (_num(v) and v > 0 and t1 and st and d1(t1[0]) == d1(st) and st <= now):
+        return None
+    cl = res["indicators"]["quote"][0]["close"]
+    day = bar_day(res["meta"])
+    d = day(res["timestamp"][i])
+    cl[i] = float(v)
+    aj = ((((res.get("indicators") or {}).get("adjclose") or [{}])[0]) or {}).get("adjclose")
+    if isinstance(aj, list) and i < len(aj) and aj[i] is None:
+        j = next((k for k in range(i - 1, -1, -1) if _num(cl[k]) and _num(aj[k]) and cl[k] > 0), None)
+        f = aj[j] / cl[j] if j is not None else 1.0
+        for x in ((res.get("events") or {}).get("dividends") or {}).values():
+            if j is not None and _num(x.get("date")) and _num(x.get("amount")) and day(x["date"]) == d and 0 < x["amount"] < cl[j]:
+                f /= 1 - x["amount"] / cl[j]
+        aj[i] = float(v) * f
+    return d.isoformat(), float(v)
 
 
 def fill_last(res: dict | None, now: float | None = None) -> dict | None:
@@ -46,7 +107,7 @@ def fill_last(res: dict | None, now: float | None = None) -> dict | None:
             return res
         for v in cols:
             v.extend([None] * (len(ts) + 1 - len(v)))
-        ts.append(int(ts[-1]) + 86400 * (d - day(ts[-1])).days)             # 和其他根一樣用開盤那個時間：收盤時間在台北已經是隔天
+        ts.append(_same_clock(meta, ts[-1], d))                             # 和其他根一樣用開盤那個時間：收盤時間在台北已經是隔天
         i = len(ts) - 1
     if i >= len(q["close"]) or q["close"][i] is not None:
         return res
