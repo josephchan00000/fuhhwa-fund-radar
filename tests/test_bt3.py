@@ -226,8 +226,6 @@ def test_v3data_columns_month_ends_and_caps(tmp_path, monkeypatch):
     from arm.lab import store, v3data
     monkeypatch.setattr(store, "LAB", tmp_path)
     monkeypatch.setattr(clock, "today_tw", lambda: date(2013, 3, 15))
-    doc = v3data._cols({"2013-01-03": [1, 2, 0.5, 1.5, 100, 1.4], "2013-01-02": [1, 1, 1, 1, 10, 0.9]}, "a")
-    assert doc["t"] == ["2013-01-02", "2013-01-03"] and doc["c"] == [1, 1.5] and doc["a"] == [0.9, 1.4]
     cal = ["2013-01-30", "2013-01-31", "2013-02-26", "2013-02-27", "2013-03-01"]
     assert v3data.month_ends(cal, k=2) == [("2013-01", ["2013-01-31", "2013-01-30"]),
                                             ("2013-02", ["2013-02-27", "2013-02-26"])]   # 本月不算
@@ -255,32 +253,29 @@ def test_market_v3_parsers():
 
 
 def test_bt3d_panel_total_return_prices_and_month_end_caps(tmp_path, monkeypatch):
-    from arm.lab import bt3d, store
+    from arm.lab import bt3d, store, trades
     monkeypatch.setattr(store, "LAB", tmp_path)
     t = ["2013-01-02", "2013-01-03", "2013-01-04", "2013-01-07", "2013-01-08", "2013-01-09", "2013-01-10",
          "2013-01-11", "2013-01-14", "2013-01-15", "2013-01-16", "2013-01-17"]
     n = len(t)
-    flat = lambda xs: {"o": xs, "h": xs, "l": xs, "c": xs}
-    store.write("v3px", "TWII", {"m": "idx", "src": "yahoo", "t": t, **flat([100.0 + i for i in range(n)]),
-                                 "v": [1] * n, "a": [100.0 + i for i in range(n)]})
-    # Yahoo：1/04 除息 0.5（還原收盤在除息前是 收盤 × 0.95）
-    y = [10, 10] + [9.5] * (n - 2)
-    store.write("v3px", "1101", {"m": "tw", "src": "yahoo", "t": t, **flat(y), "v": [1000] * n,
-                                 "a": [9.8] * 2 + [9.5] * (n - 2)})          # Yahoo 少扣（0.98），以官方 0.95 為準
-    # FinMind 原始價（已下市）：1/04 除息，前收 20、參考價 19
-    store.write("v3px", "2311", {"m": "?", "src": "finmind", "t": t, **flat([20, 20] + [19] * (n - 2)),
-                                 "v": [5] * n, "val": [100.0] * n})
+    monkeypatch.setattr(trades, "twdays", lambda: ["2012-12-28", *t, "2013-01-18"])                       # 日曆只看官方開盤日，到長歷史最後一天為止
+    store.write_json("twii.json", {"q": {d: [100.0 + i, 0, 0, 101.0 + i] for i, d in enumerate(t)}, "m": []})
+    px = lambda c, xs, v, val: store.write("v3px", c, {"m": "tw", "src": "twse", "t": t, **{k: xs for k in "ohlc"}, "v": [v] * n, "val": [val] * n})   # noqa: E731
+    px("2330", [100] * n, 1, 1)
+    px("1101", [10, 10] + [9.5] * (n - 2), 1000, 1e4)                                      # 1/04 除息：前收 10、參考價 9.5
+    px("2311", [20, 20] + [19] * 3 + [38] * (n - 5), 5, 100.0)                             # 1/04 除息；1/09 減資：19 → 參考價 38
+    store.write_json("unitchg.json", {"rows": [["2013-01-09", "2311", 19, 38, 0, "彌補虧損"]]})
     store.write("divtw", "2013", {"rows": [["2013-01-04", "2311", 1.0, "息", 20.0, 19.0],
                                           ["2013-01-04", "1101", 0.5, "息", 10.0, 9.5]]})
     store.write("v3me_tw", "2013-01", {"d": "2013-01-03", "s": {"1101": [10.0, 3e9], "2311": [20.0, 1e9]}})
-    P = bt3d.Panel(min_days=3)
-    assert P.codes == ["1101", "2311"] and P.T == n
+    P = bt3d.Panel(codes=["1101", "2311", "9999"], min_days=3)
+    assert P.codes == ["1101", "2311"] and P.T == n and P.idx[0] == 101.0 and P.idx_o[1] == 101.0
     assert P.s["1101"]["c"] == pytest.approx([9.5] * n)                         # 除息日沒有跳空
-    assert P.s["2311"]["c"] == pytest.approx([19] * n)
+    assert P.s["2311"]["c"] == pytest.approx([38] * n)
     assert P.s["1101"]["o"][2] / P.s["1101"]["c"][1] == pytest.approx(1.0)     # 除息日開盤對前收（以參考價為基準）
     assert P.cap["1101"][:3] == [None, 3e10, 3e10]                             # 月底快照日之前沒有市值
     assert P.liq["2311"][8] is None and P.liq["2311"][9] == pytest.approx(100.0)   # 20 日均要有 10 個值
-    assert P.liq["1101"][11] == pytest.approx((2 * 10 + 10 * 9.5) * 1000 / 12)
+    assert P.liq["1101"][11] == pytest.approx(1e4) and bt3d.Panel(min_days=3).codes == P.codes      # 不指定代號：月底市值到過 40 億的才載入（2330 沒有月底資料）
     assert P.elig(10, 2.5e10, 0) == frozenset({"1101"})                       # packtest.Px 介面照用（2311 只有 200 億）
 
 

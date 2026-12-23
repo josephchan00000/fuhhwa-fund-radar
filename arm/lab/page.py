@@ -1876,7 +1876,7 @@ function bt3Sec(){const V=ADV.v3||{},B=V.basket||[],M=V.meta||{},P=ADV.pack||{};
   if(near.length)cc+=`只差前瞻驗證的：${near.map(r=>esc(lb(r))).join('、')}。`;
   const bad=B.filter(r=>(r.oos||{}).xe<0&&(r.ins||{}).xe<0);
   if(bad.length)cc+=`樣本內外都輸同一批股票：${[...new Set(bad.map(r=>r.name))].map(esc).join('、')}。`;
-  const notes=[`資料：${ym(M.d0)}～${ym(M.d1)}，${f(M.n_codes,0)} 檔（含 ${f(M.n_finmind,0)} 檔之後下市），價格含息；市值用當時月底的官方收盤 × 發行股數；EPS 用公開資訊觀測站當時公布的數字；月營收 ${M.rev_m||'—'} 個月。`,
+  const notes=[`資料：${ym(M.d0)}～${ym(M.d1)}，${f(M.n_codes,0)} 檔（含之後下市的），價格含息；市值用當時月底的官方收盤 × 發行股數；EPS 用公開資訊觀測站當時公布的數字；月營收 ${M.rev_m||'—'} 個月。`,
     `樣本外＝${ym(M.oos_end)} 之前，規則寫定後才第一次跑；樣本內＝${ym(M.oos_end)} 起。主規格在回測前寫定，結果出來後沒有改規則。`,
     `選股＝扣成本後對同一批股票（同一段期間、同一個範圍、含之後下市的公司）等權平均的超額，t 值用 Newey-West；${ADV.cost3||''}。`,
     '整組＝每期買訊號最強的 10%（財報驚喜 20%）；前 5 檔＝每期只買最強 5 檔，是本期操作用的版本。',

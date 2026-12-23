@@ -6,11 +6,8 @@
     沒有才照記並標 approx；「權」＝純配股、不算現金。
   · `data/lab/fin/{代號}.json.gz`：FinMind 單季 EPS ＋ 股利政策（上櫃股、有「權息」紀錄的上市股）。
 
-價格口徑（踩過的坑，2026-10-14）：價量序列是「官方分片（當時價、沒還原）＋缺的日子用 Yahoo（依目前股數還原）」
-拼起來的。面額變更（寶雅 2026-07-30 十比一）、配股之後，同一檔在兩種來源間會差好幾倍，股利也是「當時每股」——
-直接相除會算出 40%、50% 的假殖利率。這裡一律換算到「目前股數」口徑：
-  · 價格：相鄰兩個有價交易日的價格比超過 1.8 倍（台股漲跌幅限制 10%）＝口徑改變，更早的價格全部換到最新口徑。
-  · 股利：有除權息前收盤價（證交所表）→ 乘上「序列前一天收盤 ÷ 當時前收盤」；沒有就除以當天的口徑倍數。
+價格口徑：落檔都是當時的成交價，股利也是當時每股發的錢。一律換算到「目前股數」：價格乘上之後每一件減資、變更面額、配股的官方倍數
+（packtest._conv，和全站同一套），股利乘除息日前一天的同一個倍數；不換的話，面額變更（寶雅 2026-07-30 十比一）前後會算出 40%、50% 的假殖利率。
 """
 from __future__ import annotations
 
@@ -20,6 +17,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from . import store
+
 
 def _d(s: str) -> date:
     return date.fromisoformat(s[:10])
@@ -167,8 +165,7 @@ class HD:
 
     # —— 股利（目前股數口徑）
     def divs(self, c: str) -> list[tuple]:
-        """→ [(除息日, 目前股數口徑現金股利, approx)]。有除權息前收盤價（證交所表）→ 乘「序列前一天收盤 ÷ 當時前收盤」；
-        沒有（FinMind 上櫃股）→ 乘前一天的「換算後 ÷ 當時成交價」A（股利是當時每股發的錢）。"""
+        """→ [(除息日, 目前股數口徑現金股利, approx)]：當時每股發的錢 × 前一天的「換算後 ÷ 當時成交價」A。"""
         if c in self._div:
             return self._div[c]
         if self._uev is None:
@@ -176,15 +173,13 @@ class HD:
             self._uev = epsunit.events()
         s, ev = self.ser(c), self._uev.get(c) or []
         out = []
-        for d, v, pre, ap in self.raw.get(c, []):
+        for d, v, _, ap in self.raw.get(c, []):
             i = self._i((_d(d) - timedelta(days=1)).isoformat())
             f = math.prod(k for ex, k, _ in ev if ex >= d)                  # 價格序列開始以前的股利：之後每一件配股、減資的倍數
             if i is not None:
                 k = next((k for k in range(i, max(i - 5, -1), -1) if s["c"][k]), None)
                 if k is not None:
-                    f = s["c"][k] / pre if pre else s["A"][k]
-                    if not 0.005 < f < 50:
-                        f = 1.0
+                    f = s["A"][k]
             out.append((d, v * f, ap))
         self._div[c] = out
         return out

@@ -5,7 +5,6 @@
 ③ 指數型外掛和內建策略同一套算法（同樣的規則算出一模一樣的成績）；用到未來資料的程式會被抓到。
 ④ 台股個股：截面板、判定。⑤ 放進計畫試算的三條、試用紀錄只增不改。"""
 import json
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -481,110 +480,58 @@ def test_dividends_count_in_the_trial_record_and_shown_prices_do_not_move():
     assert bt3d.tr_panel(P, {c: [(d, 0.5, None)]}).s[c]["c"] == raw
 
 
-def test_dividend_factors_on_days_priced_by_yahoo(monkeypatch):
-    """Yahoo 價已經還原過下載日以前的配股：那幾天只乘現金那一半（2026-12-22：配股還原兩次，每次除權多算 5～10%，差點寫進試用紀錄）。"""
-    from arm.lab import bt3d
-    P = _tw_panel(120)
-    c, cal = P.codes[0], P.cal
-    raw = P.s[c]["c"]
-    P.D = type("D", (), {"yh": {c: {d: 1 for d in cal[:80]}}, "mkt": {d: {"q_tw": {c: [1, 1, 1, 1]}} for d in cal[80:]}})()
-    r = lambda ev, i: (lambda X: X.s[c]["c"][i] / X.s[c]["c"][i - 1] / (raw[i] / raw[i - 1]))(bt3d.tr_panel(P, {c: ev}))
-    assert r([(cal[60], 0.90, 0.98)], 60) == pytest.approx(1 / 0.98)                    # Yahoo 那段：只有現金
-    assert r([(cal[100], 0.90, 0.98)], 100) == pytest.approx(1 / 0.90)                  # 官方那段：整個倍數
-    monkeypatch.setattr(bt3d.store, "read", lambda k, x: {"src": "yahoo", "t": cal[59:61], "c": [10.0, 9.0], "a": [9.5, 9.0]} if k == "v3px" else None)
-    assert r([(cal[60], 0.90, None)], 60) == pytest.approx(1 / 0.95)                    # 官方沒寫現金多少：用長歷史那份隱含的
-    monkeypatch.setattr(bt3d.store, "read", lambda k, x: None)
-    assert r([(cal[60], 0.90, None)], 60) == pytest.approx(1.0)                         # 都沒有：不猜
-
-
 def test_share_unit_changes_are_not_returns():
     """減資停牌後恢復買賣（競國 12/18 +43%、富采 11/16 +54%）是股數變了，不是漲。真的漲跌與一般停牌不動。"""
     from arm.lab import bt3d
-    no = [False] * 12
     c = [10.0, 10.1, 10.0, None, None, None, None, 15.0, 15.2, 15.1, 15.3, 15.0]
     h, l = [None if x is None else x * 1.02 for x in c], [None if x is None else x * 0.98 for x in c]   # noqa: E741
-    G = bt3d._unit_jumps(h, l, c, no)
+    G = bt3d._unit_jumps(h, l, c)
     assert G[7:] == [1.0] * 5 and abs(c[7] / (c[2] * G[2]) - 1) < 0.02 and G[0] == G[2]
-    assert bt3d._unit_jumps(h, l, [x and (10.5 if x > 14 else x) for x in c], no) is None        # 停牌後只漲 5%：真的漲
+    assert bt3d._unit_jumps(h, l, [x and (10.5 if x > 14 else x) for x in c]) is None            # 停牌後只漲 5%：真的漲
     d = [10.0, 13.0, 13.1]                                                                   # 沒停牌的大漲（剛上市沒有漲跌限制）：不動
-    assert bt3d._unit_jumps(d, d, d, [False] * 3) is None
-    assert bt3d._unit_jumps(d, d, d, [True, False, False])                                    # Yahoo 價接官方價那天：單位不同
+    assert bt3d._unit_jumps(d, d, d) is None
 
 
 def test_missing_official_files_are_not_a_halt():
     """官方收盤檔缺三天（2026-07-29～31 有過）：那幾天照跌停一路跌下來是真的跌，不能當成減資。"""
     from arm.lab import bt3d
     c = [10.0, 10.0, None, None, None, 8.2, 8.1]
-    no = [False] * 7
-    assert bt3d._unit_jumps(c, c, c, no, [True] * 7) and bt3d._unit_jumps(c, c, c, no, [True, True, False, False, False, True, True]) is None
+    assert bt3d._unit_jumps(c, c, c, [True] * 7) and bt3d._unit_jumps(c, c, c, [True, True, False, False, False, True, True]) is None
+
+
+def _conv(cal, raw, ev=(), sh=()):
+    from arm.lab import packtest as PT
+    return PT._conv(type("D", (), {"cal": cal})(), "X", {"c": raw}, list(ev), list(sh))
 
 
 def test_official_reference_price_converts_capital_reductions(tmp_path, monkeypatch):
-    """減資、變更面額照官方恢復買賣參考價換算：益航 10/05 5.91 → 參考價 7.06 → 收 6.45 是 −8.6%，不是 +9.1%。
-    停牌前收盤對不上的不用；Yahoo 那段看哪一種和官方價接得起來（多半已換算、6949 沒有）。"""
+    """減資、變更面額照官方恢復買賣參考價換算：益航 10/05 5.91 → 參考價 7.06 → 收 6.45 是 −8.6%，不是 +9.1%。停牌前收盤對不上的不用。"""
     from arm.lab import packtest as PT, store
     monkeypatch.setattr(store, "LAB", tmp_path)
-    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.91, 7.06, 0]]})
+    store.write_json("unitchg.json", {"rows": [["2026-10-05", "2601", 5.91, 7.06, 0, "彌補虧損"]]})
     U = PT.units()
-    assert U["2601"][0][0] == "2026-10-05"
+    assert U["2601"] == [("2026-10-05", 7.06 / 5.91, 5.91)]
     cal = ["2026-09-18", "2026-09-21", "2026-09-22", "2026-09-23", "2026-10-02", "2026-10-05", "2026-10-06"]
-    raw = [5.8, 5.9, 5.91, None, None, 6.45, 6.5]
-    m = 7.06 / 5.91
-    no = [False] * 7
-    mul = lambda *a: PT._unit_mul(*a)[0]                                                     # noqa: E731
-    M = mul(cal, raw, no, U["2601"])
-    assert M == pytest.approx([m] * 5 + [1.0] * 2) and raw[5] / (raw[2] * M[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
-    assert mul(cal, [x and x * 1.05 for x in raw], no, U["2601"]) is None          # 停牌前收盤對不上
-    assert mul(cal[:5], raw[:5], no[:5], U["2601"]) is None                       # 還沒恢復買賣
-    yh = [True, True] + [False] * 5
-    for k in (m, 1.0, 1.3):                                                                 # Yahoo 換算過全部／完全沒換算／只換算股數（退還股款沒算）
-        y = [5.8 * k, 5.9 * k, 5.91 * k, None, None, 6.45, 6.5]
-        X = mul(cal, y[:2] + raw[2:], yh, U["2601"], y)
-        assert X[:3] == pytest.approx([m / k, m / k, m]) and y[1] * X[1] == pytest.approx(5.9 * m)      # 換算後和官方那段接得起來
-    early = mul(cal, [5.8 * m, 5.9 * m] + raw[2:], yh, U["2601"], [5.8 * m, 5.9 * m, 5.91 * m, None, None, None, None])   # 恢復買賣以前下載、但已經換算
-    assert early[:3] == pytest.approx([1.0, 1.0, m])
-    late = mul(cal, raw, yh, U["2601"], [5.8, 5.9, 5.91, None, None, None, None])   # 下載之後才減資：Yahoo 還沒換算
-    assert late[:3] == pytest.approx([m, m, m])
-
-
-def _yh_case(n, off, ex, k, win=None):
-    """假的一檔：每天真正的收盤都是 100（股數單位在 ex 那天變成 k 倍）；off＝官方價的日子、其他是 Yahoo。win＝Yahoo 只換算除權前幾天（現金增資）。"""
-    real = [100.0 if i < ex else 100.0 * k for i in range(n)]
-    yc = [100.0 * (k if (i >= ex or win is None or i >= ex - win) else 1.0) for i in range(n)]
-    yh = [i not in off for i in range(n)]
-    return [y if h else x for x, y, h in zip(real, yc, yh)], yh, yc
+    raw, m = [5.8, 5.9, 5.91, None, None, 6.45, 6.5], 7.06 / 5.91
+    N = _conv(cal, raw, U["2601"])
+    assert N.K == N.A == N.B == pytest.approx([m] * 5 + [1.0] * 2) and N.ev == [("2026-10-05", m, False)] and N.shr == {}
+    assert raw[5] / (raw[2] * N.K[2]) - 1 == pytest.approx(-0.0864, abs=1e-3)
+    assert _conv(cal, [x and x * 1.05 for x in raw], U["2601"]).K is None                      # 停牌前收盤對不上
+    assert _conv(cal[:5], raw[:5], U["2601"]).K is None                                       # 還沒恢復買賣
 
 
 def test_share_dividends_convert_and_rights_issues_do_not():
-    """配股：除權日以前的官方價換成現在的股數單位，倍數用「Yahoo ÷ 官方」量；官方檔缺的那幾天（Yahoo 價）先換回官方的單位，前後接得起來。
-    2026-12-22：緯穎 8/3（7/31 是 Yahoo 價）被看成開高 206%、93 檔在交界日有假跳空。現金增資（天瀚 8/18，股價沒跌）不換算。"""
+    """配股：除權日以前的成交價換成現在的股數單位，倍數＝官方明細；只有現金增資（倍數 1）、明細還沒抓到（None）不換算。融資餘額那一份（B）不含配股。"""
     from datetime import date, timedelta
-    from arm.lab import packtest as PT
-    n, ex = 40, 30
-    cal = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(n)]
-    off = set(range(5, n)) - {15, 16}
-    raw, yh, yc = _yh_case(n, off, ex, 0.8)
-    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])
-    paid = PT._after(ks, n)
-    assert ks == [(ex, pytest.approx(0.8))]
-    assert M[0] == M[15] == 1.0 and paid[0] == paid[15] == M[14] == pytest.approx(0.8)          # 當時成交價那一份：Yahoo 日也是 0.8
-    assert [x * m for x, m in zip(raw, M)] == pytest.approx([80.0] * n)                      # 整段同一個單位：沒有假跳空
-    raw, yh, yc = _yh_case(n, off, ex, 0.72, win=6)                                          # 現金增資：Yahoo 只換算前 6 天
-    raw = [100.0 if i in off else x for i, x in enumerate(raw)]
-    yc = yc[:ex] + [100.0] * (n - ex)                                                        # 除權後股價沒跌
-    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.6766, None)])
-    assert ks == [] and M is None
-    raw, yh, yc = _yh_case(n, off - {27}, ex, 0.95, win=6)                                   # 官方缺的那天剛好在那 6 天裡：旁邊量得出來
-    M, ks, _ = PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.94, None)])
-    assert ks == [] and raw[27] == pytest.approx(95.0) and raw[27] * M[27] == pytest.approx(100.0)
-    raw, yh, yc = _yh_case(n, set(range(n)), ex, 0.8)                                        # 官方明細有寫配股：直接用，不看 Yahoo（大樹醫藥、騰雲量錯）
-    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, 0.8)])[0][:2] == pytest.approx([0.8, 0.8])
-    assert PT._unit_mul(cal, raw, yh, [], [x * 1.1 for x in yc[:ex]] + yc[ex:], [(cal[ex], 0.76, 0.8)])[0][:2] == pytest.approx([0.8, 0.8])
-    assert PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.76, 1.0)])[:2] == (None, [])      # 明細寫只有現金增資：Yahoo 怎麼換都不換
-    assert PT._unit_mul(cal, raw, yh, [], None, [(cal[ex], 0.76, None)])[:2] == (None, [])
-    raw, yh, yc = _yh_case(n, set(range(5, n)), ex, 0.8)                                     # Yahoo 那段一天壞價（南光 4215 元）不影響別天
-    yc[7] = 9999.0
-    assert [x * m for x, m in zip(raw, PT._unit_mul(cal, raw, yh, [], yc, [(cal[ex], 0.79, None)])[0])] == pytest.approx([80.0] * n)
+    cal = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(40)]
+    raw = [100.0] * 30 + [80.0] * 10
+    N = _conv(cal, raw, sh=[(cal[30], 0.79, 0.8)])
+    assert N.K == pytest.approx([0.8] * 30 + [1.0] * 10) and N.B == [1.0] * 40 and N.shr == {cal[30]: 0.8} and N.ev == [(cal[30], 0.8, True)]
+    assert [x * k for x, k in zip(raw, N.K)] == pytest.approx([80.0] * 40)
+    assert _conv(cal, raw, sh=[(cal[30], 0.79, 1.0)]).K is None is _conv(cal, raw, sh=[(cal[30], 0.79, None)]).K
+    both = _conv(cal, [100.0] * 20 + [None] * 5 + [200.0] * 5 + [160.0] * 10, [(cal[25], 2.0, 100.0)], [(cal[30], 0.79, 0.8)])
+    assert both.K == pytest.approx([1.6] * 25 + [0.8] * 5 + [1.0] * 10) and both.B == pytest.approx([2.0] * 25 + [1.0] * 15)
+    assert _conv(cal, [100.0] * 20 + [250.0] * 20).K == pytest.approx([2.5] * 20 + [1.0] * 20)                     # 官方表上沒有的 1.8 倍以上跳動：照跳動換算
 
 
 def test_share_dividend_ratio_comes_from_the_official_detail(tmp_path, monkeypatch):
@@ -623,11 +570,12 @@ def test_total_return_uses_only_the_cash_part_of_a_converted_share_dividend():
 def test_unit_change_tables_parse_and_merge(tmp_path, monkeypatch):
     from datetime import datetime
     from arm.lab import collect, market, store
-    tw = {"stat": "OK", "fields": ["恢復買賣日期", "股票代號", "名稱", "停止買賣前收盤價格", "恢復買賣參考價", "漲停價格", "除權參考價"],
-          "data": [["115/12/18", "6108", "競國", "33.60", "43.71", "48.05", "--"]]}
+    tw = {"stat": "OK", "fields": ["恢復買賣日期", "股票代號", "名稱", "停止買賣前收盤價格", "恢復買賣參考價", "漲停價格", "除權參考價", "減資原因"],
+          "data": [["115/12/18", "6108", "競國", "33.60", "43.71", "48.05", "--", "退還股款"]] * 2}
     tp = {"stat": "ok", "tables": [{"fields": ["恢復買賣日期", "股票代號", "名稱", "最後交易日之收盤價格", "減資恢復買賣開始日參考價格", "除權參考價"],
                                     "data": [["1151019", "6173", "信昌電", "1,284.00", "301.49", "0.00"]]}]}
-    assert market.parse_units(tw) == [["2026-12-18", "6108", 33.6, 43.71]] and market.parse_units(tp) == [["2026-10-19", "6173", 1284.0, 301.49]]
+    assert market.parse_units(tw) == [["2026-12-18", "6108", 33.6, 43.71, "退還股款"]]                                 # 官方表自己有重複的列（南亞科 2014）：只算一次
+    assert market.parse_units(tp) == [["2026-10-19", "6173", 1284.0, 301.49, ""]]
     assert market.parse_units({"fields": ["日期"], "data": []}) is None                      # 表頭變了：當成抓不到，不當成沒有
     monkeypatch.setattr(market, "_quick_json", lambda u, w: {"stat": "很抱歉，沒有符合條件的資料!"})
     assert market.fetch_units(0, "2026-12-01", "2026-12-22") == []

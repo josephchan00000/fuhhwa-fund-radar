@@ -1,7 +1,7 @@
 """逐筆交易（arm/lab/trades.py；docs/lab_trades_plan.md）：帳戶紀錄不改數字、買賣配對、核對規則、當時價格還原、頁面格式。"""
 import pytest
 
-from arm.lab import bt3, bt3d, trades
+from arm.lab import bt3, bt3d, store, trades
 
 
 class _P:
@@ -91,42 +91,26 @@ def test_market_return_uses_close_before_buy():
     assert trades.mk_ret([None, None, None], 1, 2, False) is None
 
 
-def test_tick_grid_and_snap():
+def test_tick_grid():
     assert trades.tick(9.99) == 0.01 and trades.tick(49.95) == 0.05 and trades.tick(99.9) == 0.1
     assert trades.tick(499.5) == 0.5 and trades.tick(999) == 1 and trades.tick(1005) == 5
-    assert trades.on_tick(245.5) and not trades.on_tick(245.3) and trades.on_tick(36.65) and not trades.on_tick(36.68)
-    assert trades.snap(117.46) == 117.5 and trades.snap(1054.99) == 1055
 
 
-class _Raw(trades.Raw):
-    """不讀檔：直接塞月底官方收盤、除權息、Yahoo 日線。"""
-
-    def __init__(self, doc, me, ev):
-        self.me, self.ev = {"X": me}, {"X": ev}
-        self._doc, self._k, self._sw = {"X": {**doc, "_ix": {d: i for i, d in enumerate(doc["t"])}}}, {}, {}
+@pytest.fixture
+def lab(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "LAB", tmp_path)
+    return tmp_path
 
 
-def test_raw_price_factor_switches_at_capital_reduction():
-    # 減資（例 3105 2016）：Yahoo 把減資前的價格除以 0.7（＝實際價 ÷ 0.7），3/16 恢復交易後才是實際價。
-    # 月底官方收盤：2 月 70.0、3 月 102.0。實際價在升降單位上（50～100 元＝0.1），乘錯 K 會有零頭 → 找得到切換日。
-    t = ["2026-02-27", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-16", "2026-03-17", "2026-03-31"]
-    c = [100.0, 70.1 / 0.7, 70.2 / 0.7, 70.3 / 0.7, 101.0, 101.5, 102.0]
-    raw = _Raw({"src": "yahoo", "t": t, "o": c, "c": c}, [("2026-02-27", 70.0), ("2026-03-31", 102.0)], [])
-    assert raw.px("X", "2026-03-03", False) == (70.2, False)           # 減資前：K 0.7
-    assert raw.px("X", "2026-03-16", False) == (101.0, False)          # 減資後：K 1
-    assert raw.px("X", "2026-02-27", True) == (70.0, False)            # 量測當天
-
-
-def test_raw_price_uses_single_dividend_date_when_tick_grid_cannot_tell():
-    # 10 元以下升降單位 0.01：K 1.1 與 1 都對得上 → 中間只有一個除權息日就從那天切開（配股一成）
-    t = ["2026-05-29", "2026-06-01", "2026-06-15", "2026-06-16", "2026-06-30"]
-    c = [8.0, 8.1, 8.2, 8.3, 8.4]
-    raw = _Raw({"src": "yahoo", "t": t, "o": c, "c": c}, [("2026-05-29", 8.8), ("2026-06-30", 8.4)],
-               [("2026-06-16", 9.02, 8.2, "權", 0.82, None, None)])
-    assert raw.px("X", "2026-06-01", False)[0] == pytest.approx(8.91)
-    assert raw.px("X", "2026-06-16", False)[0] == pytest.approx(8.3)
-    assert raw.divs("X", "2026-06-01", "2026-06-16") == [["2026-06-16", "權", 0.82, 9.02, 8.2]]
-    assert raw.divs("X", "2026-06-16", "2026-06-30") == []             # 除權息日開盤才買＝沒領
+def test_raw_price_is_the_price_of_that_day(lab):
+    """長歷史就是當天的成交價，直接讀；長歷史之後的日子看每日分片；沒成交、沒有這一檔＝None。除權息日開盤才買＝沒領。"""
+    store.write("v3px", "X", {"m": "tw", "t": ["2026-05-29", "2026-06-01"], "o": [8.7, 9.0], "h": [9, 9], "l": [8, 8], "c": [8.8, 8.91], "v": [1, 1], "val": [1, 1]})
+    store.write("mkt", "2026-06-16", {"q_tw": {"X": [8.1, 8.4, 8.0, 8.3, 1, 1]}, "q_tp": {"Y": [None, None, None, None, 0, 0]}})
+    store.write("divtw", "2026", {"rows": [["2026-06-16", "X", 0.82, "權", 9.02, 8.2]]})
+    raw = trades.Raw()
+    assert raw.px("X", "2026-06-01", False) == 8.91 and raw.px("X", "2026-05-29", True) == 8.7 and raw.px("X", "2026-06-16", False) == 8.3
+    assert raw.px("X", "2026-06-15", True) is None is raw.px("Y", "2026-06-16", True) and raw.px("Z", "2026-06-16", True) is None
+    assert raw.divs("X", "2026-06-01", "2026-06-16") == [["2026-06-16", "權", 0.82, 9.02, 8.2]] and raw.divs("X", "2026-06-16", "2026-06-30") == []
 
 
 def test_pack_trims_and_columns():
@@ -156,11 +140,10 @@ def test_pack_simple_market_and_skip():
     assert rows["B"][i["st"]] == "s" and rows["B"][i["why"]] == "開高 +3.2%"
 
 
-def test_panel_dividends_holiday_and_missing_cash(monkeypatch):
-    # 除權息日休市（颱風假）→ 算在下一個交易日；上櫃現金與配股欄都空白 → 現金部分不知道（None，用 Yahoo 隱含倍數）
+def test_dividend_events_and_missing_cash(monkeypatch):
+    """除權息日休市（颱風假）→ 算在下一個交易日；上櫃現金與配股欄都空白 → 現金部分不知道（None）。"""
     cal = ["2024-07-22", "2024-07-23", "2024-07-26", "2024-07-29"]
-    F = bt3d.factor_yahoo(cal, [10.0, 10.0, 9.8, 9.8], [9.7, 9.7, 9.8, 9.8], [("2024-07-24", 0.98, 0.98)])
-    assert F[:2] == pytest.approx([0.98, 0.98]) and F[2:] == pytest.approx([1.0, 1.0])
+    assert bt3d.factor_events(cal, [("2024-07-24", 0.98)]) == pytest.approx([0.98, 0.98, 1.0, 1.0])
     monkeypatch.setattr(bt3d.store, "load", lambda kind: [] if kind == "divtw" else
                         [("2026", {"rows": [["2026-06-01", "3709", 88.8, 86.35, 0.0, 0.0], ["2026-07-01", "1111", 50.0, 45.0, 0.0, 100.0],
                                             ["2026-08-10", "3709", 79.4, 77.24, 2.15652134, 0.0]]})])
@@ -169,19 +152,19 @@ def test_panel_dividends_holiday_and_missing_cash(monkeypatch):
     assert ev["3709"][1][2] == pytest.approx(1 - 2.15652134 / 79.4)
 
 
-def test_reprice_existing_strategy_keeps_returns_verifiable():
-    # 京元電子型：買進日官方分片缺價格、回測用了 Yahoo 換算過的 301.9048（實際 317）；賣出日是官方實際價 301
-    t = ["2026-02-24", "2026-03-19", "2026-03-31"]
-    raw = _Raw({"src": "yahoo", "t": t, "o": [301.9048, 300.0, 301.0], "c": [310.4762, 300.9524, 301.0]},
-               [("2026-03-31", 316.05)], [])
+def test_reprice_existing_strategy_keeps_returns_verifiable(lab):
+    """既有策略用換成現在股數的價格回測：買進後配股 5%，回測的買進價 301.9048、當時實際 317 → 寫回當時的價，差異放進還原倍數，報酬不動。
+    持有期間減資過的標 kc＝1。"""
+    store.write("v3px", "X", {"m": "tw", "t": ["2026-02-24", "2026-03-19"], "o": [317.0, 300.0], "h": [1, 1], "l": [1, 1], "c": [320.0, 301.0], "v": [1, 1], "val": [1, 1]})
+    store.write_json("unitchg.json", {"rows": [["2026-03-10", "Z", 10.0, 20.0, 0, "彌補虧損"]]})
+    store.write("v3px", "Z", {"m": "tw", "t": ["2026-02-24", "2026-03-19"], "o": [10.0, 21.0], "h": [1, 1], "l": [1, 1], "c": [10.0, 22.0], "v": [1, 1], "val": [1, 1]})
     r_old = (301.0 / 301.9048 - 1 - 0.00585) * 100
-    row = ["X", trades.dnum("2026-02-23"), trades.dnum("2026-02-24"), 301.9048, trades.dnum("2026-03-19"), 301.0,
-           round(r_old, 2), 1.0, "c", 18, "生效前一天出"]
-    pk = {"tr": [row]}
-    st = trades.reprice(pk, raw)
+    mk = lambda c, a, b, r: [c, trades.dnum("2026-02-23"), trades.dnum("2026-02-24"), a, trades.dnum("2026-03-19"), b, r, 1.0, "c", 18, "生效前一天出"]   # noqa: E731
+    pk = {"tr": [mk("X", 301.9048, 301.0, round(r_old, 2)), mk("Z", 20.0, 22.0, 9.4)]}
+    trades.reprice(pk, trades.Raw())
     i = {c: k for k, c in enumerate(trades.TR_COLS)}
-    out = pk["tr"][0]
-    assert st == {"fixed": 1, "approx": 0} and out[i["bp"]] == 317.0 and out[i["sp"]] == 301.0
-    assert out[i["kc"]] == 2 and out[i["mul"]] == pytest.approx(1.05, abs=1e-4)
-    assert (out[i["sp"]] / out[i["bp"]] * out[i["mul"]] - 1 - 0.00585) * 100 == pytest.approx(r_old, abs=0.01)
-    assert trades.exact_tick(301.0) and not trades.exact_tick(300.9524) and not trades.exact_tick(46.29)
+    a, z = pk["tr"]
+    assert a[i["bp"]] == 317.0 and a[i["sp"]] == 301.0 and a[i["mul"]] == pytest.approx(1.05, abs=1e-4) and len(a) <= i["kc"]
+    assert (a[i["sp"]] / a[i["bp"]] * a[i["mul"]] - 1 - 0.00585) * 100 == pytest.approx(r_old, abs=0.01)
+    assert z[i["bp"]] == 10.0 and z[i["mul"]] == 0.5 and z[i["kc"]] == 1
+    trades.reprice(None, trades.Raw())

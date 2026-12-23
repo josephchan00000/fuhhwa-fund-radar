@@ -35,11 +35,15 @@ def test_cash_reduction_is_weighted_not_restated():
     assert abs(r["eps"]["2026-09-30"] - 260 / 75) < 0.01 and abs(r["eps"]["2026-06-30"] - 240 / 75) < 0.01
 
 
-def test_cut_ratio_uses_share_counts_to_tell_cash_from_loss():
-    assert abs(E.cut_ratio(81.3, 105.06, 4 / 3) - 4 / 3) < 0.002                                 # 瑞儀：退還現金 25%
-    assert abs(E.cut_ratio(9.92, 19.09, 1000 / 520) - 19.09 / 9.92) < 1e-9 and E.cut_ratio(10, 20, None) == 2.0
-    assert abs(E.cut_ratio(81.3, 105.06, None, 30.0) - 4 / 3) < 0.002                            # 股數還沒更新：每股淨值 30 元，沒有虧損可以彌補
-    assert E.cut_ratio(20.0, 19.5, 1.25) == 1.25                                                 # 同一天還發股利，參考價反而比較低 → 用股數比
+def test_cut_ratio_by_the_official_reason():
+    """彌補虧損＝參考價 ÷ 停牌前收盤；退還股款要把退回的錢扣掉；月底股數比（整數股）只差參考價進位就用它；股價在 10 元附近、或那年的現金股利
+    也在同一天發的，只能用股數比。"""
+    assert E.cut_ratio(9.92, 19.09, "彌補虧損", 1000 / 700) == 19.09 / 9.92                      # 同時有現金增資：股數比不準，照參考價
+    assert abs(E.cut_ratio(81.3, 105.06, "退還股款") - 4 / 3) < 0.002                            # 瑞儀：退還現金 25%
+    assert abs(E.cut_ratio(81.3, 105.06, "現金減資", 1.42) - 4 / 3) < 0.002                      # 股數比差太多（別的增減資混在一起）：不用
+    assert E.cut_ratio(11.7, 11.88, "退還股款", 10 / 9) == 10 / 9 and E.cut_ratio(10.0, 10.0, "退還股款", 1.25) == 1.25   # 中電 2020：參考價進位差很多
+    assert E.cut_ratio(20.0, 19.5, "退還股款", 1.25) == 1.25 == E.cut_ratio(20.0, 22.0, "退還股款", 1.25, paid=False)      # 同一天還發股利
+    assert E._cut_shares({"2020-08": (1, 200), "2020-09": (1, 200), "2020-11": (1, 150)}, "2020-11-02") == 200 / 150 and E._cut_shares({}, "2020-11-02") is None
 
 
 def test_real_companies_match_an_independent_source():
@@ -76,13 +80,24 @@ def test_company_that_does_not_restate_a_reduction_keeps_net_income_over_shares(
 
 
 def test_rights_issue_rows_are_not_stock_dividends():
-    """證交所的表上，配股和現金增資都寫「權」：啟碁 2023-11、台船 2023-12 是現金增資；牧德 2025-11 是配股（Yahoo 反而沒換算）。"""
-    from arm.lab import eqfacts
-    ev, no = E.events(), eqfacts.rights()
-    assert ("6285", "2023-11-08") in no and not [x for x in ev.get("6285", []) if x[0] == "2023-11-08"]
+    """證交所的表上，配股和現金增資都寫「權」：看除權明細。啟碁 2023-11、台船 2023-12 是現金增資；牧德 2025-11 是配股。"""
+    from arm.lab import packtest as PT
+    ev, sh = E.events(), PT.share_events()
+    assert [k for d, _, k in sh["6285"] if d == "2023-11-08"] == [1.0] and not [x for x in ev.get("6285", []) if x[0] == "2023-11-08"]
     assert not [x for x in ev.get("2208", []) if x[0].startswith("2023-12")]
     assert [round(k, 4) for d, k, _ in ev["3563"] if d == "2025-11-04"] == [0.9091]
-    assert not {(c, d) for c, v in ev.items() for d, _, _ in v} & no                     # 兩份不會同時有
+    kinds = [x for v in ev.values() for x in v]
+    assert len(kinds) > 2500 and all(0 < k < 60 and (k > 1 or kind != "cut") and (k < 1 or kind != "stk") for _, k, kind in kinds)
+    assert not [1 for v in sh.values() for d, _, k in v if k is None and d < "2026-12"]          # 2013 年起的明細一筆不缺
+
+
+def test_reductions_mixed_with_other_changes():
+    """中和 1417：2019-09 彌補虧損、2020-02 退還股款——後一件不能認到前一件跳的那一格；一詮 1460：第二季財報就追溯了（每股盈餘太小，看不出跳動）。"""
+    T = E.table()
+    assert abs(T["1417"]["bv"]["2019-06-30"] - 19.12) < 0.01 and abs(T["1417"]["fy"]["2019"] - 317339 / 191.4e3) < 0.03
+    assert T["1460"]["fy"]["2021"] == 0.39 and T["1460"]["bv"]["2021-06-30"] == 9.94
+    for c, y, v in (("6465", "2021", -1.885), ("3557", "2016", -2.16), ("3629", "2015", -11.51)):          # 減資和現金增資同一季：帳上看不出跳動，比平均股數
+        assert abs(T[c]["fy"][y] - v) < 0.01, (c, T[c]["fy"][y])
 
 
 def test_reviewed_companies():

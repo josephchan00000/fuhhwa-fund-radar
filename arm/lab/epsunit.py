@@ -52,6 +52,7 @@ def _cut_shares(mp: dict, ex: str) -> float | None:
     return s0 / s1 if s0 and s1 and s0 / s1 > 1.005 else None
 
 
+# shortcut: 上市櫃以前改過面額的約 10 家（康霈、惠特、愛普…），那之前的每股數字沒換。升級：要用到那幾家上市前的歷史 EPS 時，照淨值的跳動補進 HALTED
 HALTED = {"3073": ("2020-10-05", 1.447), "8101": ("2024-11-19", 5.0)}      # 停止交易期間減資，不在恢復買賣參考價表上：倍數＝前後月底發行股數比
 
 
@@ -169,14 +170,16 @@ def convert(cum: dict, ev: list[tuple]) -> dict:
         for j in range(min(b, len(ks))):
             KB[j] *= k
             Bn[j] = Bn[j] and Bn[j] / k
-        if cut and hit:                                       # 減資：帳上哪一季換了股數看得到 → 那一份或前一份的當年累計也換了＝追溯；不然就是加權
+        if cut:                                               # 減資：帳上哪一季換了股數看得到 → 那一份或前一份的當年累計也換了＝追溯；不然就是加權
             def new(j):                                       # 第 j 份的「淨利 ÷ 每股盈餘」＝當年平均的新股數，或剛好跳了這個倍數
                 w = ytd(Bn, j) if 0 < j < len(ks) else None
                 r = math.log(Sn[j] / Sn[j - 1]) / -math.log(k) if w and Sn[j] and Sn[j - 1] else 0
                 return bool(w and Sn[j] and abs(math.log(Sn[j] / w)) + er[j] < 0.2 * g or (0.9 < r < 1.1 if j == b else 0.8 < r < 1.25))
-            got = (b - 1, True) if new(b - 1) else (b, new(b))
+            got = None if hit else locate(dl, Sn, ex, k, cut=True, weigh=True, err=er)
+            if hit or not (got and got[1]):                   # 帳上看不出跳在哪一季（同時有現金增資）的先比每一份的跳動，再比平均股數
+                got = (b - 1, True) if hit and new(b - 1) else (b, True) if new(b) else (b, False) if hit else got
         else:
-            got = locate(dl, Sn, ex, k, cut=cut, weigh=cut, err=er)
+            got = locate(dl, Sn, ex, k, err=er)
         i, back = got or (min(b, by_date(dl, ex)) if cut else by_date(dl, ex), not cut)
         for j in range(min(i, len(ks))):
             Sn[j] = Sn[j] and Sn[j] / k

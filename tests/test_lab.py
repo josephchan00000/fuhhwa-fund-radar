@@ -938,28 +938,30 @@ def _hd_fake(cal, mkt, yh=None):
     return D
 
 
-def _hd_model(D, raw):
+def _hd_model(D, raw, units=None):
+    from arm.lab import packtest as PT
     from arm.lab.hdmodel import HD
     H = HD.__new__(HD)
     H.D, H.raw, H.approx, H.eps = D, raw, set(), {}
     H.iss_tw, H.iss_tp, H._ser, H._div = {}, {}, {}, {}
+    if units is not None:
+        H._off, H._ue, H._se = PT._off(D), units, {}
     return H
 
 
 def test_hd_par_value_change_restates_prices_and_dividends():
-    """面額十比一（寶雅 2026-07-30 實例）：相鄰兩日價格比超過 1.8 倍＝口徑改變，更早的價格與股利全部換到最新口徑
-    （Yahoo 區段本來就是新口徑，接到官方舊價那天也會被接回來）。"""
+    """面額十比一（寶雅 2026-07-30 實例）：官方表上有的照參考價、沒有的照相鄰兩日價格比（超過 1.8 倍），更早的價格與股利全部換到最新口徑。"""
     cal = ["2026-06-01", "2026-06-02", "2026-07-29", "2026-07-30", "2026-07-31"]
-    q = lambda p: {"q_tw": {}, "q_tp": {"5904": [p, p, p, p, 1000, p * 1000]}}
+    q = lambda p: {"q_tw": {}, "q_tp": {"5904": [p, p, p, p, 1000, p * 1000]}}                 # noqa: E731
     mkt = {"2026-06-02": q(570.0), "2026-07-29": q(720.0), "2026-07-30": q(72.0), "2026-07-31": q(73.0)}
-    yh = {"5904": {"2026-06-01": [56.8, 56.8, 56.8, 56.8, 1000]}}
-    D = _hd_fake(cal, mkt, yh)
-    H = _hd_model(D, {"5904": [("2026-07-16", 25.5, None, False)]})
-    s = H.ser("5904")
-    assert [round(x, 2) for x in s["c"]] == [57.0, 57.0, 72.0, 72.0, 73.0]   # 全部換成最新口徑
-    assert abs(H.divs("5904")[0][1] - 2.55) < 1e-9                     # 舊股股利 25.5 → 新股 2.55
-    assert abs(H.yld("5904", "2026-07-31") - 2.55 / 73.0) < 1e-9
-    assert abs(H.mom("5904", 4, 3) - (73.0 / 57.0 - 1)) < 1e-9          # 動能跨過口徑改變也正確
+    yh = {"5904": {"2026-06-01": [568.0, 568.0, 568.0, 568.0, 1000, None]}}
+    for ev in ({}, {"5904": [("2026-07-30", 0.1, 720.0)]}):
+        H = _hd_model(_hd_fake(cal, mkt, yh), {"5904": [("2026-07-16", 25.5, None, False)]}, ev)
+        s = H.ser("5904")
+        assert [round(x, 2) for x in s["c"]] == [56.8, 57.0, 72.0, 72.0, 73.0] and s["raw"][:3] == [568.0, 570.0, 720.0]
+        assert abs(H.divs("5904")[0][1] - 2.55) < 1e-9                     # 舊股股利 25.5 → 新股 2.55
+        assert abs(H.yld("5904", "2026-07-31") - 2.55 / 73.0) < 1e-9
+        assert abs(H.mom("5904", 4, 3) - (73.0 / 57.0 - 1)) < 1e-9          # 動能跨過口徑改變也正確
 
 
 def test_hd_prices_are_in_the_same_share_unit_as_the_rest_of_the_site():
@@ -970,7 +972,7 @@ def test_hd_prices_are_in_the_same_share_unit_as_the_rest_of_the_site():
     for c in ("2539", "6691", "1516", "2330"):
         s, t = H.ser(c), D.series(c)["c"]
         assert all((x is None) == (y is None) and (x is None or abs(x - y) < 1e-3) for x, y in zip(s["c"], t)), c
-        assert all(r is None or abs(r / f - x) < 1e-6 * x for r, f, x in zip(s["raw"], s["F"], s["c"])), c
+        assert all(r is None or abs(r * k - x) < 1e-6 * x for r, k, x in zip(s["raw"], s["A"], s["c"])), c
 
 
 def test_hd_uses_official_earnings_and_dividends_after_the_one_time_backfill():
@@ -983,11 +985,11 @@ def test_hd_uses_official_earnings_and_dividends_after_the_one_time_backfill():
     assert 2.0 < d["2025-07-15"] < 2.4
     s = H.ser("5904")
     i = H._i("2025-07-01")
-    assert s["act"][i] > 5 * s["c"][i]                                                     # 當時一股四五百元，換成現在四五十元
+    assert s["raw"][i] > 5 * s["c"][i]                                                     # 當時一股四五百元，換成現在四五十元
 
 
-def test_hd_then_price_is_the_official_close_even_on_yahoo_days():
-    """官方價開始以前的日子用 Yahoo 換算過的價：市值、當時買進價要換回那天真正的收盤（和官方月底收盤一樣）。
+def test_hd_then_price_is_the_official_close():
+    """當時買進價、成交值用的收盤就是那天真正的收盤（和官方月底收盤一樣）。
     價格開始以前、或沒有前收的股利，乘上之後每一件配股的倍數；同一天配股又配息的，那天的倍數也要乘。"""
     from arm.lab import analyze, company
     from arm.lab.hdmodel import HD
@@ -997,22 +999,12 @@ def test_hd_then_price_is_the_official_close_even_on_yahoo_days():
         s = H.ser(c)
         for d in ("2024-12-31", "2025-06-30", "2025-10-31", "2026-04-30"):
             i, x = H._i(d), (mp[c].get(d[:7]) or [None])[0]
-            if x and s["act"][i]:
+            if x and s["raw"][i]:
                 n += 1
-                bad += [(c, d, x, s["act"][i])] if abs(s["act"][i] / x - 1) > 0.012 else []
+                bad += [(c, d, x, s["raw"][i])] if s["raw"][i] != x else []
     assert n > 30 and not bad, bad
     d = {x: v for x, v, _ in H.divs("4911")}
     assert abs(d["2026-07-28"] - 1.1661 / 1.08) < 1e-3                                      # 德英：同一天配股 8%、配息 1.1661 元
-
-
-def test_hd_dividend_rescaled_by_pre_ex_close_on_yahoo_days():
-    """Yahoo 區段的價格已依日後面額變更還原，股利是「當時每股」→ 用證交所除權息前收盤價換算（可寧衛 8422 實例）。"""
-    cal = ["2025-06-09", "2025-06-10", "2025-06-11"]
-    yh = {"8422": {"2025-06-09": [19.1, 19.1, 19.1, 19.1, 100], "2025-06-10": [18.2, 18.2, 18.2, 18.2, 100],
-                   "2025-06-11": [18.3, 18.3, 18.3, 18.3, 100]}}
-    D = _hd_fake(cal, {}, yh)
-    H = _hd_model(D, {"8422": [("2025-06-10", 9.94, 191.0, False)]})
-    assert abs(H.divs("8422")[0][1] - 9.94 * 19.1 / 191.0) < 1e-9       # ≈ 0.994
 
 
 def test_hd_trade_window_inferred_from_trust_flows():

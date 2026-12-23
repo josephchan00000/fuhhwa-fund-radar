@@ -43,6 +43,10 @@ VER 5：2026-11-04（VER 4 算騰雲時發現、照實寫：是看過騰雲的�
 - 每個累計數各自 ÷「它公布之後、到資料日（或月底）為止」的配股倍數；公布日用法定期限代替（PUB_PROXY：第一季 5/15、第二季 8/14、第三季 11/14、全年隔年 3/31）。
 - 本公司過去每月、同業現在的本益比都用同一個算法；每股淨值（基數、過去每月、同業淨值比）照 VER 4。
 
+VER 6：2026-12-23。只換配股率的來源，公式不變：配股倍數一律＝1 ＋ 官方明細的每千股配股數 ÷ 1000（證交所除權明細、櫃買除權息表，2013 年起；
+packtest.share_events）。VER 4 的「參考價反推」「股數比」拿掉——證交所的表上配股和現金增資都寫「權」，反推會把現金增資當成配股。
+明細還沒抓到的那一次不調整、資料包標明。已發布的報告有配股調整的只有騰雲（1.197633，一樣）與暉盛（1.050004 → 1.05），目標價不變。
+
 VER 1（2026-10-29）：基數＝F12M（沒有共識＝近四季 EPS × 營收動能，夾 0.7～1.5）；範圍＝本公司近 5 年本益比（近四季）＋同業現在本益比（近四季）。
 臻鼎-KY 樣本（中立、目標價 560 元）照 VER 1 算，留著當評等歷史。
 """
@@ -50,8 +54,8 @@ from __future__ import annotations
 
 from datetime import date
 
-VER = 5
-SPEC_DATE = "2026-11-04"
+VER = 6
+SPEC_DATE = "2026-12-23"
 
 HORIZON_M = 12
 CONS_MIN = 3
@@ -71,7 +75,6 @@ TICK_TP = {"tw": ((50, 0.5), (100, 1.0), (500, 5.0), (1000, 10.0), (float("inf")
 PEER_N = 6
 PEER_LEADERS = 2
 PEER_SWAP_MAX = 3
-SH_TOL = 0.05          # VER 4：用股數比反推的現金股利，容許比「權值＋息值」多或比 0 少這麼多元
 MIN_STK = 0.002        # VER 4：算出的配股率小於 0.2% 視為參考價進位誤差（只配息），不調整
 PUB_PROXY = "法定期限"  # VER 5：財報公布日用法定期限代替（第一季 5/15、第二季 8/14、第三季 11/14、全年隔年 3/31）
 
@@ -168,29 +171,7 @@ def scenarios(base_val: float | None, rng: dict | None, tp: float | None, mk: st
             "bull": round_tp(base_val * (1 + e) * rng["hi"], mk)}
 
 
-# ── VER 4：配股調整 ─────────────────────────────────────────────────────────
-
-def ratio_tpex(stock_per_k: float | None) -> float | None:
-    """櫃買除權息表：每千股配股數 → 配股倍數；沒有配股 → None。"""
-    return 1 + stock_per_k / 1000 if stock_per_k and stock_per_k > 0 else None
-
-
-def ratio_twse(prev: float | None, ref: float | None, cash: float | None) -> float | None:
-    """證交所除權息表：（除權息前收盤 − 現金股利）÷ 參考價；現金股利不知道 → None。"""
-    if not prev or not ref or ref <= 0 or cash is None:
-        return None
-    r = (prev - cash) / ref
-    return r if r >= 1 + MIN_STK else None
-
-
-def ratio_from_shares(prev: float | None, ref: float | None, amt: float | None, sh0: float | None, sh1: float | None) -> float | None:
-    """證交所查不到現金股利：股數比 sh1 ÷ sh0；反推現金股利＝前收盤 − 參考價 × 股數比，要在 [−SH_TOL, 權值＋息值 ＋ SH_TOL] 才算數。"""
-    if not prev or not ref or not sh0 or not sh1 or sh1 <= sh0 or amt is None:
-        return None
-    r = sh1 / sh0
-    cash = prev - ref * r
-    return r if -SH_TOL <= cash <= amt + SH_TOL else None
-
+# ── VER 4、6：配股調整 ─────────────────────────────────────────────────────────
 
 def adj_factor(events: list, after: str, upto: str) -> float:
     """events＝[(除權日, 配股倍數)]；after（不含）到 upto（含）之間的倍數相乘；沒有＝1。"""

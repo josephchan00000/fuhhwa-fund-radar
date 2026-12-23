@@ -47,7 +47,7 @@
 ## 籌碼雷達與研究（lab）
 
 - [籌碼雷達總覽](lab/overview.md)：入口、x9.html 兩種身分、模組、建頁、workflow 要裝 numpy。
-- [籌碼雷達資料層](lab/chip-data.md)：data/lab 分片、帳本口徑、官方端點坑、擴充 ETF、Yahoo 歷史價量備援。
+- [籌碼雷達資料層](lab/chip-data.md)：data/lab 分片、帳本口徑、官方端點坑、擴充 ETF、長歷史股價（全部是證交所與櫃買的每日行情）。
 - [籌碼雷達的訊號與第一代策略](lab/chip-strategy.md)：8 個訊號與成績單、紙上交易規則、S1 等策略、策略頁 v2、持有期差一天的坑。
 - [指數調整](lab/index-changes.md)：臺灣50 與高股息的審核時程、公告前預測、被動 ETF 動向。
 - [臺灣50 換股研究與提前卡位](lab/tw50.md)：研究結論、歸因、提前 25 日買 4 檔、兩個版本、前瞻流程。

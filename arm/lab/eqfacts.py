@@ -212,13 +212,11 @@ def months(co: dict) -> list[dict]:
     return out
 
 
-# ── 配股調整（eqspec VER 4）───────────────────────────────────────────────
+# ── 配股調整（eqspec VER 4～6）───────────────────────────────────────────────
 
-_EXR: dict = {}
-
-
+# shortcut: 個股報告的近四季 EPS、每股淨值只換配股，沒換減資與改面額。升級：恢復個股報告之前，改用公司檔的 u（epsunit）
 def stock_events(code: str) -> list[list]:
-    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 4；現金增資不算）。2026-12-23 起一律看官方明細的每千股配股數
+    """無償配股事件 → [[除權日, 配股倍數或 None, 怎麼算的]]（eqspec VER 6；現金增資不算）：官方明細的每千股配股數
     （packtest.share_events：證交所除權明細、櫃買除權息表，2013 年起）；以前證交所的用參考價或股數比反推，480 件現金增資也被當成配股。"""
     from . import packtest as PT
     return [[d, round(1 / k, 6) if k else None, "每千股配股數" if k else "官方明細還沒抓到，不調整"]

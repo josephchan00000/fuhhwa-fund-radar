@@ -177,7 +177,7 @@ def run(DL, names: dict | None = None) -> dict:
                     ftr["tr"].append({"c": x["c"], "d": now["d"], "bd": now["ent"], "bp": round(x["entry"], 2), "sd": cal[-1],
                                       "sp": None if x.get("now") is None else round(x["now"], 2), "r": x.get("now_r"),
                                       "hd": T - 1 - cur[0], "rk": i + 1, "st": "open", "fw": True, "sc": x.get("sc"),
-                                      "info": inf(x["c"], cur[0]), "kc": 1 if moved(x["c"], cur[0] + 1, T - 1) else 0})
+                                      "info": inf(x["c"], cur[0]), "kc": trades.cut_in(PT.units(), x["c"], cal[cur[0] + 1], cal[-1])})
         if k == "v3l":                                  # 策略熔斷（ks，ksspec VER 2）：財報驚喜（大型股）前瞻的逐日淨值
             try:
                 from . import ks as KS
