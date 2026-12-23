@@ -73,6 +73,17 @@ def due_month(name: str, today: date) -> bool:
     return False
 
 
+def revised(key: str, day: str) -> bool:
+    """證交所晚上會修正當天的三大法人（2026-12-23 投信 −77.2 → −95.1 億）：市場溫度計已經換成修正後的、這一份還是下午那次 → 這一班要重抓。"""
+    from arm.lab import srccheck as SC
+    fn = {"inst": SC.inst, "margin": SC.margin}.get(key)
+    try:
+        return bool(fn) and any(b[1] == day for b in fn()["bad"])
+    except Exception as e:  # noqa: BLE001
+        print(f"[heat] {key} 比對修正值失敗：{e}")
+        return False
+
+
 def daily() -> None:
     t0 = time.time()
     today = today_tw()
@@ -97,7 +108,7 @@ def daily() -> None:
             HD.save("_state", "fetch_heat", st)               # 抓好一個記一個：整支被砍也不會下一班全部重來
 
     def tw_run(name: str, key: str, fn, *a, limit: float = LIMIT_S) -> None:   # 台灣日資料：已有今天的就不再打來源站（一天好幾班）
-        if (max(HD.load(key)) if HD.load(key) else "") >= tw:
+        if (max(HD.load(key)) if HD.load(key) else "") >= tw and not revised(key, tw):
             return
         one(name, fn, *a, limit=limit)
 

@@ -467,6 +467,23 @@ def test_srccheck_same_skips_known_yahoo_fx():
     assert r["n"] == 2 and [b[1] for b in r["bad"]] == ["2026-11-09"]       # 11/6 Yahoo 錯（使用者 2026-11-09 決定）不比，其他照比
 
 
+def test_heat_refetches_after_official_revision(monkeypatch):
+    """證交所晚上修正當天的三大法人：溫度計換了、景氣頁那份沒換 → 下一班要重抓；一樣就不打。"""
+    import importlib.util
+    from pathlib import Path
+    from arm.lab import srccheck as SC
+    sp = importlib.util.spec_from_file_location("fetch_heat_t", Path(__file__).resolve().parents[1] / "scripts" / "fetch_heat.py")
+    fh = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(fh)
+    D = {"2026-12-23": {"total": -32.0e8, "Investment_Trust": -77.2e8}}
+    M = {"inst_total": {"2026-12-23": -49.5}, "inst_trust": {"2026-12-23": -95.1}}
+    real = SC.inst
+    monkeypatch.setattr(SC, "inst", lambda: real(D, M))
+    assert fh.revised("inst", "2026-12-23") and not fh.revised("inst", "2026-12-22") and not fh.revised("taiex", "2026-12-23")
+    M["inst_total"]["2026-12-23"], M["inst_trust"]["2026-12-23"] = -32.0, -77.2
+    assert not fh.revised("inst", "2026-12-23")
+
+
 def test_srccheck_real_data_clean():
     """入庫的資料現在應該全部一致（2026-10-31 實測：約 12 萬筆、0 不一致）。"""
     from arm.lab import heatdata as HD
@@ -474,5 +491,7 @@ def test_srccheck_real_data_clean():
     if not HD.load("inst") or not HD.load("taiex"):
         pytest.skip("沒有落檔")
     R = SC.run_all()
-    assert {k: r["bad"] for k, r in R.items() if r["bad"]} == {}
+    last = max(SC._macro()["inst_total"])                   # 證交所晚上會修正「當天」的三大法人，兩份檔隔一班才會一樣；只放過最新那一天、只放過法人
+    bad = {k: [b for b in r["bad"] if not (k == "inst" and b[1] == last and b[2] is not None)] for k, r in R.items()}
+    assert {k: b for k, b in bad.items() if b} == {}
     assert sum(r["n"] for r in R.values()) > 50_000
