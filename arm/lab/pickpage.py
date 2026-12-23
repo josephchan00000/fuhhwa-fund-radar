@@ -96,13 +96,13 @@ def tw_keys(A: dict, P: dict | None) -> tuple[list[str], list[str]]:
 
 
 def _next_buys(evs: list[dict], k: str, n: int = 3) -> str:
-    """下幾次進場：「10/30 名單・11/2（一）開盤買」。"""
+    """下幾次進場：「10/30 名單・11/2（一）開盤買」。名單＝買進日之前最近的一份（格子滿、上一份沒買的那週不能算到前一份）。"""
     out = []
     for e in evs:
         if e["k"] != k or e["act"] not in ("買進",):
             continue
-        fix = next((x["d"] for x in evs if x["k"] == k and x["act"] in ("名單", "換股") and x["d"] < e["d"]
-                    and not any(y["k"] == k and y["act"] == "買進" and x["d"] < y["d"] < e["d"] for y in evs)), None)
+        fix = max((x["d"] for x in evs if x["k"] == k and x["act"] in ("名單", "換股") and x["d"] < e["d"]
+                   and not any(y["k"] == k and y["act"] == "買進" and x["d"] < y["d"] < e["d"] for y in evs)), default=None)
         t = (f"{_md(fix)} 收盤名單・" if fix else "") + f"{_mdw(e['d'])}{e['at']}買" + (f" {len(e['items'])} 檔" if e["items"] else "")
         out.append(t)
         if len(out) >= n:

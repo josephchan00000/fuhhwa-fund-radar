@@ -255,6 +255,13 @@ def test_every_strategy_states_its_entry_condition_and_exit():
                 assert w not in m["cond"], (k, w)
 
 
+def test_next_buys_name_the_list_right_before_the_buy_day():
+    """8 格都滿、12/24 那份名單沒有要買：1/4 買的是 12/31 的名單，不是 12/24 的。"""
+    e = lambda d, act: {"k": "boom", "d": d, "at": "開盤" if act == "買進" else "收盤", "act": act, "items": []}      # noqa: E731
+    t = PP._next_buys([e("2026-12-24", "名單"), e("2026-12-31", "名單"), e("2027-01-04", "買進"), e("2027-01-08", "名單"), e("2027-01-11", "買進")], "boom")
+    assert t == "12/31 收盤名單・1/4（一）開盤買｜1/8 收盤名單・1/11（一）開盤買"
+
+
 def test_boom_range_comes_from_the_hundred_runs(monkeypatch, tmp_path):
     d = PP.BR.load()
     assert d["n"] == 100 and len(d["rules"]) == 8                                       # 四份各 25 次；重找的規則 2019～2026

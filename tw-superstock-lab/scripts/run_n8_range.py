@@ -51,15 +51,18 @@ def part(k: int) -> None:
     src, seed = PARTS[k]
     P = W10.prep(w7r={"folds": [{"lab": "R60", **f} for f in load()["rules"]]} if src == "new" else None)
     pick = json.loads((W10.REPORTS / "W10_results.json").read_text("utf-8"))["pick"]
-    rng, full, rows, navs = np.random.default_rng(seed), P["mask"], [], []
+    from arm.lab import ks
+    bench = ks.tw_bench()
+    rng, full, rows, navs, lag = np.random.default_rng(seed), P["mask"], [], [], []
     for _ in range(N):
         res = W10.run(P["ctx"], full & (rng.random(full.shape) >= DROP), P["wk"], W10.pick_g(pick), W10.S.START)
         c, eq = W7.curve_stats(res.equity), res.equity.dropna()
         ex = res.exposure.reindex(eq.index).ffill().fillna(0.0)
         rows.append([c["cagr"]["all"], c["mdd"]["all"]])
         navs.append({"d": [str(d.date()) for d in eq.index], "nav": [float(v / eq.iloc[0]) for v in eq.values], "x": [float(v) for v in ex.values]})
+        lag.append(ks.bounds_of(navs[-1]["d"], navs[-1]["nav"], bench)["dd_bt"])
     TMP.mkdir(exist_ok=True)
-    (TMP / f"{k}.json").write_text(json.dumps({"last": navs[0]["d"][-1], "boom": rows, "plan": plan_runs(navs)}), "utf-8")
+    (TMP / f"{k}.json").write_text(json.dumps({"last": navs[0]["d"][-1], "boom": rows, "plan": plan_runs(navs), "lag": lag}), "utf-8")
     print(f"第 {k} 份（{src}、{seed}）{len(rows)} 次", flush=True)
 
 
@@ -74,11 +77,13 @@ def merge() -> None:
     from arm import clock
     D = [json.loads((TMP / f"{k}.json").read_text("utf-8")) for k in range(len(PARTS))]
     core = json.loads((HERE.parents[1] / "data" / "lab" / "core_research.json").read_text("utf-8"))["mk"]["tw"]["sc"]["plan"]
+    lag = sorted(x for d in D for x in d["lag"])                                      # 落後大盤最深（熔斷看的那個數字）
     doc = {"made": clock.today_tw().isoformat(), "last": D[0]["last"], "n": sum(len(d["boom"]) for d in D), "drop": DROP,
            "boom": spread([r for d in D for r in d["boom"]], core["boom"]["hold"]["cagr"]),
-           "plan": spread([r for d in D for r in d["plan"]], core["hold"]["cagr"]), "rules": load()["rules"]}
+           "plan": spread([r for d in D for r in d["plan"]], core["hold"]["cagr"]), "lag": [round(lag[len(lag) // 10], 4), round(st.median(lag), 4), round(lag[len(lag) * 9 // 10], 4)],
+           "rules": load()["rules"]}
     OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=0) + "\n", "utf-8")
-    print({k: doc[k] for k in ("last", "n", "boom", "plan")})
+    print({k: doc[k] for k in ("last", "n", "boom", "plan", "lag")}, "超過熔斷線 48.8%：", sum(x > 0.488 for x in lag))
 
 
 if __name__ == "__main__":
