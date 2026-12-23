@@ -59,14 +59,6 @@ jobs:
       - name: 安裝相依（純標準庫 + certifi）
         run: pip install --quiet certifi pypdf
 
-      - name: 官方行情的每日快取（pxfill）
-        if: startsWith(inputs.mode, 'pxfill')
-        uses: actions/cache/restore@v4
-        with:
-          path: /tmp/twpx
-          key: twpx-${{ github.run_id }}
-          restore-keys: twpx-
-
       - name: 回補
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 ussxfill 的 SEC 那一段、secprobe、secdocsprobe、uschipprobe、uschipfill 讀（arm/lab/secfin.py、insider.py），不印、不存
@@ -279,10 +271,6 @@ jobs:
             python3 scripts/fetch_fcst.py --backfill 260 --full --budget 2400
           elif [ "$MODE" = "probefs" ]; then
             python3 scripts/backfill_lab.py --probe-fs
-          elif [ "${MODE#pxfill}" != "$MODE" ]; then
-            # 2013 年起每一個交易日的官方全市場行情 → data/lab/twpx（約 5 小時；沒抓完再派一次會接著抓，每天一檔放在快取）；pxfill:日期,日期＝只試這幾天
-            ONLY="${MODE#pxfill}"; ONLY="${ONLY#:}"
-            timeout 20000 python3 scripts/backfill_days.py --cache /tmp/twpx --budget-min 315 ${ONLY:+--only $ONLY} || true
           elif [ "${MODE#unitfill:}" != "$MODE" ]; then
             # 官方減資、變更面額表與上市除權明細補回 2013 年（scripts/backfill_units.py）→ unitchg.json、stkdiv.json；
             # unitfill:units[:2016-2016]＝減資與面額、unitfill:ann＝股利公告彙總表、unitfill:detail＝公告對不上的逐筆抓證交所明細、unitfill:taiex＝加權指數每天的開高低收
@@ -321,13 +309,6 @@ jobs:
           else
             echo "::error::沒有這個模式：$MODE（打錯字以前會悄悄跑成一般回補）"; exit 1
           fi
-
-      - name: 官方行情的每日快取存回去（pxfill）
-        if: always() && startsWith(inputs.mode, 'pxfill')
-        uses: actions/cache/save@v4
-        with:
-          path: /tmp/twpx
-          key: twpx-${{ github.run_id }}
 
       - name: commit 回補分片（回到被觸發的分支）
         run: |
