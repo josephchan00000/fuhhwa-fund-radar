@@ -37,15 +37,15 @@ def test_fills_the_empty_close_after_the_session_ends():
 
 
 def test_previous_close_fills_the_hole_while_the_next_session_trades(monkeypatch):
-    """美元指數幾乎整天都在交易，昨天那根一直是空值：range=1d 的 chartPreviousClose 就是昨天的收盤（實測 S&P 500 12/22＝7,318.07 和官方一樣）。"""
+    """美元指數幾乎整天都在交易，昨天那根一直是空值：從隔天開始查的 chartPreviousClose 就是昨天的收盤（實測 S&P 500 12/22＝7,318.07 和官方一樣）。"""
     import json
     D = doc([731.48, None, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))
-    assert Y.hole(D["chart"]["result"][0], ts(23, 12)) == 1
-    assert Y.hole(doc([731.48, 728.7, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))["chart"]["result"][0], ts(23, 12)) is None
+    assert Y.holes(D["chart"]["result"][0], ts(23, 12)) == [1]
+    assert Y.holes(doc([731.48, 728.7, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))["chart"]["result"][0], ts(23, 12)) == []
     one = doc([729.5], 23, ts(23, 12), 729.5, days=(23,))
     one["chart"]["result"][0]["meta"]["chartPreviousClose"] = 728.7
     got = {}
-    monkeypatch.setattr(HU, "_get", lambda u, timeout=60: json.dumps(one if "range=1d" in u else D).encode())
+    monkeypatch.setattr(HU, "_get", lambda u, timeout=60: json.dumps(one if f"period1={ts(23, 0)}&" in u else D).encode())
     monkeypatch.setattr(HU.time, "time", lambda: ts(23, 12))
     monkeypatch.setattr(HU, "_merge", lambda n, s, new: got.update(new) or len(new))
     HU.yahoo_us("us_dxy", "DX-Y.NYB")
@@ -54,6 +54,26 @@ def test_previous_close_fills_the_hole_while_the_next_session_trades(monkeypatch
     one["chart"]["result"][0]["timestamp"] = [ts(22, 9, 30)]              # 這次拿到的還是昨天的：前收是前天的，不能用
     HU.yahoo_us("us_dxy", "DX-Y.NYB")
     assert got == {"2026-12-21": 731.48}
+    # 隔天收盤以後才第一次跑也補得到（不再只看前一天）；已經有值的那天不再查
+    one["chart"]["result"][0]["timestamp"] = [ts(23, 9, 30)]
+    monkeypatch.setattr(HU.time, "time", lambda: ts(23, 18))
+    got.clear()
+    HU.yahoo_us("us_dxy", "DX-Y.NYB")
+    assert got == {"2026-12-21": 731.48, "2026-12-22": 728.7, "2026-12-23": 729.5}
+    monkeypatch.setattr(HU.HD, "load", lambda n: {"2026-12-22": 728.7})
+    got.clear()
+    HU.yahoo_us("us_dxy", "DX-Y.NYB")
+    assert "2026-12-22" not in got
+
+
+def test_previous_close_is_only_used_for_us_stocks_and_indexes():
+    """台灣加權指數查回來的前收是錯的（12/22 官方 38,667.49，Yahoo 給 38,437.4）、期貨會拿到當天自己的 → 不補。"""
+    r = doc([731.48, None, 729.5], 23, ts(23, 12), 729.5, days=(21, 22, 23))["chart"]["result"][0]
+    assert Y.holes(r, ts(23, 12)) == [1]
+    r["meta"]["symbol"] = "GC=F"
+    assert Y.holes(r, ts(23, 12)) == []
+    r["meta"].update(symbol="^TWII", exchangeTimezoneName="Asia/Taipei")
+    assert Y.holes(r, ts(23, 12)) == []
 
 
 def test_missing_bar_is_appended():
@@ -100,9 +120,9 @@ def test_fill_prev_scales_the_adjusted_close():
     r = D["chart"]["result"][0]
     r["indicators"]["adjclose"] = [{"adjclose": [97.02, None, 98.5]}]
     r["events"] = {"dividends": {"x": {"date": ts(23, 9, 30), "amount": 2.0}}}
-    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) == ("2026-12-22", 100.0)
+    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) == [("2026-12-22", 100.0)]
     assert r["indicators"]["quote"][0]["close"][1] == 100.0 and round(r["indicators"]["adjclose"][0]["adjclose"][1], 6) == 98.0
-    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) is None                                    # 補好了就沒有洞
+    assert Y.fill_prev(r, "HYG", ts(23, 12), lambda u: one) == []                                    # 補好了就沒有洞
 
 
 def test_added_bar_keeps_the_local_clock_across_winter_time():
@@ -123,4 +143,4 @@ def test_no_hole_on_a_us_holiday():
     at = lambda d, h=9: int(datetime(2026, 11, d, h, tzinfo=ny).timestamp())      # noqa: E731
     r = {"meta": {"exchangeTimezoneName": "America/New_York", "currentTradingPeriod": {"regular": {"start": at(27), "end": at(27, 16)}}},
          "timestamp": [at(25), at(26), at(27)], "indicators": {"quote": [{"close": [100.0, None, 101.0]}]}}
-    assert Y.hole(r, at(27, 12)) is None                                                               # 11/26 感恩節
+    assert Y.holes(r, at(27, 12)) == []                                                               # 11/26 感恩節

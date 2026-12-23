@@ -175,34 +175,43 @@ def sec_tags() -> dict:
 
 
 def _own(rows: list) -> dict[str, tuple]:
-    """一個項目的每一次公布 → {期末日: (那一季, 去年同季或 None)}：站在那一季自己的財報送出那天看（規格 VER 4）。
+    """一個項目的每一次公布 → {期末日: (那一季, 去年同季或 None)}：站在那一季自己的財報送出那天看（規格 VER 4、6）。
+    自己的財報＝第一次出現那個期末日的那一份；之後只有更正版（/A）可以改它，別的財報裡的去年那一欄不算。
     第四季＝全年 − 前三季；全年的去年數字在這份年報裡重編過、前三季卻還是舊的 → 兩邊都不可靠，那一季不要。"""
     from . import ussxfeat as F
     from . import ussxspec as X
     days = lambda s, e: (date.fromisoformat(e) - date.fromisoformat(s)).days          # noqa: E731
-    long = lambda r: r[0] and days(r[0], r[1]) >= X.SEC_Q_DAYS[0]                     # noqa: E731
-    rows = sorted((r for r in rows if long(r)), key=lambda r: r[3])
-    first: dict[tuple, float] = {}
+    near = lambda e, t: abs(days(t, e)) <= S.SEC_END_D                                 # noqa: E731
+
+    def kind(r) -> str:
+        n = days(r[0], r[1])
+        return next((k for k, (a, b) in (("q", X.SEC_Q_DAYS), ("9", X.SEC_9M_DAYS), ("y", X.SEC_FY_DAYS)) if a <= n <= b), r[0])
+
+    rows = sorted((r for r in rows if r[0] and days(r[0], r[1]) >= X.SEC_Q_DAYS[0]), key=lambda r: r[3])
+    first: dict[tuple, float] = {}                                                     # 同一段期間第一次寫的（起日差一兩天算同一段）
+    born: dict[str, str] = {}                                                          # 期末日 → 第一次出現的公布日
     for r in rows:
-        first.setdefault((r[0], r[1]), r[2])
-    redo = lambda r: abs(r[2] - first[(r[0], r[1])]) > S.RESTATE_TOL * abs(first[(r[0], r[1])] or 1)      # noqa: E731
+        first.setdefault((kind(r), r[1]), r[2])
+        born.setdefault(r[1], r[3])
+    redo = lambda r: abs(r[2] - first[(kind(r), r[1])]) > S.RESTATE_TOL * abs(first[(kind(r), r[1])] or 1)      # noqa: E731
     out: dict[str, tuple] = {}
     for fd in sorted({r[3] for r in rows}):
-        end = max(r[1] for r in rows if r[3] == fd)
-        ago = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
-        near = lambda e, t: abs(days(t, e)) <= S.SEC_END_D                             # noqa: E731
-        snap = {(r[0], r[1]): r for r in rows if r[3] <= fd and days(r[1], end) <= 800}        # 送出那天為止，同一段期間最新的
-        q = F.sec_quarters({"x": list(snap.values())}).get("x") or {}
-        if end not in q:
-            continue
-        ly = next((v for e, (v, _) in q.items() if near(e, ago)), None)
-        if not any(e == end and days(b, e) <= X.SEC_Q_DAYS[1] for b, e in snap):       # 第四季是減出來的
-            fy = [r for r in snap.values() if near(r[1], ago) and days(r[0], r[1]) >= X.SEC_FY_DAYS[0]]
-            nine = [r for r in snap.values() if fy and r[0] == fy[0][0] and X.SEC_9M_DAYS[0] <= days(r[0], r[1]) <= X.SEC_9M_DAYS[1]]
-            if fy and nine and redo(fy[0]) and not redo(nine[0]):
-                out.pop(end, None)
+        now = [r for r in rows if r[3] == fd]
+        top = max(r[1] for r in now)
+        for end in sorted({r[1] for r in now if born[r[1]] == fd or (r[1] == top and r[4].endswith("/A"))}):
+            ago = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
+            snap = {(kind(r), r[1]): r for r in rows if r[3] <= fd and 0 <= days(r[1], end) <= 800}       # 送出那天為止，同一段期間最新的
+            q = F.sec_quarters({"x": list(snap.values())}).get("x") or {}
+            if end not in q:
                 continue
-        out[end] = (q[end][0], ly)
+            ly = next((v for e, (v, _) in q.items() if near(e, ago)), None)
+            if ("q", end) not in snap:                                                 # 第四季是減出來的
+                fy = next((r for (k, e), r in snap.items() if k == "y" and near(e, ago)), None)
+                nine = next((r for (k, _), r in snap.items() if fy and k == "9" and r[0] == fy[0]), None)
+                if fy and nine and redo(fy) and not redo(nine):
+                    out.pop(end, None)
+                    continue
+            out[end] = (q[end][0], ly)
     return out
 
 
@@ -229,7 +238,7 @@ def sec_need(r: dict, now_et: str) -> bool:
         return False
     if at and (r.get("cik") == 0 or not r.get("sec")):
         return (date.fromisoformat(today) - date.fromisoformat(at)).days >= SEC_NO_DAYS
-    if not r.get("sec"):
+    if not r.get("sec") or "ly" not in r["sec"]:              # 沒有 ly＝舊格式（VER 3 以前），重抓一次
         return True
     done = [k for k, v in (r.get("q") or {}).items() if v.get("rt") and v["rt"] <= now_et]
     if not done:

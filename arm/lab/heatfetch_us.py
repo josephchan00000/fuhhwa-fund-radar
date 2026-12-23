@@ -48,7 +48,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from ..clock import bar_day, today_tw
-from ..yahoobar import fill_last, fill_prev, hole
+from ..yahoobar import fill_last, fill_prev
 from . import heatdata as HD
 from .heatfetch import BROWSER, BLS, DBN, _get, _merge, _post_json, _replace, _twca_ctx, parse_dbnomics
 from .market import log
@@ -97,13 +97,11 @@ def yahoo_us(name: str, sym: str, start: str = "1900-01-01", adj: bool = False) 
     doc = json.loads(_get(url, timeout=60).decode("utf-8"))
     now = time.time()
     res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
-    i = hole(res, now)
-    if i is not None and bar_day(res["meta"])(res["timestamp"][i]).isoformat() not in HD.load(name):
-        try:
-            got = fill_prev(res, sym, now, lambda u: _get(u, timeout=30))
-            log(f"[heat-us] {name} 前一天日線是空值，" + (f"用前收補 {got[0]} {got[1]}" if got else "前收也拿不到"))
-        except Exception as e:                            # noqa: BLE001 —— 補不到就下一班再試
-            log(f"[heat-us] {name} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
+    try:
+        for d, v in fill_prev(res, sym, now, lambda u: _get(u, timeout=30), have=HD.load(name)):
+            log(f"[heat-us] {name} {d} 日線是空值，用隔天的前收補 {v}")
+    except Exception as e:                                # noqa: BLE001 —— 補不到就下一班再試
+        log(f"[heat-us] {name} 日線有空值，前收也抓不到：{type(e).__name__}")
     new = parse_yahoo(doc, now, adj=adj)
     if adj:                                               # 含息還原會改寫整段歷史：整段換
         return _replace(name, "yahoo", new)

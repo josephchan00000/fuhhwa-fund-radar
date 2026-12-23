@@ -14,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +32,7 @@ def _git(*a: str) -> bytes:
 def _load(raw: bytes, path: str):
     try:
         return json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
-    except (OSError, ValueError, EOFError):
+    except (OSError, ValueError, EOFError, zlib.error):
         return None
 
 

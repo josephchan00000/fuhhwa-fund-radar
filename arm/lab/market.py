@@ -895,10 +895,10 @@ def yahoo_hist_from(sym: str, start: str, *, adj: bool = False) -> dict[str, lis
         return {}
     res = fill_last((((doc or {}).get("chart") or {}).get("result") or [None])[0], p2)
     try:
-        if (got := fill_prev(res, sym, p2, get)):
-            log(f"Yahoo {sym} {got[0]} 日線是空值，用前收補 {got[1]}")
+        for d, v in fill_prev(res, sym, p2, get):
+            log(f"Yahoo {sym} {d} 日線是空值，用隔天的前收補 {v}")
     except Exception as e:                                # noqa: BLE001 —— 補不到就下一班再試
-        log(f"Yahoo {sym} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
+        log(f"Yahoo {sym} 日線有空值，前收也抓不到：{type(e).__name__}")
     if not res:
         return {}
     ts = res.get("timestamp") or []

@@ -184,7 +184,7 @@ def rev_sources(raw: dict) -> list[tuple[str, dict, dict | None]]:
     out.append(("ych", q, None))
     r = {e: v / x for e, v in op.items() if (x := _at(q, e))}
     if r and all(abs(x - 1) <= S.OP_TOL for x in r.values()):
-        mid = st.median(r.values())
+        mid = st.median(r.values()) if len(r) >= 3 else 1.0
         out.append(("yts", {e: v for e, v in op.items() if abs(r.get(e, mid) / mid - 1) <= S.OP_Q_TOL}, None))
     return out
 

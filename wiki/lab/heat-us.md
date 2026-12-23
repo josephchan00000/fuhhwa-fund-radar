@@ -41,7 +41,7 @@
 
 ### 資料（`arm/lab/heatfetch_us.py`、`scripts/fetch_heat_us.py`；只在 CI 抓）
 - Yahoo（四個指數、VXN、VIX3M、美元指數、RSP、SPY）、DBnomics 轉載聯準會 H.15／H.4.1／H.6 M2／Z.1、BEA GDP、CFTC（資產管理人 E-mini、槓桿基金 VIX、非商業大型＋E-mini）、費城聯準銀行（製造業指數、ADS）、OECD 領先指標、勞工部初領救濟金、勞工統計局（失業率、CPI、核心 CPI）、密西根大學、聯準會超額債券溢酬、Shiller 資料檔、WSTS、證交所 FMTQIK 1990～1998、主計總處季 GDP。
-- **Yahoo 日線的三個毛病，都在共用的地方擋**（2026-12-24）：①剛收盤那天的收盤常是空值、隔天開盤前都不補 → `arm/yahoobar.py` 的 `fill_last` 用 `meta.regularMarketPrice` 補（九個讀日線的函式共用；新寫的也要過這一關）；隔天開盤後 meta 換成今天的價格 → 同一支的 `fill_prev` 用前收補（還原收盤會算進除息；美股休市日不補）。②盤中那一根不能當收盤（台北 01:23 那班美股在盤中）→ 看 `currentTradingPeriod`，不看台北日期。③偶爾少給最後一天 → 整段換的檔最後一天比原有的早就不換、中間少一天就照比例補（近 250 筆；`heatfetch._replace`、`fill_holes`）。
+- **Yahoo 日線的三個毛病，都在共用的地方擋**（2026-12-24）：①剛收盤那天的收盤常是空值、隔天開盤前都不補 → `arm/yahoobar.py` 的 `fill_last` 用 `meta.regularMarketPrice` 補（九個讀日線的函式共用；新寫的也要過這一關）；之後 meta 換成新的價格 → 同一支的 `fill_prev` 從隔天開始查，用 `chartPreviousClose` 補（近 10 根；還原收盤會算進除息；美股休市日不補）。**只能用在美股**：台灣加權指數查回來是錯的（12/22 官方 38,667.49，Yahoo 給 38,437.4），期貨會拿到當天自己的。②盤中那一根不能當收盤（台北 01:23 那班美股在盤中）→ 看 `currentTradingPeriod`，不看台北日期。③偶爾少給最後一天 → 整段換的檔最後一天比原有的早就不換、中間少一天就照比例補（近 250 筆；`heatfetch._replace`、`fill_holes`）。
 - 每天：afterhours 每班與 `daily_fund.sh` 跑 `fetch_heat_us.py`（timeout 420；已到最近美股收盤日就不再打 Yahoo、週月季資料一天一次、LPPLS 有新週才算）；回補：`.ping/lab` 第一行 `usfill`。daily／afterhours 安裝 numpy xlrd openpyxl（失敗只告警）。
 - U1 探針確認不收：芝加哥聯準銀行兩個指數的檔案停在 2026-04（改用費城聯準銀行 ADS）、FINRA 融資 403（改用 Z.1 家計證券融資）。**2026-11-09 面向盤查又把 NFCI 列進來（規劃時沒先讀這一行），一般下載三輪都停在 2026-04-24；第 4 輪用無頭瀏覽器開現行網頁，找到新資料站 `api.data.chicagofed.org`（一般下載就抓得到），`us_nfci` 接上（到 2026-10-30）。重驗 R11 四個指數照樣沒過（條件 a 看不出）**。VER 6 新來源：勞工統計局非農就業 `us_payems`（和 `us_bls` 同一個請求）、AAII 散戶調查 `us_aaii`（xls，1987 起每週）、`us_nfci`、`us_qqq`／`us_qqew`。
 

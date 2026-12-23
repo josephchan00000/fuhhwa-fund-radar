@@ -358,10 +358,10 @@ def fetch_since(sym: str, start: str, now: float | None = None, timeout: int = 6
     for k in range(3):
         try:
             doc = json.loads(_get(url, timeout=timeout).decode("utf-8"))
-            try:                                             # 隔天已經開盤、前一天還是空值：用前收補（50 日線的檢查才不會跳過那一天）
+            try:                                             # 前幾天的收盤是空值：用隔天的前收補（50 日線的檢查才不會跳過那一天）
                 fill_prev((((doc or {}).get("chart") or {}).get("result") or [None])[0], sym, p2, lambda u: _get(u, timeout=timeout))
             except Exception as e:                           # noqa: BLE001
-                _log(f"{sym} 前一天日線是空值，前收也抓不到：{type(e).__name__}")
+                _log(f"{sym} 日線有空值，前收也抓不到：{type(e).__name__}")
             s = parse_chart(doc)
             return sym, (s if s is not None else {"d": []}), "ok"
         except Exception as e:                                # noqa: BLE001

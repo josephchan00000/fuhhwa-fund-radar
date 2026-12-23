@@ -76,6 +76,24 @@ def test_bad_operating_revenue_quarter_is_not_used():
     assert "2026-06-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
 
 
+def test_own_filing_edge_cases():
+    """第二輪審查：別份財報只寫到去年那一欄，不能把那一季蓋成重編過的；同一天補送兩季兩季都要有；起日差一天、又重編過，去年同季拿新的；更正版照更正的。"""
+    q = lambda a, z, v, f, form="10-Q": [a, z, v, f, form]      # noqa: E731
+    base = [q("2024-07-01", "2024-09-30", 80, "2024-10-30"), q("2025-07-01", "2025-09-30", 100, "2025-10-30")]
+    assert D._own([*base, q("2025-07-01", "2025-09-30", 70, "2026-10-30")])["2025-09-30"] == (100, 80)
+    assert D._own([*base, q("2025-07-01", "2025-09-30", 101, "2025-12-01", "10-Q/A")])["2025-09-30"] == (101, 80)
+    two = D._own([q("2026-01-01", "2026-03-31", 10, "2026-08-01"), q("2026-04-01", "2026-06-30", 12, "2026-08-01")])
+    assert two == {"2026-03-31": (10, None), "2026-06-30": (12, None)}
+    x = D._own([*base, q("2025-06-30", "2025-09-30", 64, "2026-10-30"), q("2026-07-01", "2026-09-30", 105, "2026-10-30")])
+    assert x["2026-09-30"] == (105, 64)
+
+
+def test_two_quarters_are_compared_with_the_analyst_number_directly():
+    q = {"2026-06-30": {"rt": "2026-07-28T16:05", "rev": 100}, "2026-09-30": {"rt": "2026-10-28T16:05", "rev": 100}}
+    ts = {"2025-09-30": {"op": 90}, "2026-06-30": {"op": 100}, "2026-09-30": {"op": 109.9}}
+    assert "2026-09-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
+
+
 def test_renamed_revenue_tag_is_checked_against_the_new_one():
     """Alphabet 2025 第二季起營收改用 Revenues：舊名稱那幾季比 Yahoo 的資料早，用新名稱寫的去年同季對得上就能用；只有一部分的還是不用。"""
     X, R = "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"
@@ -184,6 +202,7 @@ def test_sec_latest_numbers_and_need():
     assert not D.sec_need({"q": q, "sec": x, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")       # 最新那一季有了
     old = {"rev": {}, "ni": {"2026-06-30": 1}}
     assert D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-29"}, "2026-10-30T09:00")   # 新的一季還沒有：每天看
+    assert D.sec_need({"q": q, "sec": {"rev": {}, "ni": x["ni"]}, "cik": 7, "sec_at": "2026-10-30"}, "2026-12-01T09:00")   # 舊格式（沒有 ly）：重抓
     assert not D.sec_need({"q": q, "sec": old, "cik": 7, "sec_at": "2026-10-30"}, "2026-10-30T20:00")   # 今天看過了
     assert not D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-28"}, "2026-10-30T09:00")            # 查不到編號：隔 7 天再看
     assert D.sec_need({"q": q, "cik": 0, "sec_at": "2026-10-20"}, "2026-10-30T09:00")
@@ -291,7 +310,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 5
+    assert S.VER == 6
 
 
 def _usdoc():
