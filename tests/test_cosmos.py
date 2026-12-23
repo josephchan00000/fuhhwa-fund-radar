@@ -55,7 +55,7 @@ def test_trend_direct(world):
                 t[a] = 0.0
                 continue
             x = A[a]["ex"][:k + 1]
-            sc = sum(np.prod(1 + x[-L:]) > 1 for L in S.LOOKS) / len(S.LOOKS)
+            sc = S.BASE + (1 - S.BASE) * sum(np.prod(1 + x[-L:]) > 1 for L in S.LOOKS) / len(S.LOOKS)
             z = x[1:][::-1][:3000]
             q = (1 - 1 / (1 + S.VOL_COM)) ** np.arange(len(z))
             m = (q * z).sum() / q.sum()
@@ -120,3 +120,12 @@ def test_caps(world):
     _, _, _, wt, wp = world
     assert wt.max() <= S.CAP_ONE + 1e-9 and wp.sum(1).max() <= S.CAP_PULL + 0.35   # 休市錯開的幾天可能多一點
     assert (wt >= 0).all() and (wp >= 0).all()
+
+
+def test_foreign_pull_same_rule(world):
+    """別的國家用的拉回規則和總經策略頁同一套：拿 S&P 500 跑兩種寫法，1990 年以後的部位要一樣。"""
+    _, A, _, _, _ = world
+    X = A["spx"]["X"]
+    a, b = C.pull_state("spx", X), C.pull_state("spx0", X)
+    k = bisect.bisect_left(X["cal"], "1990-03-01")
+    assert np.array_equal(a[k:], b[k:]) and a[k:].sum() > 500
