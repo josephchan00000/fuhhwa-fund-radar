@@ -70,8 +70,20 @@ def test_bad_operating_revenue_quarter_is_not_used():
     q.pop("2025-12-31")
     q["2025-12-31"] = {"rt": "2026-01-14T06:45"}                                                      # 分析師口徑沒有去年那一季的營收
     assert E.pair({"q": q, "ts": ts}, "2026-12-31", "rev")[2] == "yts"                                # 沒得對：只能用
+    low = {k: {"op": round(v * (0.94 if k == "2026-12-31" else 0.97))} for k, v in e.items()}             # 一直少 3%、這一季少 6%：算法不同，不是壞掉
+    assert "2026-12-31" in E.rev_sources({"q": q, "ts": low})[-1][1]
     ts["2026-06-30"]["op"] = 25800                                                                    # 差 7.5%：只丟那一季
     assert "2026-06-30" not in E.rev_sources({"q": q, "ts": ts})[-1][1]
+
+
+def test_renamed_revenue_tag_is_checked_against_the_new_one():
+    """Alphabet 2025 第二季起營收改用 Revenues：舊名稱那幾季比 Yahoo 的資料早，用新名稱寫的去年同季對得上就能用；只有一部分的還是不用。"""
+    X, R = "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"
+    raw = lambda v: {"q": {"2026-06-30": {"rt": "2026-07-28T16:05", "rev": 119796}},      # noqa: E731
+                     "sec": {"rev": {X: {"2024-06-30": v, "2025-03-31": 90234}, R: {"2025-06-30": 96428, "2026-06-30": 119796}},
+                             "ly": {X: {"2025-03-31": 80539}, R: {"2025-06-30": 84742, "2026-06-30": 96428}}}}
+    assert E.pair(raw(84742), "2025-03-31", "rev") == (90234, 80539, "sec")
+    assert E.pair(raw(60000), "2025-03-31", "rev")[1] is None
 
 
 def test_each_quarter_uses_its_own_filing():
@@ -279,7 +291,7 @@ def test_summary_counts():
     assert s["in"] == 2 and s["eps"]["hi"] == 1 and s["eps"]["mix"] == 1 and s["rev"]["lo"] == 1 and s["rev"]["nosnap"] == 1
     assert s["g"] == {"up": 1, "flat": 0, "dn": 1, "na": 0} and s["rx"] == {"up": 1, "dn": 1, "n": 2, "med": -1.0}
     assert s["upcoming"] == [["2026-11-25", "C", False]]
-    assert S.VER == 4
+    assert S.VER == 5
 
 
 def _usdoc():

@@ -23,6 +23,11 @@ VER 4（2026-12-24，獨立審查用 VER 3 的試跑資料找到兩種會算錯�
 ② Yahoo 的營業收入排在分析師口徑前面，個別一季會是壞的：美國銀行 2025 第四季 312 億（正確 284 億，差 9.9%，剛好過 10%），一月中換季、
 10-K 還沒送的時候會把年增算少 10 個百分點。→ 營業收入排到最後，而且單一季和分析師口徑差超過 OP_Q_TOL 的那一季不用。
 
+VER 5（2026-12-24，看過 VER 4 的試跑才改，一樣還沒上線，照實寫）：VER 4 兩條寫得太嚴，丟掉了對的數字——
+① 公司換過項目名稱的（Alphabet 2025 第二季起改用 Revenues、AVAV、LITE），舊名稱那幾季比 Yahoo 的資料早、沒有一季可以對，整個不用，8 季走勢少兩三季。
+→ 也可以和「已經確定能用的證監會項目」對（含它寫的去年同季），對得上就能用。
+② 營業收入的算法一直和分析師差一點的公司（LADR 平常少 2.6%，這一季少 5.8%）被當成壞掉的一季。→ 單一季改和這家公司自己平常的比例（中位數）比。
+
 1. 清單＝三個來源的美股聯集，每家記「誰持有」：
    (a) 復華基金月報前十大（data/funds/*.json 的 top_holdings），名稱經 config/holding_profiles.json 對到國別「美國」且有代號的；
    (b) 復華自家 ETF（arm/etfwatch.WATCHLIST 名稱有「復華」的）持股代號以「 US」結尾的（data/etf_holdings.json）；
@@ -45,10 +50,10 @@ VER 4（2026-12-24，獨立審查用 VER 3 的試跑資料找到兩種會算錯�
    |實際 ÷ 預估 − 1| ≤ REV_FLAT%＝差不多。
 6. 比去年同季：營收、淨利（同台股 VER 2，用淨利不用每股盈餘）。這一季和去年同季一定用同一個來源（VER 2），依序：
    (a) 證監會季報——營收依 SEC_REV 的項目順序，取第一個兩邊都有、而且不是「只有一部分收入」的項目。只有一部分＝有分析師口徑或總營收可以對的
-       那幾季裡，任何一季比 Yahoo 的每一種口徑都少 SEC_TOL 以上（VER 3）；沒有任何一季可以對的不用（VER 4）。
+       那幾季裡，任何一季比 Yahoo 的每一種口徑都少 SEC_TOL 以上（VER 3）；沒有任何一季可以對的，和已經能用的證監會項目對（含去年同季），還是沒得對的不用（VER 4、5）。
        兩個數字都用那一季自己的財報送出時的版本（VER 4）；第四季＝全年 − 前三季，全年的去年數字重編過（差 RESTATE_TOL 以上）、前三季卻沒重編的，那一季不算；
    (b) Yahoo 財報口徑的總營收；(c) Yahoo 分析師口徑（近幾季，累積滿一年才會有）；
-   (d) Yahoo 財報口徑的營業收入：和分析師口徑至少有一季可以對、而且可以對的每一季都差在 OP_TOL 以內才用，單一季差超過 OP_Q_TOL 的那一季不用（VER 4）。
+   (d) Yahoo 財報口徑的營業收入：和分析師口徑至少有一季可以對、而且可以對的每一季都差在 OP_TOL 以內才用，單一季的比例和這家公司各季的中位數差超過 OP_Q_TOL 的那一季不用（VER 4、5）。
    四個都湊不齊＝不算、不寫百分比。
    頁面寫的營收、淨利就是算年增用的那一個；第 5 點對預估照舊用分析師口徑，兩個口徑差 SEC_TOL 以上時另外寫出來。營收任一邊 ≤ 0 不算年增（VER 3）。去年同季的淨利 ≤ 0 或今年 ≤ 0 時不算百分比，寫「轉盈」「轉虧」「虧損」。
    成長／差不多／衰退＝淨利年增 > +FLAT%／之間／< −FLAT%。
@@ -67,7 +72,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-VER = 4
+VER = 5
 SPEC_DATE = "2026-12-24"
 
 QMAP_DAYS = 45        # 期末日往前幾天決定歸哪一個日曆季
@@ -82,7 +87,7 @@ PX1M = 21
 OPEN, CLOSE = "09:30", "16:00"
 SEC_TOL = 0.02        # 證監會的營收項目比 Yahoo 的每一種口徑都少超過 2%＝只是一部分收入，不用（VER 3）
 OP_TOL = 0.10         # Yahoo 的營業收入和分析師口徑同一季差超過 10%＝那家公司的營業收入不是總營收，不用（VER 3）
-OP_Q_TOL = 0.05       # 單一季差超過 5%＝那一季的數字是壞的，不用（VER 4）
+OP_Q_TOL = 0.05       # 單一季和分析師口徑的比例，離這家公司各季的中位數超過 5%＝那一季的數字是壞的，不用（VER 4、5）
 RESTATE_TOL = 0.005   # 同一段期間的數字和第一次寫的差超過 0.5%＝重編過（VER 4）
 SEC_REV = ("Revenues", "RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerExcludingAssessedTax",
            "RevenueFromContractWithCustomerIncludingAssessedTax", "RevenuesNetOfInterestExpense", "InterestIncomeExpenseNet")

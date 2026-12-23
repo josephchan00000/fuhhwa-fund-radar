@@ -164,24 +164,28 @@ def rev_sources(raw: dict) -> list[tuple[str, dict, dict | None]]:
     q, ts, sec = _main_q(raw, "rev"), raw.get("ts") or {}, raw.get("sec") or {}
     tot, op = ({k: v[x] for k, v in ts.items() if v.get(x) is not None} for x in ("rev", "op"))
 
-    def whole(d: dict) -> bool:
-        """不是只有一部分收入：有分析師口徑或總營收可以對的那幾季（至少一季），沒有一季比每一種口徑都少 SEC_TOL 以上。"""
+    def whole(d: dict, *refs: dict) -> bool | None:
+        """不是只有一部分收入：可以對的那幾季沒有一季比每一種口徑都少 SEC_TOL 以上；沒有任何一季可以對＝None。"""
         n = 0
         for e, v in d.items():
-            main = [x for x in (_at(q, e), _at(tot, e)) if x is not None and x > 0]
+            main = [x for r in refs if (x := _at(r, e)) is not None and x > 0]
             n += bool(main)
             if main and v < min([*main, *(x for x in (_at(op, e),) if x is not None and x > 0)]) * (1 - S.SEC_TOL):
                 return False
-        return n > 0
+        return True if n else None
 
     rev, ly = sec.get("rev") or {}, sec.get("ly") or {}
-    out = [("sec", rev[t], ly.get(t) or {}) for t in S.SEC_REV if rev.get(t) and whole(rev[t])]
+    tags = [t for t in S.SEC_REV if rev.get(t)]
+    ok = {t: whole(rev[t], q, tot) for t in tags}
+    known = [d for t in tags if ok[t] for d in (rev[t], {_ago(e): v for e, v in (ly.get(t) or {}).items()})]
+    out = [("sec", rev[t], ly.get(t) or {}) for t in tags if (whole(rev[t], *known) if ok[t] is None else ok[t])]
     if tot:
         out.append(("yts", tot, None))
     out.append(("ych", q, None))
-    off = {e: abs(v / x - 1) for e, v in op.items() if (x := _at(q, e))}
-    if off and max(off.values()) <= S.OP_TOL:
-        out.append(("yts", {e: v for e, v in op.items() if off.get(e, 0) <= S.OP_Q_TOL}, None))
+    r = {e: v / x for e, v in op.items() if (x := _at(q, e))}
+    if r and all(abs(x - 1) <= S.OP_TOL for x in r.values()):
+        mid = st.median(r.values())
+        out.append(("yts", {e: v for e, v in op.items() if abs(r.get(e, mid) / mid - 1) <= S.OP_Q_TOL}, None))
     return out
 
 

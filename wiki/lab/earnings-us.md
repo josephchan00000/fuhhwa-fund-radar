@@ -9,7 +9,7 @@
 使用者 2026-11-20「好 繼續」＝做第 4 段美股（台股見 [台股財報季](earnings-tw.md)）。
 - 清單（`earnus.members`）：復華基金前十大裡國別「美國」、有代號的（`config/holding_profiles.json`）＋自家 ETF 持股代號以「 US」結尾的（00409A…）＋美股強勢品質股（`fund_intro.qm_codes`）。ETF 排除（名稱或簡介第一句有 ETF，`earnus._is_etf`）；GOOG 併成 GOOGL（`ernusspec.ALIAS`，同一檔基金兩種股別比重相加）。2026-11-20 是 70 家。
 - 資料：`afterhours_refresh.yml` 每一班叫 `scripts/fetch_earn_us.py`（`earnusdata.update`，同一個美股收盤只抓一次，`uscard.last_close`）。一家三個請求：Yahoo quoteSummary（`earnings` 的 earningsChart＝近 4 季實際 EPS、當時預估、期末日、公布時間；financialsChart＝營收、淨利；`earningsTrend` 0q＝目前這一季的預估；`calendarEvents`＝下次財報日；`incomeStatementHistoryQuarterly` 只拿營收，其他欄位 Yahoo 給 0）、Yahoo 季資料（fundamentals-timeseries：更早幾季的營收、淨利，最新一季常晚幾天；總營收 `quarterlyTotalRevenue`、營業收入 `quarterlyOperatingRevenue` 分開存）、Yahoo 日線（近 150 天）。那斯達克財報行事曆只抓清單內公司公布的那幾天（`nq_need`）。全部落在 `data/lab/earn_us_raw.json`（一家一行）。
-- **比去年同季兩邊一定同一個來源**（規格 VER 4，2026-12-24；`earnus.pair`、`rev_sources`）：依序用 ①證監會季報（`secfin.fetch_facts`，每一季用那一季自己的財報寫的兩個數字，不拿後來重編過的混著比；新的一季公布後每天看一次、抓到為止，聯絡信箱只從 secret 讀）②Yahoo 總營收③分析師口徑④Yahoo 營業收入（要和分析師口徑差 10% 以內，單一季差 5% 以上那一季不用）；營收 ≤ 0 不算；兩季湊不齊同一個來源就不寫年增。分析師口徑和財報差超過 2% 的，卡片另外寫一行「分析師看的營收口徑不同」。對預估照舊用分析師口徑。
+- **比去年同季兩邊一定同一個來源**（規格 VER 5，2026-12-24；`earnus.pair`、`rev_sources`）：依序用 ①證監會季報（`secfin.fetch_facts`，每一季用那一季自己的財報寫的兩個數字，不拿後來重編過的混著比；新的一季公布後每天看一次、抓到為止，聯絡信箱只從 secret 讀）②Yahoo 總營收③分析師口徑④Yahoo 營業收入（要和分析師口徑差 10% 以內，單一季的比例離這家公司平常差 5% 以上那一季不用）；營收 ≤ 0 不算；兩季湊不齊同一個來源就不寫年增。分析師口徑和財報差超過 2% 的，卡片另外寫一行「分析師看的營收口徑不同」。對預估照舊用分析師口徑。
 - 公布前最後一版營收預估（`earnusdata.snapshot`）：每天記目前這一季的預估，那一季公布時間過了就不再改。2026-11-20 才開始記，所以 2026 第三季全部「沒有公布前的營收預估紀錄」，第四季起才有。
 - 計算（`earnus.build`，`scripts/gen_fund_dashboard.py` 建選擇權頁之前叫 `earnus.write` → `data/lab/earn_us.json`）：季的歸屬＝期末日往前 45 天的日曆季（`earnus.cq`：10/31 結帳算第三季）；這一季＝今天往前 15 天之前最近的季底（`earnus.season`）。EPS：Yahoo 與那斯達克各自判高於／差不多／低於（差 ≤ 預估 2%，至少 1 美分），一樣才標，不一樣寫「兩家不一致」與兩邊數字。財報後股價（`earnus.react`）：盤前公布＝前一天收盤 → 當天收盤，盤後＝當天 → 隔天，盤中或沒時間＝前一天 → 隔天。獲利＝淨利；轉盈算成長、轉虧算衰退、兩年都虧不算（`earnus.growth`）。
 - 頁面（`earnpage.block(台股, 美股)`）：最上面「台股｜美股」切換（`.ern-mkt`，記在瀏覽器 `ernMk`）；兩個市場各一塊 `.ern-pane`，控制項用 class 找（`.ern-grp`、`.ern-q`、`.ern-n`、`.ern-fs`；美股的 id 加 `-us`，不重複）。美股分組＝誰持有最多／公布日（新到舊，`data-s` 排序鍵，還沒公布排最後）；篩選＝EPS 高於／低於、兩家不一致、比去年好／差、財報後上漲／下跌、還沒公布、我的清單。沒有美股資料時只顯示台股、沒有切換。
@@ -33,5 +33,5 @@
 
 ## 歷史
 
-- 2026-12-24 規格 VER 2～VER 4（看過前一版的錯才改，照實寫在規格裡）：年增兩邊同一個來源、加證監會季報；Yahoo 的營業收入什麼時候能用；重編過的季不和沒重編的混著比。真資料核對：79 家都有營收與獲利年增（原本 21 家沒有營收年增、11 家算錯）。
+- 2026-12-24 規格 VER 2～VER 5（看過前一版的錯才改，照實寫在規格裡）：年增兩邊同一個來源、加證監會季報；Yahoo 的營業收入什麼時候能用；重編過的季不和沒重編的混著比。真資料核對：79 家都有營收與獲利年增（原本 21 家沒有營收年增、11 家算錯）。
 - 2026-11-20 規格 VER 1（`5f1f6d77`，算之前寫定）；資料探針同日在 CI 跑過（NVDA、MSFT、CROX、MANH）。
