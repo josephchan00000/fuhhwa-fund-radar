@@ -1262,7 +1262,7 @@ def board_html(B: dict) -> str:
         rs = [r for r in rows if r["st"] == s]
         body.append(f'<tr class="g" data-st="{s}"><td colspan="6"><span class="bpill b{s}">{BD.ST_NAMES[s]}</span>{_e(BD.ST_NOTE[s])}</td></tr>')
         if not rs:
-            body.append(f'<tr class="bnone" data-st="{s}"><td colspan="6">{"目前沒有；第一批在每週日新找之後出現" if s == "cand" else "目前沒有"}</td></tr>')
+            body.append(f'<tr class="bnone" data-st="{s}"><td colspan="6">{"目前沒有；第一批在每週一新找之後出現" if s == "cand" else "目前沒有"}</td></tr>')
             continue
         for r in rs:
             nm = (f'<a href="{_e(r["href"])}">{_e(r["name"])}</a>' if r.get("href") else

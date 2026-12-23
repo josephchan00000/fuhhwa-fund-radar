@@ -111,7 +111,7 @@ TRIAL_CHECK = 63
 # ── 週報與合併 ───────────────────────────────────────────────────────────────
 MAX_NEW = 2                              # 一次（一週）最多幾條新的
 MAX_OPEN = 10                            # 還沒決定的最多幾條
-WEEKLY_HM = "19:00"                      # 每週日台北（strategy_cands.yml 的排程；Routine 是 20:00）
+WEEKLY_HM = "19:00"                      # 每週日台北（strategy_cands.yml 的排程；找新策略的 Routine 是週一 09:47）
 ROUTINE_HM = "20:00"
 SPEC_FILE = "config/strategy_candidates.json"
 PROG_DIR = "arm/lab/cands"

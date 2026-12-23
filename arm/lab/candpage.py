@@ -283,12 +283,12 @@ def research_body(B: dict | None = None) -> str:
                     f'<td>{_e(CS.MK_NAMES.get(it["mk"], it["mk"]))}</td><td>{_e(verdict(x) if it.get("need") is None else "需要資料")}</td>'
                     f'<td>{_e(pl.replace("放進計畫：", "").replace("放進", "") or "—")}</td><td>{_e(state)}</td></tr>')
     open_n = len(CR.open_ids({"items": items}, B["dec"]))
-    intro = (f'<p class="rnote">每週日晚上從論文、量化部落格、投信券商報告找新策略（每週最多 {CS.MAX_NEW} 條），先寫規則與程式'
+    intro = (f'<p class="rnote">每週一早上從論文、量化部落格、投信券商報告找新策略（每週最多 {CS.MAX_NEW} 條），先寫規則與程式'
              f'（寫定之後不能改）再回測；判定和頁面上同一類的策略一樣（指數型＝總經策略、台股個股＝報酬型態、美股個股＝贏 S&amp;P 500 含息），'
-             f'另外試算放進交易計畫會不會比較好。用到未來資料的程式會被兩道檢查抓出來、不判定。你在對話回「試用／納入／不納入」，'
+             f'另外試算放進交易計畫會不會比較好（台股兩邊都用新飆股原本那一次回測，那次比較好看，所以只看差多少）。用到未來資料的程式會被兩道檢查抓出來、不判定。你在對話回「試用／納入／不納入」，'
              f'決定記在 config/strategy_board.json。還沒決定的現在 {open_n} 條（到 {CS.MAX_OPEN} 條週報先停）。</p>')
     if not items:
-        return intro + '<p class="cdn">目前沒有候選；第一批在每週日新找之後出現。</p>'
+        return intro + '<p class="cdn">目前沒有候選；第一批在每週一新找之後出現。</p>'
     tbl = ('<div class="cdtw"><table class="cdt"><thead><tr><th>編號</th><th>名稱</th><th>市場</th><th>過去成績</th><th>放進計畫</th><th>狀態</th></tr></thead>'
            f'<tbody>{"".join(rows)}</tbody></table></div>')
     cards = "".join(card(it, B["res"].get(it["id"]), B["dec"].get(it["id"]), B["live"].get(it["id"])) for it in items)

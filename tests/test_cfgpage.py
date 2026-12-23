@@ -378,7 +378,7 @@ def test_board_html_groups_and_filters():
     h = CF.board_html(B)
     assert f'<table class="btbl" data-n="{BD.OBS_SHOW}">' in h and 'data-bx="obs"' in h   # 觀察中先列 8 條：依篩選在瀏覽器算
     assert h.count('<tr class="br" data-st="obs" data-mk="tw">') == BD.OBS_SHOW + 2
-    assert "目前沒有；第一批在每週日新找之後出現" in h                                  # 候選分組先空著
+    assert "目前沒有；第一批在每週一新找之後出現" in h                                  # 候選分組先空著
     assert '<td class="bw" colspan="4">原因一句</td>' in h                           # 淘汰一列一句原因
     assert '<a data-go="tw">兩成長抱＋警訊（台股）</a>' in h
     assert '<a data-bst="out">淘汰 1</a>' in h and '<a data-bst="use" class=on>使用中 1</a>' in h   # 淘汰預設收起
