@@ -8,7 +8,7 @@
 2026-06 以後的由每天的班次抓（collect.update_units、update_stkdiv），這裡只補以前的固定歷史，做完就不用再跑；
 可以重跑：有的跳過，沒抓完的下次接著抓（none＝問了三次都沒有明細的）。
 
-  python3 scripts/backfill_units.py [--budget-min 300] [--only units|detail|mops]
+  python3 scripts/backfill_units.py [--budget-min 300] [--only units|detail|mops|days]
 """
 from __future__ import annotations
 
@@ -76,6 +76,34 @@ def mops() -> None:
             store.write("divann", str(y), {"rows": sorted(got["sii"] + got["otc"], key=str)})
 
 
+OFFDAYS = ("2013-02-23", "2013-09-14", "2014-12-27", "2016-01-30", "2016-06-04", "2016-09-10", "2017-02-18", "2017-06-03", "2017-09-30", "2018-03-31",
+           "2018-12-22", "2019-09-09", "2021-04-06", "2025-08-01")          # 有開盤、Yahoo 整天沒有的（多半是補班的星期六）
+HOLES = ("2026-07-29", "2026-07-30", "2026-07-31")                          # data/lab/mkt 缺上市行情的（被擋，後來超過每天補洞的 10 天）
+
+
+def days() -> None:
+    """Yahoo 整天沒有的交易日 → data/lab/offday/{日}.json.gz（官方全市場行情）；data/lab/mkt 缺的上市行情補進去。"""
+    for d in OFFDAYS + HOLES:
+        kind = "mkt" if d in HOLES else "offday"
+        doc = store.read(kind, d) or {}
+        for part in ("q_tw",) if d in HOLES else ("q_tw", "q_tp"):
+            for n in range(3):
+                if doc.get(part):
+                    break
+                data, st, extra = market.fetch_part(part, d)
+                time.sleep(4)
+                if data:
+                    doc[part] = data
+                    if extra and d in HOLES:
+                        doc.setdefault("idx", {}).update(extra)
+                else:
+                    print(f"  ✗ {d} {part} 第 {n + 1} 次 {st}", flush=True)
+                    time.sleep(COOL * (n + 1))
+        print(f"[補日] {d}：" + "、".join(f"{k} {len(v)}" for k, v in doc.items() if k[:2] == "q_"), flush=True)
+        if doc:
+            store.write(kind, d, doc)
+
+
 def detail(end: float) -> None:
     doc = store.read_json("stkdiv_hist.json", {}) or {}
     rows, none = [list(r) for r in doc.get("rows") or []], [list(r) for r in doc.get("none") or []]
@@ -109,11 +137,13 @@ def detail(end: float) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--budget-min", type=int, default=300)
-    ap.add_argument("--only", choices=("units", "detail", "mops"))
+    ap.add_argument("--only", choices=("units", "detail", "mops", "days"))
     o = ap.parse_args()
     t0 = time.time()
-    if o.only == "mops":
+    if o.only in (None, "mops"):
         mops()
+    if o.only in (None, "days"):
+        days()
     if o.only in (None, "units"):
         units()
     if o.only in (None, "detail"):
