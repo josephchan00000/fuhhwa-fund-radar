@@ -272,11 +272,18 @@ def update_gics(fetch=None, path: Path | None = None, today: str | None = None) 
     return st
 
 
-def codes_for(L: dict) -> list[str]:
-    """這一批：配置頁美股會出現的（fund_intro.qm_codes）＋名單前 LIST_N 名。"""
+def codes_for(L: dict, held: list[str] | None = None) -> list[str]:
+    """這一批：配置頁美股會出現的（fund_intro.qm_codes）＋名單前 LIST_N 名＋基金與 ETF 拿著的（uscard.held_codes；2026-12-24 起）。"""
     a, _ = FI.qm_codes(L)
     b = [str(x.get("c") or "") for x in ((L or {}).get("now") or {}).get("list") or []][:LIST_N]
-    return list(dict.fromkeys(c for c in a + b if c))
+    if held is None:
+        try:
+            from . import uscard as UC
+            held = UC.held_codes(a)
+        except Exception as e:                               # noqa: BLE001 —— 持股讀不到只少這一批
+            print(f"[美股季報] 基金與 ETF 持有的名單讀不到：{type(e).__name__}: {e}")
+            held = []
+    return list(dict.fromkeys(c for c in a + b + held if c))
 
 
 def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
@@ -306,10 +313,11 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
         scr = {}
     G = load_gics()
     gics = G.get("s") or {}
-    subs = {gics[c][2] for c in codes_for(L) if c in gics}
+    codes = codes_for(L)
+    subs = {gics[c][2] for c in codes if c in gics}
     scr, day = fresh_caps(scr, (UD.load_meta() or {}).get("screen"), [k for k, v in gics.items() if v[2] in subs], px_of)
     out = {}
-    for c in codes_for(L):
+    for c in codes:
         x = sec_of(c)
         if x:
             x = dict(x)
@@ -326,7 +334,7 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     if miss:
         names.update(UD.names_for(miss, old=(load() or {}).get("names") or {}, fetch=name_fetch))
     return {"ver": VER, "made": made, "sec": (SF.load_meta() or {}).get("asof"), "scr": day,
-            "gics": G.get("d"), "codes": codes_for(L), "names": names, "s": out}
+            "gics": G.get("d"), "codes": codes, "names": names, "s": out}
 
 
 def load(path: Path | None = None) -> dict:
