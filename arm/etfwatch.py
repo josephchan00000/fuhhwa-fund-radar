@@ -27,6 +27,7 @@
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -860,8 +861,9 @@ def _anchor_series(series: dict[str, float], anchor: dict | None) -> dict[str, f
     修法＝以官方當日表（與 close_px 同一個數字、同一天）為準：
       · 序列日期晚於官方日 → 丟掉（盤中 partial bar 或假 bar）；
       · 官方日已在序列 → 以官方收盤覆蓋（同日不同值時官方為準）；
-      · 序列只落後「一個交易日」→ 補上官方這一點（中間沒有缺日，前收仍是真的前一交易日）；
-      · 落後更多 → 不補（中間缺日會讓當日漲跌與基準失真），維持序列原樣、由上層揭露。
+      · 序列只落後「一個交易日」（證交所休市表）→ 補上官方這一點（中間沒有缺日，前收仍是真的前一交易日）；
+      · 落後更多 → 不補（中間缺日會讓當日漲跌與基準失真），維持序列原樣、由上層揭露。中間缺的日子先由
+        _fill_official 用官方每日行情補過了，走到這裡還缺＝官方那份也沒有。
     口徑：Yahoo 取原始收盤（quote.close），與官方收盤同為市價，可直接拼接；除息另由
     _DIV_EVENTS 加回，不受影響。anchor 缺值（容器 proxy 擋 twse/tpex）→ 原樣回傳（fail-open）。"""
     ad, ac = (anchor or {}).get("date"), (anchor or {}).get("close")
@@ -879,10 +881,40 @@ def _anchor_series(series: dict[str, float], anchor: dict | None) -> dict[str, f
     if last == ad:
         out[ad] = float(ac)
         return out
-    gap = [a_d - timedelta(days=i) for i in range(1, (a_d - date.fromisoformat(last)).days)]
-    if any(g.weekday() < 5 for g in gap):                 # 中間還有平日沒資料 → 不硬接
+    if _prev_td(ad) != last:                              # 中間還有交易日沒資料 → 不硬接
         return out
     out[ad] = float(ac)
+    return out
+
+
+@functools.lru_cache(maxsize=64)
+def _official_closes(iso: str) -> dict[str, float]:
+    """那一天證交所、櫃買全部股票與 ETF 的收盤（籌碼雷達每天存的官方行情 data/lab/mkt）；沒有那一天＝空的。"""
+    from .lab import store
+    doc = store.read("mkt", iso) or {}
+    return {c: q[3] for k in ("q_tw", "q_tp") for c, q in (doc.get(k) or {}).items() if len(q) > 3 and q[3]}
+
+
+def _fill_official(code: str, series: dict[str, float], upto: str | None) -> dict[str, float]:
+    """序列少掉的交易日用官方每日行情補（最近 45 天、到收盤價那天為止）。
+
+    2026-12-23：Yahoo 少了 12/21 → 錨定不敢接 12/22，47 檔裡 45 檔的週／月報酬停在 12/18，表上卻寫基準 12/22
+    （0050 一週 +4.47%，實際 +6.41%；3 檔正負相反）。分割過的 ETF，Yahoo 會把分割前的價格換算過、官方沒有：
+    前後最近一天兩邊的收盤要一樣才補。"""
+    if not series or not upto:
+        return series
+    from . import dayquotes
+    out, end = dict(series), date.fromisoformat(upto[:10])
+    have = sorted(series)
+    d = max(end - timedelta(days=45), date.fromisoformat(have[0]))
+    while (d := d + timedelta(days=1)) < end:
+        iso = d.isoformat()
+        if iso in series or not dayquotes.is_trading_day(d):
+            continue
+        near = [*[x for x in have if x < iso][-1:], *[x for x in have if x > iso][:1]]
+        c = _official_closes(iso).get(code)
+        if c and all((o := _official_closes(x).get(code)) and abs(o / series[x] - 1) < 0.005 for x in near):
+            out[iso] = float(c)
     return out
 
 
@@ -904,6 +936,7 @@ def _fetch_returns(code: str, today: date | None = None, anchor: dict | None = N
                        ("finmind", lambda: _finmind_series(code, today)),
                        ("twse", lambda: _twse_series(code, today))):
         series = _sane_series(fetch(), today, code)   # 先濾掉不可能的日期（未來／週末）
+        series = _fill_official(code, series, (anchor or {}).get("date"))      # 少掉的交易日用官方行情補
         series = _anchor_series(series, anchor)       # 對齊官方當日收盤（與 close_px 同日）
         n = len(series)
         if n < 5 or _is_degenerate(series, relax=relax):  # 太短或髒（重複值）→ 換下一來源

@@ -23,11 +23,20 @@ def test_merge_new_overwrites_same_date_and_none_never_written():
 
 
 def test_merge_trims_to_keep():
-    old = {f"2026-01-{i:02d}": float(i) for i in range(1, 29)}
-    new = {f"2026-02-{i:02d}": float(i) for i in range(1, 29)}
+    old = {f"2026-{m:02d}-{i:02d}": float(i) for m in (1, 2) for i in range(1, 29)}
+    new = {f"2026-03-{i:02d}": float(i) for i in range(1, 29)}
     out = mc._merge(old, new)
     assert len(out) == mc._KEEP
-    assert max(out) == "2026-02-28"          # 留最近、汰最舊
+    assert max(out) == "2026-03-27"          # 留最近、汰最舊；3/28 是週六，不收
+
+
+def test_weekend_points_are_dropped_everywhere():
+    """2026-12-20（週日）的布蘭特 87.8：近 5 日少看一天、週一的漲跌變成和週日比。存過的也清掉、讀的時候也不看。"""
+    s = {"2026-12-18": 90.02, "2026-12-20": 87.8, "2026-12-21": 90.61}
+    assert mc._merge(s, {"2026-12-19": 1.0, "2026-12-22": 91.52}) == {"2026-12-18": 90.02, "2026-12-21": 90.61, "2026-12-22": 91.52}
+    doc = {"series": {"usdtwd": s}}
+    assert mc.day_change(doc, "usdtwd") == 0.59 and mc.points(doc, "usdtwd") == [90.02, 90.61]
+    assert "us10y" in mc._CLOSE_ONLY                                           # 12/10、12/14、12/15 晚上存過盤中值
 
 
 def test_save_never_wipes_nonempty_file(tmp_path, monkeypatch):

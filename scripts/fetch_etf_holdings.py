@@ -180,18 +180,18 @@ def _prefer_incumbent(cands: list[tuple], held_src: str | None,
     etfinfo 多出來的 11 列全被判「新增」；隔天 fhtrust 回來，那 11 列又全被判「出清」，
     其中應付款列的股數是負的，於是出現「+14,749 張」卻標出清的自相矛盾。
 
-    規則：贏家不是既有來源、而既有來源這次也抓得到、且贏家的快照日**沒有比既有揭露日更新**
-    → 把既有來源提回第一順位。真的有更新的快照時照換不誤（00991A 靠 etfinfo 頂著的情境
-    不受影響）。剩餘的跨源差異由 `etfholdings.drop_non_holdings`（列宇宙對齊）與
+    規則：贏家不是既有來源、且贏家的快照日**沒有比既有揭露日更新** → 既有來源這次抓得到就提回第一順位；
+    抓不到就回空的＝沿用落檔（2026-12-23 起；以前照換：12/12 本家 5 檔換成 etfinfo 的同一天快照、到 12/15 晚上才換回，
+    期間看不到新增與出清；兩個來源同時抓不到時，Yahoo 月度前十大也會標成最近交易日把整份持股頂掉）。
+    真的有更新的快照時照換不誤（00991A 靠 etfinfo 頂著的情境不受影響）。剩餘的跨源差異由 `etfholdings.drop_non_holdings`（列宇宙對齊）與
     `contributions` 的 `xsrc` 防呆（不判定新增／出清）兜底。
     """
     if not cands or not held_src or cands[0][0] == held_src:
         return cands
     inc = next((c for c in cands if c[0] == held_src), None)
-    if inc is None:
+    if not held_date or (cands[0][2] and str(cands[0][2]) > str(held_date)):
         return cands
-    newer = bool(cands[0][2]) and bool(held_date) and str(cands[0][2]) > str(held_date)
-    return cands if newer else [inc] + [c for c in cands if c is not inc]
+    return [inc] + [c for c in cands if c is not inc] if inc else []
 
 
 # ── 主流程 ───────────────────────────────────────────────────────────
@@ -234,7 +234,11 @@ def main() -> int:
             cands.append(("yahoo", y_rows, None, "", -1))
         cands.sort(key=lambda c: (c[3], c[4]), reverse=True)
         #   · **換源必須換到更新的快照**（2026-08-05 新增，見下方 _prefer_incumbent）
+        n_src = len(cands)
         cands = _prefer_incumbent(cands, *held.get(code, (None, None)))
+        if n_src and not cands:
+            print(f"  ◯ {code} 既有來源 {held[code][0]} 這次抓不到，其他來源沒有比 {held[code][1]} 更新的快照 → 沿用落檔")
+            continue
         got = [(c[0], c[1]) for c in cands]
         asof = cands[0][2] if cands else None
         if not got:
@@ -257,12 +261,16 @@ def main() -> int:
             verify["other"] = sec_src
             if verify["status"] == "match":
                 n_match += 1
+            elif same_day and verify["n_common"]:         # 同一天、代號也對得起來，內容卻差很多＝真的不符
+                n_mismatch += 1
+                print(f"  ⚠ {code} {src} 與 {sec_src} 同一天（{asof}）的持股不符"
+                      f"（前十大重合 {verify['top_hit']}/{verify['top_n']}、權重最多差 {verify['max_dw']}）")
             else:
                 # 構成重合過低＝副源基準過舊、無法據以驗證——**不是**主來源錯誤的證據
                 # （00929 月度重合 3/10 即此類：月內調倉大，Yahoo 舊快照對不上每日 PCF）
                 verify["status"] = "weak"
                 n_weak += 1
-                print(f"  ◐ {code} 副源基準過舊、未能交叉驗證"
+                print(f"  ◐ {code} 副源（{sec_src}）對不起來、未能交叉驗證"
                       f"（構成重合 {verify['top_hit']}/{verify['top_n']}）")
         else:
             verify = {"status": "single", "other": None}
@@ -336,6 +344,8 @@ def main() -> int:
             print(f"  · 海外報價（Yahoo，當地 {pd} 已收盤）✓ {fst['ok']} 檔｜待收盤 {fst['pend']}"
                   f"｜休市或查無 {fst['none']}｜抓不到 {fst['fail']}"
                   f"（候選 {sum(1 for s in f_sids if yahooq.to_yahoo(s))} 檔）")
+            if (unk := yahooq.unknown_exch(f_sids)):
+                print(f"  ⚠ 交易所碼不在對照表、沒有報價：{unk}（補 yahooq._BBG2Y）")
         except Exception as e:                            # noqa: BLE001 —— 海外補源失敗不影響台股
             print(f"  ⚠ 海外報價（Yahoo）不可得：{type(e).__name__}: {str(e)[:80]}")
     ind = _industry()

@@ -538,7 +538,8 @@ def _etf_table(items: list[dict]) -> tuple[str, int, bool]:
                 if k == "chg_pct":
                     cell = _etf_chg(i)
                 elif k in ("ret_1w", "ret_1m"):
-                    cell = fd._pct_span(v)
+                    late = v is not None and str(i.get("perf_asof") or "9") < str(i.get("as_of") or "")
+                    cell = fd._pct_span(v) + ('<sup class="estmk">⚠</sup>' if late else "")      # 只算到比收盤價早的那天
                 elif k == "close_px":
                     cell = fd._fmt_num(v, 2)
                 elif k == "last_div":
@@ -569,7 +570,7 @@ def returns_block(rows_tw: list[dict], rows_gl: list[dict], marks: dict, etf_doc
              f'1週／1月＝往回滾動 7／30 日曆日；YTD 標 * 者為新成立基金以發行價 10 元起算。'
              f'色塊＝各組各欄漲最多／漲最少／跌最多／跌最少。')
     enote = (f'ETF 收盤／規模基準 {_esc((etf_doc or {}).get("as_of") or "—")}、報酬序列基準 '
-             f'{_esc((etf_doc or {}).get("perf_asof") or "—")}；當日漲跌標 —⚠ 者為序列尚未更新到收盤日、暫不顯示；'
+             f'{_esc((etf_doc or {}).get("perf_asof") or "—")}；一週／一月標 ⚠ 者只算到更早的日期；當日漲跌標 —⚠ 者為序列尚未更新到收盤日、暫不顯示；'
              f'年化配息率＝最近一次實際配息 × 年配息次數 ÷ 收盤價' + ('（標 * 者以本月預估配息換算）' if has_est else "")
              + '；報酬為市價總報酬口徑（區間內除息加回）。')
     leg = ('<div class="pr-leg">各組各欄極值：<span class="ld-up1">漲最多</span><span class="ld-up0">漲最少</span>'
