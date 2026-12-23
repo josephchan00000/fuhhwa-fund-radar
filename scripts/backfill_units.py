@@ -69,7 +69,10 @@ def units() -> None:
 def mops() -> None:
     """公開資訊觀測站「公司股利分派公告資料彙總表」（t108sb27）：一年一個市場一張 → data/lab/divann/{年}.json.gz（market.fetch_divann）。"""
     from arm import clock
+    have = set(store.dates("divann"))
     for y in range(FROM, clock.today_tw().year + 1):
+        if str(y) in have and y < clock.today_tw().year:
+            continue
         got = {m: market.fetch_divann(y, m) for m in ("sii", "otc")}
         print(f"[股利公告] {y}：上市 {len(got['sii'] or [])}、上櫃 {len(got['otc'] or [])} 列", flush=True)
         if all(got.values()):

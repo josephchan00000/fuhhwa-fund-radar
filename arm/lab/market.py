@@ -1109,9 +1109,11 @@ def fetch_divann(y: int, mkt: str) -> list[list] | None:
         log(f"股利公告 {y} {mkt} ✗ {str(e)[:120]}")
         return None
     time.sleep(3)
-    out = parse_divann(_decode(b))
+    h = _decode(b)
+    out = parse_divann(h)
     if not out:
-        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）")
+        rows = [[_TAG.sub("", c).replace("&nbsp;", "").strip() for c in _TD.findall(tr)] for tr in _TR.findall(h)]
+        log(f"股利公告 {y} {mkt} 看不懂或沒有資料（{len(b)}B）：{[r for r in rows if len(r) > 2][:3] + [r for r in rows if len(r) > 2][-2:]}")
     return out
 
 
