@@ -1,6 +1,6 @@
 """一份錢當兩份用（宇宙策略；規格 arm/lab/cosmospec.py，規劃 docs/lab_cosmos_plan.md）。
 
-四個市場（台股、S&P 500、那斯達克 100、美國 10 年期公債）× 趨勢引擎（漲勢才抱、照波動大小分配）× 拉回引擎（漲勢中的短線急跌才加碼）。
+五個市場（台股、S&P 500、那斯達克 100、美國 10 年期公債、黃金）照波動大小分配，一半是底倉、一半看趨勢，漲勢中的短線急跌再加碼（拉回引擎）。
 研究：TZ=Asia/Taipei python3 scripts/run_cosmos.py → data/lab/cosmos_research.json（資料或規格改了才重跑；頁面還沒有用到）。
 tests/test_cosmos.py：和逐日直接算的版本比對、截掉後面的資料部位不變（沒有用到未來的資料）。
 
@@ -9,7 +9,9 @@ tests/test_cosmos.py：和逐日直接算的版本比對、截掉後面的資料
 from __future__ import annotations
 
 import bisect
+import json
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 
@@ -17,6 +19,9 @@ from . import cosmospec as S
 from . import tilt as TL
 from . import xstrat as XT
 from . import xstratspec as XS
+
+
+PXD = Path(__file__).resolve().parents[2] / "data" / "lab" / "cosmos"
 
 
 # ── 每個市場自己的日曆與超額報酬 ───────────────────────────────────────────────
@@ -38,9 +43,21 @@ def bond_ret(cal: list[str], y: np.ndarray) -> np.ndarray:
     return out
 
 
+def price_only(name: str, rate: dict | None = None) -> dict:
+    """只有價格的市場（data/lab/cosmos/{name}.json）：超額報酬＝價格漲跌，rate 有給就再扣聯邦基金利率（黃金）。"""
+    q = json.loads((PXD / f"{name}.json").read_text(encoding="utf-8"))
+    cal = sorted(d for d, v in q.items() if v and v > 0)
+    px = np.array([float(q[d]) for d in cal])
+    r = np.concatenate([[0.0], px[1:] / px[:-1] - 1])
+    c = np.nan_to_num(TL.asof_daily(cal, rate)) / 100 * TL.day_gaps(cal) / S.DAY_COUNT if rate else 0.0
+    return {"cal": cal, "px": px, "tot": r, "ex": r - c, "X": {"mk": name, "cal": cal, "px": px}}
+
+
 def asset(a: str, D: dict | None = None) -> dict:
     """{"cal", "px": 價格（拉回引擎用）, "tot": 每天含息報酬, "ex": 每天超額報酬}。"""
     D = D if D is not None else TL.load_carry()
+    if a == "gold":
+        return price_only("gold", D["effr"])
     if a == "bond":
         from . import heatdata as HD
         q = HD.load("us_h15") or {}
@@ -94,11 +111,10 @@ def week_ends(cal: list[str]) -> list[int]:
 
 
 def trend_w(A: dict, U: list[str], looks=S.LOOKS, vol_t: float = S.VOL_T, cap: float = S.CAP_TREND,
-            one: float = S.CAP_ONE, flat: bool = False) -> np.ndarray:
-    """趨勢引擎的部位 w[u, a]（A＝{代號: asset()}，U＝聯集日曆）。flat＝分數一律 1（B4）。"""
+            one: float = S.CAP_ONE, base: float = S.BASE) -> np.ndarray:
+    """趨勢引擎的部位 w[u, a]（A＝{代號: asset()}，U＝聯集日曆）。base＝底倉比例，1＝不看趨勢（B4）、0＝全看趨勢。"""
     ks = list(A)
-    sc = [np.ones(len(A[a]["ex"])) * np.where(np.isfinite(score(A[a]["ex"], S.LOOKS)), 1, np.nan) if flat
-          else score(A[a]["ex"], looks) for a in ks]
+    sc = [base + (1 - base) * score(A[a]["ex"], looks) for a in ks]
     vo = [ewvol(A[a]["ex"]) for a in ks]
     cals = [A[a]["cal"] for a in ks]
     w = np.zeros((len(U), len(ks)))
@@ -132,10 +148,27 @@ def trend_w(A: dict, U: list[str], looks=S.LOOKS, vol_t: float = S.VOL_T, cap: f
     return w
 
 
+def pull_trades(X: dict, lag: int = 1) -> tuple[list, dict]:
+    """沒有登記在總經策略裡的市場：RSI(2) 同一套規則（200 日線上、2 日 RSI ＜ 10 買、站上 5 日線賣），隔天收盤進出。"""
+    p = next(s for s in XS.STRATS if s["k"] == S.PULL)["p"]
+    px = X["px"]
+    with np.errstate(invalid="ignore"):
+        setup = (px > XT.sma(px, p["ma"])) & (XT.rsi(px, p["rsi_n"]) < p["rsi_max"])
+        out = px > XT.sma(px, p["exit_ma"])
+    return XT.sig_trades(setup, out, p["ma"], lag)
+
+
 def pull_state(a: str, X: dict) -> np.ndarray:
     """拉回引擎：那個市場自己的日曆，第 k 天收盤後有沒有拿（總經策略 RSI(2) 同一套）。"""
-    spec = next(s for s in XS.STRATS if s["k"] == S.PULL)
-    return XT.held_pos(XT.Ctx(X), spec)
+    if a in XS.MARKETS:
+        return XT.held_pos(XT.Ctx(X), next(s for s in XS.STRATS if s["k"] == S.PULL))
+    tr, st = pull_trades(X)
+    out = np.zeros(len(X["px"]))
+    for _, e, _, q in tr:
+        out[e:q] = 1.0
+    if st.get("st") in ("hold", "sell") and st.get("e") is not None and st["e"] < len(out):
+        out[st["e"]:] = 1.0
+    return out
 
 
 def pull_w(A: dict, U: list[str], on=S.PULL_ON, cap: float = S.CAP_PULL) -> np.ndarray:
