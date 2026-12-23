@@ -54,6 +54,9 @@ def etf_meta() -> dict[str, dict]:
     return out
 
 
+ISS_BACK = 60                         # 上櫃發行股數往前找幾個交易日（停牌換發新股、減資多半兩三週；更久的是下市）
+
+
 class Data:
     """把分片載入成「交易日曆對齊」的陣列。"""
 
@@ -201,11 +204,13 @@ class Data:
         return None, {}
 
     def issued(self) -> dict[str, int]:
+        """每檔最新的發行股數。上櫃的在行情表上，那天沒成交、停牌的就沒有那一列 → 往前找最近有的那天（只看最新一天時，
+        每天有 50 檔左右整檔從股票池消失；2026-12-17 起騰雲換發新股停牌，抱著它的月營收驚喜就看不到它）。"""
         out: dict[str, int] = {}
-        _, tp = self.latest("q_tp")
-        for c, q in tp.items():
-            if len(q) > 6 and q[6]:
-                out[c] = q[6]
+        for d in sorted(self.mkt, reverse=True)[:ISS_BACK]:
+            for c, q in (self.mkt[d].get("q_tp") or {}).items():
+                if c not in out and len(q) > 6 and q[6]:
+                    out[c] = q[6]
         from . import packtest as PT
         _, xt = self.latest("x_tw")
         out.update(PT.issued_now(xt, self.cal[-1], sorted(self.mkt), self.mkt.get))
