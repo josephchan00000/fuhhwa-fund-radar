@@ -72,7 +72,8 @@ def update(led: dict, W: dict, today: str, log=print) -> list[str]:
 
 def plan_ret() -> dict[str, float]:
     """台股交易計畫上線後每天的報酬（corespec VER 5 回測同一條式子）：長抱 × 台股含息＋機動 ×（換現金＝利息，沒有＝新飆股一半＋★ 那一半）；
-    熔斷暫停中的那一份＝利息。警訊、熔斷都是收盤後決定、下一個交易日收盤才換（corespec LAG），所以 p→d 這一天看的是 p 的前一個交易日。"""
+    熔斷暫停中的那一份＝利息（財報驚喜代表 ★ 那一半，和回測一樣，暫停時整半算利息）。警訊、熔斷都是收盤後決定、下一個交易日收盤才換（corespec LAG），
+    所以 p→d 這一天看的是 p 的前一個交易日；換的那一天扣個股成本，算法同 core.simulate。"""
     from . import core as CO, corespec as K, ks as KS, tilt as TL
     X, D = C.asset("tw"), TL.load_carry()
     old = KS.load_live()
@@ -89,16 +90,18 @@ def plan_ret() -> dict[str, float]:
     ev = {k: [e for e in (v.get("ev") or []) if e[1] in ("pause", "resume")] for k, v in (old.get("slices") or {}).items()}
     off = lambda k, q: next((e[1] for e in reversed(ev.get(k) or []) if e[0] <= q), "") == "pause"    # noqa: E731
     out, dd = {}, sorted(st)
+    on = lambda x: st[dd[bisect.bisect_right(dd, x) - 1]] if dd and dd[0] <= x else 1.0               # noqa: E731
+    hv = lambda x: (on(x) * g * (not off("tw_boom", x)), on(x) * (1 - g) * (not off("tw_v3l", x)))     # noqa: E731  機動裡兩份各拿著多少
     stop = min(boom[0][-1], v3[0][-1], cal[-1])
     for q, p, d in zip(cal, cal[1:], cal[2:]):
         if d <= BASE or d > stop:
             continue
-        i = bisect.bisect_right(dd, q) - 1
-        e = st[dd[i]] if i >= 0 else 1.0
+        e = on(q)
         bm, sv = at(boom, d) / at(boom, p) - 1, at(v3, d) / at(v3, p) - 1
         bm, sv = rf[d] if off("tw_boom", q) else bm, rf[d] if off("tw_v3l", q) else sv
         sat = g * bm + (1 - g) * (act * sv + (1 - act) * rf[d])
-        out[d] = core * tot[d] + (1 - core) * (e * sat + (1 - e) * rf[d])
+        chg = sum(abs(a - b) for a, b in zip(hv(p), hv(q)))                                            # d 收盤照 p 的決定換
+        out[d] = (1 + core * tot[d] + (1 - core) * (e * sat + (1 - e) * rf[d])) * (1 - (1 - core) * chg * K.COST["tw_stk"]) - 1
     return out
 
 

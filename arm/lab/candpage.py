@@ -76,14 +76,15 @@ def perf(it: dict, x: dict | None) -> dict:
 
 
 def plan_line(it: dict, x: dict | None) -> str:
-    """放進計畫試算一行：「放進計畫：100 萬變 X 萬（現在 Y 萬）」；沒有計畫的市場或算不出來＝空字串。"""
+    """放進計畫試算一行：「放進計畫：最後的錢比現在多 2%」；只寫差多少——台股兩邊用的是新飆股原本那一次回測，和計畫那一列的數字不是同一次。沒有計畫的市場或算不出來＝空字串。"""
     ps = (x or {}).get("plan") or {}
     pm = next((m for m in CS.PLAN_OF.get(it.get("mk"), ()) if (ps.get(m) or {}).get("new")), None)
     if not pm:
         return ""
     p = ps[pm]
     nm = "" if len([m for m in CS.PLAN_OF.get(it["mk"], ()) if (ps.get(m) or {}).get("new")]) < 2 else f"{PLAN_NAME[pm]}"
-    return (f"放進{nm}計畫：100 萬變 {_wan(p['new']['plan']['m'])}（現在 {_wan(p['cur']['plan']['m'])}）"
+    x = p["new"]["plan"]["m"] / p["cur"]["plan"]["m"] - 1
+    return (f"放進{nm}計畫：最後的錢" + ("和現在差不多" if abs(x) < 0.005 else f"比現在{'多' if x > 0 else '少'} {abs(x) * 100:.0f}%")
             + ("" if p["judge"]["pass"] else "，沒有比較好"))
 
 

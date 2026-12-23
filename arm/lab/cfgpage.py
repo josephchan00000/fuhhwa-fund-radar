@@ -129,7 +129,7 @@ def perf_line(mk: str, bundle: dict) -> str:
     rg = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
     if rg:                                                 # 新飆股那一半：名單差一點成績就差很多（boomrange）
         out += (f'<div class="cfperf cfq">新飆股只抱 8 檔，名單差一點成績就差很多。上面是同一個計畫算 {rg["n"]} 次、報酬排中間的那一次；'
-                f'十次裡有八次一年在 {rg["yr"]}、最慘跌 {rg["mr"]}</div>')
+                f'一年八成落在 {rg["yr"]}，最慘跌八成落在 {rg["mr"]}</div>')
     b = (CPG._qm_plan("spx", bundle.get("qm")).get("base")) if mk == "us" and CPG.qm_on("spx", bundle.get("qm")) else None
     if b and S.core_of("spx") <= 0:                       # ussxspec VER 5：判定跟原本在用的計畫比
         out += (f'<div class="cfperf cfq">原本的計畫（七成長抱 S&amp;P 500＋三成強勢品質股）同一段：100 萬變 {CPG._wan(b["plan"]["m"])}'

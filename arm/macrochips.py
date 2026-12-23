@@ -181,12 +181,13 @@ def _yahoo_series(sym: str, norm=None, close_only: bool = False) -> dict[str, fl
         closes = res["indicators"]["quote"][0]["close"]
     except Exception:
         return {}
-    from datetime import datetime, timezone
     import time
+    from .clock import bar_day
+    day = bar_day(res.get("meta") or {}, 0)
     open_st = _open_session_start(res.get("meta") or {}, time.time()) if close_only else None
     out: dict[str, float] = {}
     for t, c in zip(ts, closes):
-        iso = datetime.fromtimestamp(t, timezone.utc).date().isoformat()
+        iso = day(t).isoformat()
         if open_st is not None and t >= open_st:          # 盤中 bar：不是收盤值，不收
             _OPEN_BAR[sym] = iso
             continue

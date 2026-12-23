@@ -79,12 +79,13 @@ def test_plan_same_formula_as_backtest(monkeypatch):
     c = K.core_of("tw")
     assert abs(p[cal[1]] - (c * tot[cal[1]] + (1 - c) * 0.5 * 0.1)) < 1e-4
     assert abs(p[cal[2]] - (c * tot[cal[2]] + (1 - c) * 0.5 * K.STAR_ACTIVE * 0.05)) < 1e-4
-    assert abs(p[cal[3]] - (c * tot[cal[3]] + (1 - c) * 0.5 * 0.1)) < 1e-4               # 隔天收盤才換，這一天還是滿的
+    r3 = 1 + c * tot[cal[3]] + (1 - c) * 0.5 * 0.1                                         # 隔天收盤才換，這一天還是滿的；收盤換掉要扣個股成本
+    assert abs(p[cal[3]] - (r3 * (1 - (1 - c) * K.COST["tw_stk"]) - 1)) < 1e-4
     assert abs(p[cal[4]] - c * tot[cal[4]]) < 1e-4 and sorted(p) == cal[1:]
     monkeypatch.setattr(CO, "load_live", lambda *a, **k: {"days": {cal[0]: {"tw": {"E": 1.0}}}})
     monkeypatch.setattr(KS, "load_live", lambda: {"slices": {"tw_boom": {"ev": [[cal[2], "pause"], [cal[2], "slow"]]}}})
     p = L.plan_ret()
-    assert abs(p[cal[3]] - (c * tot[cal[3]] + (1 - c) * 0.5 * 0.1)) < 1e-4 and abs(p[cal[4]] - c * tot[cal[4]]) < 1e-4
+    assert abs(p[cal[3]] - (r3 * (1 - (1 - c) * 0.5 * K.COST["tw_stk"]) - 1)) < 1e-4 and abs(p[cal[4]] - c * tot[cal[4]]) < 1e-4
 
 
 def test_missing_book_is_not_restarted(tmp_path):

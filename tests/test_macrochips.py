@@ -352,6 +352,19 @@ def _fake_chart(monkeypatch, mc, ts, closes, reg_start, reg_end):
                         lambda *a, **k: _R(json.dumps(doc).encode()))
 
 
+def test_yahoo_currency_keeps_its_day_in_summer(monkeypatch):
+    """台幣匯率日線的時間戳是倫敦 00:00：夏令時間用 UTC 日期會早一天（7/6 的收盤掛在 7/5）。"""
+    import io
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from arm import macrochips as mc
+    ts = [int(datetime(y, m, d, tzinfo=ZoneInfo("Europe/London")).timestamp()) for y, m, d in ((2026, 1, 5), (2026, 7, 6))]
+    doc = {"chart": {"result": [{"meta": {"exchangeTimezoneName": "Europe/London", "gmtoffset": 0}, "timestamp": ts,
+                                 "indicators": {"quote": [{"close": [32.1, 32.2]}]}}]}}
+    monkeypatch.setattr(mc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps(doc).encode()))
+    assert mc._yahoo_series("TWD=X") == {"2026-01-05": 32.1, "2026-07-06": 32.2}
+
+
 def test_yahoo_close_only_drops_intraday_bar(monkeypatch):
     """2026-09-23 踩坑：台北 02:00 班在美股盤中抓 ^SOX，當日 bar＝盤中價 12,617.21 被當收盤入檔
     （實際收盤 12,689.82）。交易時段中的 bar 一律不收，並記下日期供剔除舊值。"""

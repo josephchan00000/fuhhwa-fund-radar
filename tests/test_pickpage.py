@@ -255,6 +255,16 @@ def test_every_strategy_states_its_entry_condition_and_exit():
                 assert w not in m["cond"], (k, w)
 
 
+def test_middle_run_is_not_used_for_another_plan(capsys):
+    """計畫改過版、只重跑了 run_core.py：不能拿舊計畫的 100 次來寫。"""
+    from arm.lab import boomrange as BR, core as CO
+    R = CO.load()
+    assert BR.mid(R)["mk"]["tw"]["sc"]["plan"]["plan"]["m"] == BR.load()["mid"]["plan"]["m"] != R["mk"]["tw"]["sc"]["plan"]["plan"]["m"]
+    Q = json.loads(json.dumps(R))
+    Q["mk"]["tw"]["sc"]["plan"]["core"] = 0.3
+    assert BR.mid(Q) is Q and "不是同一個計畫" in capsys.readouterr().out
+
+
 def test_next_buys_name_the_list_right_before_the_buy_day():
     """8 格都滿、12/24 那份名單沒有要買：1/4 買的是 12/31 的名單，不是 12/24 的。"""
     e = lambda d, act: {"k": "boom", "d": d, "at": "開盤" if act == "買進" else "收盤", "act": act, "items": []}      # noqa: E731

@@ -46,9 +46,8 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
-from ..clock import today_tw
+from ..clock import bar_day, today_tw
 from . import heatdata as HD
 from .heatfetch import BROWSER, BLS, DBN, _get, _merge, _post_json, _replace, _twca_ctx, parse_dbnomics
 from .market import log
@@ -59,17 +58,6 @@ US_INDEX_SYM = {"spx": "^GSPC", "ixic": "^IXIC", "ndx": "^NDX", "sox": "^SOX"}
 
 
 # ── Yahoo（只收已收盤的 bar；日期用交易所當地日期） ─────────────────────────────
-
-def bar_day(meta: dict):
-    """時間戳 → 交易所當地日期。一定要照每一天自己的時差：meta 的 gmtoffset 只是「現在」的，期貨（GC=F、ES=F）的日線時間戳是紐約 00:00，
-    冬天抓整段歷史時夏令那半年會全部早一天，星期一變成星期日被當週末丟掉。查不到時區名稱才用 gmtoffset。"""
-    try:
-        tz = ZoneInfo(meta["exchangeTimezoneName"])
-    except (KeyError, TypeError, ValueError, OSError):
-        off = int(meta.get("gmtoffset") or -18000)
-        return lambda t: datetime.fromtimestamp(int(t) + off, timezone.utc).date()
-    return lambda t: datetime.fromtimestamp(int(t), tz).date()
-
 
 def parse_yahoo(doc: dict, now: float, adj: bool = False) -> dict:
     """chart API 的回應 → {日期: 收盤（adj＝True 時含息還原收盤）}。

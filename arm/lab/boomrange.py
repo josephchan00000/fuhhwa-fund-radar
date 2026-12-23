@@ -37,4 +37,7 @@ def mid(R: dict | None) -> dict | None:
     old = (tw.get("sc") or {}).get("plan")
     if not m or not old:
         return R
+    if any(m.get(k) != old.get(k) for k in ("core", "sleeve", "a", "b")):          # 計畫改過版、只重跑了 run_core.py：不能拿舊計畫的 100 次來寫
+        print("[新飆股範圍] N8_range.json 和 core_research.json 不是同一個計畫，請重跑 run_n8_range.py（這次用研究檔那一次）")
+        return R
     return {**R, "mk": {**R["mk"], "tw": {**tw, "sc": {**tw["sc"], "plan": {**old, **m}}}}}

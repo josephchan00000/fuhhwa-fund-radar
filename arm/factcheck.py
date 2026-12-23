@@ -118,13 +118,14 @@ def yahoo_index_series(key: str) -> dict[str, tuple[float, float | None]] | None
         closes = res["indicators"]["quote"][0]["close"]
     except Exception:
         return None
-    from datetime import datetime, timezone
+    from .clock import bar_day
+    day = bar_day(res.get("meta") or {}, 0)
     out: dict[str, tuple[float, float | None]] = {}
     prev: tuple[date, float] | None = None
     for t, c in zip(ts, closes):
         if c is None:
             continue
-        d = datetime.fromtimestamp(t, timezone.utc).date()
+        d = day(t)
         chg = (c / prev[1] - 1) * 100 if prev and _adjacent_session(prev[0], d) else None
         out[d.isoformat()] = (float(c), chg)
         prev = (d, float(c))
