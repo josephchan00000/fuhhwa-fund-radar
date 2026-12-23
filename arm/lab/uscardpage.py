@@ -1137,7 +1137,7 @@ function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   if(ms.length)h+=`<div class=cgrid style="margin-top:10px"><div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`+(lr?
     `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div>`:'')+`</div>`;
   if(!g.some(r=>r[4]!=null))h+=`<p class=note>這家公司的季報沒有列毛利。</p>`;
-  if(lr&&lr[9]>1)h+=`<p class=note>ROE 很高是因為股東權益很小（多半是公司一直買回自己的股票）。</p>`;
+  if(lr&&lr[9]>1)h+=`<p class=note>ROE 超過 100%＝一年賺的比股東權益還多：可能是賺得多，也可能是公司一直買回股票、股東權益變小。</p>`;
   return h;}
 function ucVal(S){const F=S.fin;if(!F)return ucFinNo('估值',S);const V=F.v||{},px=S.px;let h=`<h3>估值<span class=sub>和自己近 5 年比</span></h3>`;
   h+=`<div class="kpis kps k4">`+kp('本益比','',V.pe==null?'—':V.pe>300?'300 倍以上':f(V.pe,1)+' 倍',V.ttm!=null?`近四季 EPS ${f(V.ttm,2)}`:'')+
