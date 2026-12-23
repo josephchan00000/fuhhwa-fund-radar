@@ -20,9 +20,10 @@ RES = ROOT / "data" / "lab" / "cosmos_research.json"
 
 def main(out: Path = L.LIVE) -> int:
     try:
-        led = json.loads(out.read_text(encoding="utf-8")) if out.exists() else L.new_book()
-    except ValueError:
-        print(f"[宇宙紙上成績] {out} 讀不進來，不覆寫（只增不改）", flush=True)
+        led = json.loads(out.read_text(encoding="utf-8"))
+        led["days"]
+    except (OSError, ValueError, KeyError, TypeError):    # 檔案不見也停：空的一本已經在 repo 裡，不見＝合併時弄丟，不能拿今天的資料重補一本
+        print(f"[宇宙紙上成績] {out} 讀不到，不重開一本（只增不改；要重開先問使用者）", flush=True)
         return 1
     old = json.dumps(led.get("days") or {}, sort_keys=True)
     keep = set(led.get("days") or {})

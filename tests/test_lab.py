@@ -1457,10 +1457,11 @@ def test_packtest_basis_rolling_and_mean(monkeypatch):
     monkeypatch.setattr(PT, "_me_shares", lambda: {"A": list(zip(me, [100, 100, 40, 40])), "B": list(zip(me, [100, 100, 101, 100])), "C": list(zip(me, [100, 100]))})
     for c, want in (("A", 0.4), ("B", 1.0), ("C", 0.2), ("D", 0.2)):
         assert PT._basis([2.0, 2.0, 10.0, 10.0], c, cal) == [want, want, 1.0, 1.0], c
-    # 停牌後大跌、沒撐到月底就下市（之後的月底快照沒有它）＝真的跌，不能換成沒跌；最新的月底還沒出來（可能剛分割）＝照股價換
+    # 停牌後大跌、沒撐到月底就下市（之後再也沒有價格）＝真的跌，不能換成沒跌；還在買賣、只是這檔的月底股數還沒出來（可能剛分割；別檔的先到也一樣）＝照股價換
     monkeypatch.setattr(PT, "_me_shares", lambda: {"E": [("2025-12-31", 100)], "Z": list(zip(me, [1, 1, 1, 1]))})
-    assert PT._basis([10.0, 10.0, 2.0, 2.0], "E", cal) == [1.0] * 4
-    assert PT._basis([10.0, 10.0, 2.0, 2.0], "E", ["2026-04-01", "2026-04-02", "2026-04-07", "2026-04-08"]) == [5.0, 5.0, 1.0, 1.0]
+    more = cal + [f"2026-02-{i + 1:02d}" for i in range(PT.GONE)]
+    assert PT._basis([10.0, 10.0, 2.0, 2.0] + [None] * PT.GONE, "E", more)[:4] == [1.0] * 4
+    assert PT._basis([10.0, 10.0, 2.0, 2.0], "E", cal) == [5.0, 5.0, 1.0, 1.0] == PT._basis([10.0, 10.0, 2.0, 2.0] + [2.0] * PT.GONE, "E", more)[:4]
     assert PT._roll([3, None, 5, 1, 2], 2, max) == [3, 3, 5, 5, 2]
     assert PT._roll([3, None, 5, 1, 2], 2, min) == [3, 3, 5, 1, 1]
     assert PT._rmean([1.0, None, 3.0, 5.0], 2, 1) == [1.0, 1.0, 3.0, 4.0]

@@ -71,16 +71,17 @@ def streaks(m, mask: np.ndarray, wk: list[int]) -> np.ndarray:
 
 
 def run(ctx: CB.Ctx, mask: np.ndarray, wk: list[int], g: tuple, start: str, end: str | None = None, keep: bool = False,
-        gate: np.ndarray | None = None, ind=None, cap_k: int | None = None):
+        gate: np.ndarray | None = None, ind=None, cap_k: int | None = None, seen: np.ndarray | None = None):
     """keep＝True：最後一天不平倉、連引擎一起回（交易計畫 corespec VER 5 的接手 run_sxlive_seed.py --n8 用）。
-    防守研究（arm/lab/defspec.py）：gate[i]＝False 那天收盤不下新的買單（D1）；ind(i, j)→類別、cap_k＝同一類最多幾檔（D2）。都不給＝原本的做法。"""
+    防守研究（arm/lab/defspec.py）：gate[i]＝False 那天收盤不下新的買單（D1）；ind(i, j)→類別、cap_k＝同一類最多幾檔（D2）。
+    算範圍（run_n8_range.py）：seen＝「連續幾週在名單上」看哪一份名單（mask 隨機拿掉的那幾格不能讓老面孔變成新上名單）。都不給＝原本的做法。"""
     m = ctx.m
     sz, order, ext, hold = g
     size = S.SIZE[sz]
     cfg = replace(EN.EngineConfig(costs=EN.Costs()), breakeven_r=None, market_filter=False, block_disposition=False,
                   max_hold_days=None, max_positions=size["max_pos"], **({"liquidate_at_end": False} if keep else {}))
     rs = ctx.F["rs"]
-    st = streaks(m, mask, wk)
+    st = streaks(m, mask if seen is None else seen, wk)
     with np.errstate(invalid="ignore"):
         far = m.c > S.EXT_MA50 * ctx.ma(50)
     by_day: dict[int, list] = {}

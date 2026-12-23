@@ -66,19 +66,34 @@ def test_friday_holiday_week_decides_on_thursday(assets):
 
 
 def test_plan_same_formula_as_backtest(monkeypatch):
-    """上線後計畫每天的報酬：全拿的那天＝長抱 × 台股＋機動（新飆股一半、★ 0.69 其餘利息）；兩個警訊亮、換現金的那天只剩長抱。"""
+    """上線後計畫每天的報酬：全拿的那天＝長抱 × 台股＋機動（新飆股一半、★ 0.69 其餘利息）；兩個警訊亮的那天收盤決定、
+    隔天收盤換，再隔天起只剩長抱（其餘利息）；熔斷暫停也一樣。core_live 的 E 是占全部資金，換現金＝長抱那一份，不是 0。"""
     from arm.lab import core as CO, corespec as K, ks as KS
     X = C.asset("tw")
     cal = X["cal"][-6:]
     monkeypatch.setattr(L, "BASE", cal[0])
-    q = {"tw_boom": (cal, [1, 1.1, 1.1, 1.1, 1.1, 1.1], []), "tw_v3l": (cal, [1, 1, 1.05, 1.05, 1.05, 1.05], [])}
+    q = {"tw_boom": (cal, [1, 1.1, 1.1, 1.21, 1.331, 1.331], []), "tw_v3l": (cal, [1, 1, 1.05, 1.05, 1.05, 1.05], [])}
     monkeypatch.setattr(KS, "live_series", lambda k, old=None: q[k])
-    monkeypatch.setattr(CO, "load_live", lambda *a, **k: {"days": {cal[0]: {"tw": {"E": 1.0}}, cal[2]: {"tw": {"E": 0.0}}}})
+    monkeypatch.setattr(CO, "load_live", lambda *a, **k: {"days": {cal[0]: {"tw": {"E": 1.0}}, cal[2]: {"tw": {"E": K.core_of("tw")}}}})
     p, tot = L.plan_ret(), dict(zip(X["cal"], X["tot"]))
     c = K.core_of("tw")
     assert abs(p[cal[1]] - (c * tot[cal[1]] + (1 - c) * 0.5 * 0.1)) < 1e-4
     assert abs(p[cal[2]] - (c * tot[cal[2]] + (1 - c) * 0.5 * K.STAR_ACTIVE * 0.05)) < 1e-4
-    assert abs(p[cal[3]] - c * tot[cal[3]]) < 1e-4 and sorted(p) == cal[1:]
+    assert abs(p[cal[3]] - (c * tot[cal[3]] + (1 - c) * 0.5 * 0.1)) < 1e-4               # 隔天收盤才換，這一天還是滿的
+    assert abs(p[cal[4]] - c * tot[cal[4]]) < 1e-4 and sorted(p) == cal[1:]
+    monkeypatch.setattr(CO, "load_live", lambda *a, **k: {"days": {cal[0]: {"tw": {"E": 1.0}}}})
+    monkeypatch.setattr(KS, "load_live", lambda: {"slices": {"tw_boom": {"ev": [[cal[2], "pause"], [cal[2], "slow"]]}}})
+    p = L.plan_ret()
+    assert abs(p[cal[3]] - (c * tot[cal[3]] + (1 - c) * 0.5 * 0.1)) < 1e-4 and abs(p[cal[4]] - c * tot[cal[4]]) < 1e-4
+
+
+def test_missing_book_is_not_restarted(tmp_path):
+    """紀錄檔不見了＝停下，不能拿今天的資料重補一本。"""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("rcl", P.RES.parents[2] / "scripts" / "run_cosmoslive.py")
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    assert m.main(tmp_path / "x.json") == 1 and not (tmp_path / "x.json").exists()
 
 
 def test_page_states():

@@ -56,17 +56,21 @@ def deadline(period: str) -> str:
     return f"{y + dy:04d}-{m:02d}-{d:02d}"
 
 
+GONE = 20           # 最後一個價格之後超過這麼多個交易日都沒有價格＝下市了（停牌減資最多約 10 天）
+
+
 def _basis(cl: list, c: str = "", cal: list | None = None) -> list[float]:
     """口徑倍數 F：由新往舊，相鄰有價日收盤比超過 1.8 倍就把更早的價格換算（同 HD.ser）；給了代號和日曆就先看發行股數（_moved）。"""
     T = len(cl)
     F = [1.0] * T
     f, later = 1.0, None
+    gone = cal is not None and next((k for k, x in enumerate(reversed(cl)) if x is not None), 0) >= GONE
     for i in range(T - 1, -1, -1):
         if cl[i] is not None:
             if later is not None:
                 r = cl[i] / cl[later]
                 if r > 1.8 or r < 1 / 1.8:
-                    f *= _moved(c, cal[i], cal[later], r) if cal else r
+                    f *= _moved(c, cal[i], cal[later], r, gone) if cal else r
             later = i
         F[i] = f
     return F
@@ -81,14 +85,15 @@ def _me_shares() -> dict[str, list[tuple[str, int]]]:
     return out
 
 
-def _moved(c: str, a: str, b: str, r: float) -> float:
+def _moved(c: str, a: str, b: str, r: float, gone: bool = False) -> float:
     """官方表上沒有、收盤卻從 a 到 b 差了 1.8 倍以上（r＝a ÷ b）：看月底的發行股數有沒有跟著變。跟著變＝照股數換（華冠 8101 2024 年停牌期間減資，
     股數少 63%、恢復買賣又漲一倍）；三個月底都沒變＝真的漲跌，不換（鈞泰 6131 停牌 11 個月後從 13.35 掉到 3.42）；還看不出來先照股價換；
-    恢復買賣後沒撐到月底就下市的，大跌＝真的跌（聯福生 5467 2013 年下市前 2.94 → 0.75），不能換掉。"""
+    恢復買賣後沒撐到月底就下市的（gone＝之後再也沒有價格），大跌＝真的跌（聯福生 5467 2013 年下市前 2.94 → 0.75），不能換掉；
+    還在買賣、只是月底股數還沒出來的（那個月底剛好沒成交、另一個市場先出）先照股價換，下個月底會改對。"""
     h = _me_shares().get(c) or []
     n0, after = next((n for d, n in reversed(h) if d <= a), None), [n for d, n in h if d >= b][:ME_FAR]
     if not n0 or not after:
-        return 1.0 if n0 and r > 1 and any(v[-1][0] >= b for v in _me_shares().values()) else r
+        return 1.0 if n0 and r > 1 and gone else r
     q = next((n / n0 for n in after if math.log(n / n0) / math.log(r) >= 0.5), None)
     return q or (1.0 if len(after) >= 3 else r)
 

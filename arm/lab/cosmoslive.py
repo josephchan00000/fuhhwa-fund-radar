@@ -71,7 +71,8 @@ def update(led: dict, W: dict, today: str, log=print) -> list[str]:
 
 
 def plan_ret() -> dict[str, float]:
-    """台股交易計畫上線後每天的報酬（corespec VER 5 回測同一條式子）：長抱 × 台股含息＋機動 ×（換現金＝利息，沒有＝新飆股一半＋★ 那一半）。"""
+    """台股交易計畫上線後每天的報酬（corespec VER 5 回測同一條式子）：長抱 × 台股含息＋機動 ×（換現金＝利息，沒有＝新飆股一半＋★ 那一半）；
+    熔斷暫停中的那一份＝利息。警訊、熔斷都是收盤後決定、下一個交易日收盤才換（corespec LAG），所以 p→d 這一天看的是 p 的前一個交易日。"""
     from . import core as CO, corespec as K, ks as KS, tilt as TL
     X, D = C.asset("tw"), TL.load_carry()
     old = KS.load_live()
@@ -81,17 +82,21 @@ def plan_ret() -> dict[str, float]:
     cal = X["cal"]
     rf = dict(zip(cal, C.cash_ret(cal, D)))
     tot = dict(zip(cal, X["tot"]))
-    st = {d: float(v["tw"]["E"]) for d, v in (CO.load_live().get("days") or {}).items() if "tw" in v}
-    at = lambda q, d: q[1][bisect.bisect_right(q[0], d) - 1]                    # noqa: E731
     core, g, act = K.core_of("tw"), K.BOOM_SHARE["tw"], K.STAR_ACTIVE
+    st = {d: min(max((float(v["tw"]["E"]) - core) / (1 - core), 0.0), 1.0)                            # E＝占全部資金（長抱＋機動），換成機動自己的 0～1
+          for d, v in (CO.load_live().get("days") or {}).items() if "tw" in v}
+    at = lambda q, d: q[1][bisect.bisect_right(q[0], d) - 1]                    # noqa: E731
+    ev = {k: [e for e in (v.get("ev") or []) if e[1] in ("pause", "resume")] for k, v in (old.get("slices") or {}).items()}
+    off = lambda k, q: next((e[1] for e in reversed(ev.get(k) or []) if e[0] <= q), "") == "pause"    # noqa: E731
     out, dd = {}, sorted(st)
     stop = min(boom[0][-1], v3[0][-1], cal[-1])
-    for p, d in zip(cal, cal[1:]):
+    for q, p, d in zip(cal, cal[1:], cal[2:]):
         if d <= BASE or d > stop:
             continue
-        i = bisect.bisect_right(dd, p) - 1
+        i = bisect.bisect_right(dd, q) - 1
         e = st[dd[i]] if i >= 0 else 1.0
         bm, sv = at(boom, d) / at(boom, p) - 1, at(v3, d) / at(v3, p) - 1
+        bm, sv = rf[d] if off("tw_boom", q) else bm, rf[d] if off("tw_v3l", q) else sv
         sat = g * bm + (1 - g) * (act * sv + (1 - act) * rf[d])
         out[d] = core * tot[d] + (1 - core) * (e * sat + (1 - e) * rf[d])
     return out
@@ -118,6 +123,6 @@ def summarize(led: dict, W: dict, plan: dict[str, float], bt: dict | None = None
     w52 = ((bt or {}).get("d63") or {})
     led["sum"] = {"asof": ds[-1], "n": len(ds) - 1, "next": W["next"], "overlay": ov, "plan": _lv(list(P.values())) if P else None, "plan_n": len(P),
                   "mix": mix, "w": dict(zip(AS, now.round(4).tolist())), "goal": dict(zip(AS, goal.round(4).tolist())) if np.abs(goal - now).max() > 1e-6 else None,
-                  "up": W["up"], "in63": (w52["p5"] <= ov["x"] <= w52["p95"]) if w52 and len(ds) - 1 >= CHECK else None,
+                  "up": W["up"], "in63": (w52["p5"] <= _lv([o[d] for d in ds[:CHECK + 1]])["x"] <= w52["p95"]) if w52 and len(ds) - 1 >= CHECK else None,
                   "stop": bool(bt and ov["dd"] > STOP_X * bt["full"]["mdd"])}
     return led["sum"]
