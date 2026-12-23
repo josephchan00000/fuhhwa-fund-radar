@@ -61,6 +61,16 @@ def test_missing_bar_is_appended():
     assert HU.parse_yahoo(D, ts(22, 17)) == {"2026-12-18": 700.0, "2026-12-21": 731.48, "2026-12-22": 728.7}
 
 
+def test_taipei_dates_stay_on_the_us_day(monkeypatch):
+    """market.yahoo_hist_from 用台北日期：補上的那一根不能變成隔天（收盤 16:00 紐約＝台北隔天 05:00）。"""
+    import json
+    from arm.lab import market as M
+    for D in (doc([700.0, 731.48], 22, ts(22, 16), 728.7, days=(18, 21)), doc([700.0, 731.48, None], 22, ts(22, 16), 728.7)):
+        monkeypatch.setattr(M, "get_bytes", lambda *a, D=D, **k: json.dumps(D).encode())
+        got = M.yahoo_hist_from("HYG", "2026-12-01")
+        assert list(got) == ["2026-12-18", "2026-12-21", "2026-12-22"] and got["2026-12-22"][3] == 728.7
+
+
 def test_never_fills_while_trading_or_overwrites():
     for now in (ts(22, 12), ts(22, 16, 5)):                          # 盤中、剛收盤 15 分鐘內
         D = doc([700.0, 731.48, None], 22, ts(22, 12), 728.7)

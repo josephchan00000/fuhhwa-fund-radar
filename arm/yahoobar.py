@@ -46,7 +46,7 @@ def fill_last(res: dict | None, now: float | None = None) -> dict | None:
             return res
         for v in cols:
             v.extend([None] * (len(ts) + 1 - len(v)))
-        ts.append(int(at))
+        ts.append(int(ts[-1]) + 86400 * (d - day(ts[-1])).days)             # 和其他根一樣用開盤那個時間：收盤時間在台北已經是隔天
         i = len(ts) - 1
     if i >= len(q["close"]) or q["close"][i] is not None:
         return res
