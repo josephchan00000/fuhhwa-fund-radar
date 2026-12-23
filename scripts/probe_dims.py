@@ -436,6 +436,33 @@ def mopsrev() -> None:
                 print(f"[mopsrev] {mkt} {m} 月 ✗ {str(e)[:100]}")
 
 
+def ptt() -> None:
+    """PTT 三週都 0 則（2026-12-23）：是頁面讀不到、最新 3 頁剛好沒有，還是要改用站內搜尋。只印不寫。"""
+    import urllib.parse
+    from datetime import datetime, timedelta, timezone
+    from arm import fundnews as N
+    from arm.http import get_bytes
+    tw = timezone(timedelta(hours=8))
+
+    def show(name, url):
+        try:
+            h = get_bytes(url, cache_ttl=60, headers={"Cookie": "over18=1"}).decode("utf-8", "ignore")
+        except Exception as e:
+            print(f"  {name} 失敗：{str(e)[:160]}")
+            return
+        ent = N._PTT_ENT.findall(h)
+        rows = [(m.group(1), re.sub(r"<[^>]+>", "", m.group(2)).strip()) for m in (N._PTT_TITLE.search(b) for b in ent) if m and m.group(2)]
+        hit = [r for r in rows if N.ptt_relevant(r[1])]
+        print(f"  {name}：{len(h)} 字、{len(ent)} 列、相關 {len(hit)}")
+        for u, t in (hit or rows)[:6]:
+            k = re.search(r"/M\.(\d+)\.", u)
+            print("    ", datetime.fromtimestamp(int(k[1]), tw).strftime("%Y-%m-%d %H:%M") if k else "?", t[:60])
+    for b in N.PTT_BOARDS:
+        show(f"{b} 最新頁", f"{N.PTT_BASE}/bbs/{b}/index.html")
+        for q in ("復華", *N._fh_codes()):
+            show(f"{b} 搜尋 {q}", f"{N.PTT_BASE}/bbs/{b}/search?q={urllib.parse.quote(q)}")
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -460,6 +487,8 @@ def main(argv: list[str]) -> int:
         twcal()
     if "exright" in groups:
         exright()
+    if "ptt" in groups:
+        ptt()
     if "mopsrev" in groups:
         mopsrev()
     if "tw" in groups:
