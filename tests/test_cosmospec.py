@@ -17,5 +17,5 @@ def test_shape():
 
 
 def test_live_spec_locked():
-    from arm.lab import cosmoslive as L
+    from arm.lab import cosmoslivespec as L
     assert (L.LIVE_VER, L.LIVE_DATE, L.BASE, L.CHECK, L.RESERVE, L.MAIN_RES, L.STOP_X) == (1, "2026-12-23", "2026-12-23", 63, (0.1, 0.2), 0.2, 1.5)

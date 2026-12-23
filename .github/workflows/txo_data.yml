@@ -76,10 +76,13 @@ jobs:
           if [ "$(date +%u)" = 5 ] || [ ! -f data/lab/txo_o4_live.json ]; then
             timeout 300 python3 scripts/run_o4live.py --root txodata || echo "::warning::O4 紙上紀錄沒更新"
           fi
+          # 宇宙策略的紙上成績（docs/lab_cosmos_plan.md 第 7 節；使用者 2026-12-23「好」，只放在這個隱藏頁）：補黃金收盤 → 記到美東昨天，只增不改
+          timeout 60 python3 scripts/backfill_cosmos.py --daily || echo "::warning::黃金收盤沒抓到（紙上成績等補到再記）"
+          timeout 120 python3 scripts/run_cosmoslive.py || echo "::warning::宇宙策略的紙上成績沒更新"
           python3 -c "from arm.lab import txopage; txopage.build()" || echo "::warning::選擇權頁沒建成"
           # 自算台指 30 天隱含波動率（景氣頁技術面 T10 的歷史；docs/lab_dims_plan.md 第 4 節）：最近 2 個月重算
           timeout 120 python3 scripts/run_txoiv.py --root txodata || echo "::warning::台指隱含波動率沒算出來"
-          [ -n "$(git status --porcelain -- data/lab/txo_calc.json data/lab/premkt.json data/lab/fut/night.json data/lab/fut/pmreview.json dashboard/x9op.html data/lab/heat/txoiv.json.gz data/lab/txo_o4_live.json data/lab/pm858_research.json)" ] || { echo "作戰表沒變"; exit 0; }
+          [ -n "$(git status --porcelain -- data/lab/txo_calc.json data/lab/premkt.json data/lab/fut/night.json data/lab/fut/pmreview.json dashboard/x9op.html data/lab/heat/txoiv.json.gz data/lab/txo_o4_live.json data/lab/pm858_research.json data/lab/cosmos/gold.json data/lab/cosmos_live.json)" ] || { echo "作戰表沒變"; exit 0; }
           git config user.name "josephchan00000"
           git config user.email "51159474+josephchan00000@users.noreply.github.com"
           git add data/lab/txo_calc.json
@@ -87,6 +90,7 @@ jobs:
           git add -f data/lab/fut/pmreview.json 2>/dev/null || true   # 盤前自我檢討（arm/lab/pmreview.py）
           git add data/lab/heat/txoiv.json.gz 2>/dev/null || true
           git add data/lab/txo_o4_live.json 2>/dev/null || true
+          git add data/lab/cosmos/gold.json data/lab/cosmos_live.json 2>/dev/null || true   # 宇宙策略的紙上成績（arm/lab/cosmoslive.py）
           git add -f data/lab/pm858_research.json 2>/dev/null || true   # 08:58 再估的過去日子（arm/lab/pm858.py）
           git add -f dashboard/x9op.html 2>/dev/null || true
           git commit -q -m "chore: 選擇權作戰表 $(date '+%F %H:%M')"

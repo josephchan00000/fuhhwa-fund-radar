@@ -101,18 +101,19 @@ def score(ex: np.ndarray, looks) -> np.ndarray:
 
 # ── 部位 ────────────────────────────────────────────────────────────────────
 
-def week_ends(cal: list[str]) -> list[int]:
-    """每個 ISO 週的最後一個交易日（最後一週還沒過完＝最後一天不是星期五以後就不算）。"""
+def week_ends(cal: list[str], nxt: str | None = None) -> list[int]:
+    """每個 ISO 週的最後一個交易日（最後一週還沒過完＝最後一天不是星期五以後就不算；nxt＝下一個交易日，知道就照它判斷：星期五休市的那一週）。"""
     wk = [date.fromisoformat(d).isocalendar()[:2] for d in cal]
     out = [k for k in range(len(cal) - 1) if wk[k] != wk[k + 1]]
-    if cal and date.fromisoformat(cal[-1]).weekday() >= 4:
+    if cal and (date.fromisoformat(cal[-1]).weekday() >= 4 or (nxt and date.fromisoformat(nxt).isocalendar()[:2] != wk[-1])):
         out.append(len(cal) - 1)
     return out
 
 
 def trend_w(A: dict, U: list[str], looks=S.LOOKS, vol_t: float = S.VOL_T, cap: float = S.CAP_TREND,
-            one: float = S.CAP_ONE, base: float = S.BASE) -> np.ndarray:
-    """趨勢引擎的部位 w[u, a]（A＝{代號: asset()}，U＝聯集日曆）。base＝底倉比例，1＝不看趨勢（B4）、0＝全看趨勢。"""
+            one: float = S.CAP_ONE, base: float = S.BASE, nxt: str | None = None, goal: list | None = None) -> np.ndarray:
+    """趨勢引擎的部位 w[u, a]（A＝{代號: asset()}，U＝聯集日曆）。base＝底倉比例，1＝不看趨勢（B4）、0＝全看趨勢。
+    nxt＝最後一天之後的下一個交易日（紙上成績用）；goal＝給一個空清單，放進最後一次決定的部位（可能還沒換）。"""
     ks = list(A)
     sc = [base + (1 - base) * score(A[a]["ex"], looks) for a in ks]
     vo = [ewvol(A[a]["ex"]) for a in ks]
@@ -121,7 +122,7 @@ def trend_w(A: dict, U: list[str], looks=S.LOOKS, vol_t: float = S.VOL_T, cap: f
     cur = np.zeros(len(ks))                               # 決定好的目標（買賣要到各市場下一個交易日收盤）
     todo: dict[int, list] = {}
     dec = {}
-    for u in week_ends(U):
+    for u in week_ends(U, nxt):
         t = np.zeros(len(ks))
         for j in range(len(ks)):
             k = bisect.bisect_right(cals[j], U[u]) - 1
@@ -134,6 +135,8 @@ def trend_w(A: dict, U: list[str], looks=S.LOOKS, vol_t: float = S.VOL_T, cap: f
             new = t
         dec[u] = new
         cur = new
+    if goal is not None:
+        goal[:] = cur.tolist()
     uix = {d: i for i, d in enumerate(U)}
     for u, new in dec.items():
         for j in range(len(ks)):

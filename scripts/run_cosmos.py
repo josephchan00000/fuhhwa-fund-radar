@@ -48,6 +48,23 @@ def beats(p, b):
     return p["x"] > b["x"]
 
 
+def stack_plan(V, ov):
+    """台股交易計畫回測那一段（candrun.tw_plan_parts）＋疊加：不留現金、留一成、留兩成。"""
+    from arm.lab import candrun as R, core as CO, corespec as K, cosmoslive as L
+    X = R.tw_plan_parts()
+    cal, T, rf, a, b, g = X["cal"], X["T"], X["rf"], X["pa"], X["pb"], X["g"]
+    nav = CO.simulate(X["tot"], rf, CO.held(X["F"]["on"]), a, b, K.COST["tw"], g * X["boom"] + (1 - g) * X["star"],
+                      np.ones(T, bool), np.zeros(T), K.COST["tw_stk"], K.core_of("tw"))
+    lv = np.cumprod(1 + ov)
+    at = np.array([lv[bisect.bisect_right(V, d) - 1] for d in cal[a:b]])
+    o = np.concatenate([[0.0], at[1:] / at[:-1] - 1])
+    r = np.concatenate([[0.0], nav[1:] / nav[:-1] - 1])
+    h = np.concatenate([[0.0], np.asarray(X["tot"])[a + 1:b]])
+    st = lambda q: {k: v for k, v in C.stats(q, q, list(cal[a:b]), 0, b - a - 1).items() if k in ("x", "cagr", "mdd")}    # noqa: E731
+    return {"a": cal[a], "b": cal[b - 1], "plan": st(r), "hold": st(h), "full": st(r + o), "corr": float(np.corrcoef(r[1:], o[1:])[0, 1]),
+            **{f"res{c}": st((1 - c) * r + o) for c in L.RESERVE}}
+
+
 def main() -> int:
     D = TL.load_carry()
     A = {a: C.asset(a, D) for a in S.ASSETS}
@@ -171,6 +188,22 @@ def main() -> int:
             t = XT.trade_stats(X[k]["px"], tr, 200, S.COST)
             out["pull_c"][k] = {"new": new, **{f: t.get(f) for f in ("n", "win", "avg", "base", "base_avg", "worst", "hold")},
                                 "ok": t["avg"] > 0 and t["win"] - t["base"] >= S.PULL_EDGE}
+    # 疊在台股交易計畫上（STACK；只描述）
+    from arm.lab import cosmoslive as L
+    Z = {a: A[a] for a in S.STACK["assets"]}
+    V = [d for d in C.union(Z) if d <= end]
+    ez, wz = C.on_union(Z, V, "ex"), C.trend_w(Z, V, cap=S.STACK["cap"])
+    ls = bisect.bisect_left(V, S.START)
+    g = C.run(wz, ez, C.cash_ret(V, D) * 0, L.ROLL, ls)
+    lvl = np.cumprod(1 + g["ex"][ls:])
+    r63 = lvl[L.CHECK:] / lvl[:-L.CHECK] - 1
+    out["stack"] = {"full": C.stats(g["ex"], g["ex"], V, ls, len(V) - 1), "avg_gross": float(wz[ls:].sum(1).mean()),
+                    "d63": {"p5": float(np.percentile(r63, 5)), "p50": float(np.percentile(r63, 50)), "p95": float(np.percentile(r63, 95)), "lose": float((r63 < 0).mean())}}
+    try:
+        out["stack"]["plan"] = stack_plan(V, g["ex"])
+    except Exception as e:                                # noqa: BLE001 —— 官方行情還沒換好時台股計畫算不出來
+        print("台股計畫沒算出來，沿用上次的：", type(e).__name__, str(e)[:80])
+        out["stack"]["plan"] = (((json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}).get("stack")) or {}).get("plan")
     # 判定
     m, cm = out["main"], out["cmp"]
     ok = lambda s: beats(s, b1) and s["mdd"] <= S.MDD_X * b1["mdd"]             # noqa: E731
