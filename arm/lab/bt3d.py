@@ -36,12 +36,12 @@ def events() -> dict[str, list[tuple]]:
     return {c: sorted(set(v), key=lambda x: (x[0], x[1])) for c, v in ev.items()}
 
 
-@store.memo("v3me_tw", "v3me_tp")
+@store.memo("v3me_tw", "v3me_tp", "divtw", "v3div", "stkdiv.json", "unitchg.json")
 def month_end_caps() -> list[tuple[str, dict]]:
     """[(月底日, {代號: 市值})]，上市＋上櫃同月合併，依日期排序。"""
     by: dict[str, tuple[str, dict]] = {}
     for kind in ("v3me_tw", "v3me_tp"):
-        for ym, doc in store.load(kind):
+        for ym, doc in PT.me_load(kind):
             d0, m0 = by.get(ym, ("", {}))
             caps = {c: px * sh for c, (px, sh) in (doc.get("s") or {}).items() if px and sh}
             by[ym] = (max(d0, doc.get("d") or ""), {**m0, **caps})

@@ -33,16 +33,17 @@ def _days(a: str, b: str) -> int:
 REFUND = ("退還", "現金減資")          # 減資原因欄：證交所寫「退還股款」、櫃買寫「現金減資」；其他＝彌補虧損（同時辦的寫在一起，照股數比）
 
 
-def cut_ratio(b: float, ref: float, why: str, x: float | None = None, paid: bool = True) -> float:
+def cut_ratio(b: float, ref: float, why: str, x: float | None = None, paid: bool = True) -> float | None:
     """減資的股數倍數（舊 ÷ 新）。彌補虧損＝參考價 ÷ 停牌前收盤；退還股款（每股退 10 元 × 減資比 q）的參考價少了退回的錢：
     參考價＝(停牌前收盤 − 10q) ÷ (1 − q) → 倍數＝1 ÷ (1 − q)。三種情況改用 x＝月底發行股數的前後比（整數股，最準）：股價在 10 元附近解不出 q；
-    x 和算出來的只差參考價的進位；那一年的除息表上沒有現金股利（paid＝False）——多半和減資同一天發，參考價把股利也扣掉了（中環 2022、奇偶 2024）。"""
+    x 和算出來的只差參考價的進位；那一年的除息表上沒有現金股利（paid＝False）——多半和減資同一天發，參考價把股利也扣掉了（中環 2022、奇偶 2024）。
+    解不出 q、月底股數也還沒有＝None（下個月底的快照來了就有）。"""
     f = ref / b
     if not any(w in (why or "") for w in REFUND):
         return f
     q = (ref - b) / (ref - 10) if abs(ref - 10) > 0.5 else 0
     k = 1 / (1 - q) if 0 < q < 0.95 else None
-    return x if x and (k is None or not paid or abs(1 - 1 / x - q) < 0.002 + 0.006 / abs(ref - 10)) else k or f
+    return x if x and (k is None or not paid or abs(1 - 1 / x - q) < 0.002 + 0.006 / abs(ref - 10)) else k
 
 
 def _cut_shares(mp: dict, ex: str) -> float | None:
@@ -64,9 +65,9 @@ def events() -> dict[str, list[tuple]]:
     out: dict[str, dict] = {c: {d: (k, "stk") for d, _, k in v if k and k < 0.9995} for c, v in PT.share_events().items()}
     mp, paid = company.month_px(), {(c, x[0][:4]) for c, v in company.dividends().items() for x in v if x[1] != 0}
     for d, c, b, ref, kind, *why in (store.read_json("unitchg.json", {}) or {}).get("rows") or []:
-        if b and ref:
-            out.setdefault(c, {})[d] = (ref / b, "par") if kind in (1, 3) else (
-                cut_ratio(b, ref, why[0] if why else "", _cut_shares(mp.get(c) or {}, d), (c, d[:4]) in paid), "cut")
+        k = ref / b if kind in (1, 3) else cut_ratio(b, ref, why[0] if why else "", _cut_shares(mp.get(c) or {}, d), (c, d[:4]) in paid)
+        if k and abs(k - 1) > 0.0005:                                  # 倍數 1＝沒有換單位（後面要除以 log k）
+            out.setdefault(c, {})[d] = (k, "par" if kind in (1, 3) else "cut")
     for c, (d, k) in HALTED.items():
         out.setdefault(c, {})[d] = (k, "cut")
     return {c: sorted((d, k, kind) for d, (k, kind) in v.items()) for c, v in out.items() if v}

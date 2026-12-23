@@ -43,6 +43,7 @@ def test_cut_ratio_by_the_official_reason():
     assert abs(E.cut_ratio(81.3, 105.06, "現金減資", 1.42) - 4 / 3) < 0.002                      # 股數比差太多（別的增減資混在一起）：不用
     assert E.cut_ratio(11.7, 11.88, "退還股款", 10 / 9) == 10 / 9 and E.cut_ratio(10.0, 10.0, "退還股款", 1.25) == 1.25   # 中電 2020：參考價進位差很多
     assert E.cut_ratio(20.0, 19.5, "退還股款", 1.25) == 1.25 == E.cut_ratio(20.0, 22.0, "退還股款", 1.25, paid=False)      # 同一天還發股利
+    assert E.cut_ratio(10.0, 10.0, "退還股款") is None                                                      # 解不出來、月底股數還沒有
     assert E._cut_shares({"2020-08": (1, 200), "2020-09": (1, 200), "2020-11": (1, 150)}, "2020-11-02") == 200 / 150 and E._cut_shares({}, "2020-11-02") is None
 
 
@@ -149,3 +150,16 @@ def test_by_level_refuses_when_it_cannot_tell():
     assert E.by_level([old, new * 1.04] * 3 + [new, old] * 3, err, W, [0.0] * 12, g, [4, 5, 6, 7], 7) is None             # 這一家平常就跳來跳去
     assert E.by_level(S, [0.001] * 5 + [0.2] * 2 + [0.001] * 5, W, [0.0] * 12, g, [4, 5, 6, 7], 6) == 6                    # 第 5、6 份看不出來 → 5～7 都說得通，照另一個算法
     assert E.by_level(S, err, W, [0.0] * 4 + [0.3] * 4 + [0.0] * 4, g, [4, 5, 6, 7], 6) is None                            # 那幾季股數一直在增加（現金增資）
+
+
+def test_a_refund_near_ten_dollars_waits_for_the_month_end_share_count(monkeypatch):
+    """每股退 10 元、股價也在 10 元附近：參考價看不出減了幾成。月底股數出來以前先不算這一件，不能當成倍數 1（後面要除以 log 倍數，會整個當掉）。"""
+    from arm.lab import company, store
+    monkeypatch.setattr(store, "_MEMO", {})
+    monkeypatch.setattr(store, "read_json", lambda f, d=None: {"rows": [["2026-12-21", "1234", 10.0, 10.0, 0, "退還股款"]]} if f == "unitchg.json" else d)
+    mp = {"1234": {"2026-10": (10.0, 100), "2026-11": (10.0, 100)}}
+    monkeypatch.setattr(company, "month_px", lambda: mp)
+    assert "1234" not in E.events()
+    monkeypatch.setattr(store, "_MEMO", {})
+    mp["1234"]["2026-12"] = (10.0, 80)
+    assert E.events()["1234"] == [("2026-12-21", 1.25, "cut")]

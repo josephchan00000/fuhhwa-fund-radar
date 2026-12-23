@@ -349,3 +349,20 @@ def test_research_export_market_yearly_and_curve():
     assert a["d"] == ["2024-12-31", "2025-06-30", "2025-12-31", "2026-01-05", "2026-03-31"] and a["t"][-1] == 1.32
     al = bt3l._all(P, cv)
     assert al["d0"] == "2024-12-31" and al["tr_cagr"] is not None and al["tr_mdd"] == 0.0
+
+
+def test_month_end_market_cap_uses_the_share_count_of_that_day(monkeypatch):
+    """上市配股：股價在除權日換了單位，月底快照的股數一到三個月後才跟上（2013 年起 1,190 個月底列，28 個因此跨過 50 億門檻）→ 讀的時候照官方倍數換，跟上了就停。"""
+    from arm.lab import bt3d, store
+    from arm.lab import packtest as PT
+    caps = dict(bt3d.month_end_caps())
+    assert abs(caps["2026-09-30"]["6669"] / 1.158e12 - 1) < 0.01                                   # 緯穎 9/2 除權，快照的股數還是舊的（3,884 億）
+    monkeypatch.setattr(store, "_MEMO", {})
+    monkeypatch.setattr(PT, "share_events", lambda: {"1101": [("2024-08-05", 0.8, 0.8)], "1102": [("2024-08-05", 0.8, 0.8)]})
+    monkeypatch.setattr(PT, "units", lambda: {"1103": [("2024-08-20", 1.25, 10)], "1104": [("2024-08-20", 1.25, 10)]})
+    n = {"2024-05": (100, 100, 100, 100), "2024-06": (100, 100, 100, 100), "2024-07": (100, 100, 100, 80), "2024-08": (100, 125, 100, 80), "2024-09": (125, 125, 80, 80)}
+    docs = [(ym, {"d": ym + "-28", "s": {str(1101 + i): [10.0, x] for i, x in enumerate(v)}}) for ym, v in n.items()]
+    monkeypatch.setattr(PT.store, "load", lambda kind, **k: docs if kind == "v3me_tw" else [])
+    got = {ym: [round(x["s"][c][1], 6) for c in ("1101", "1102", "1103", "1104")] for ym, x in PT.me_load("v3me_tw")}
+    assert got == {"2024-05": [100] * 4, "2024-06": [100] * 4, "2024-07": [100, 100, 100, 80], "2024-08": [125, 125, 80, 80], "2024-09": [125, 125, 80, 80]}
+    assert docs[3][1]["s"]["1101"] == [10.0, 100]                                                  # 讀進來的原檔沒被改到

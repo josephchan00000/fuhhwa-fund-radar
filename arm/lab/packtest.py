@@ -113,6 +113,42 @@ def _me_before(c: str, ym: str, xs: dict, n: int = 3) -> list:
     return out
 
 
+ME_LAG = 4          # 月底快照：配股、減資之後的股數最慢第 4 個月底跟上
+
+
+@store.memo("v3me_tw", "divtw", "v3div", "stkdiv.json", "unitchg.json")
+def me_fix() -> dict[str, dict[str, float]]:
+    """上市月底快照的發行股數還沒跟上配股、減資的 → {月: {代號: 要乘的倍數}}。股價在除權日就換了單位，股數要等變更登記完成（2013 年起 1,300 多次配股，
+    八成在第一個月底還是舊的）→ 市值少算那一次配股的比例（緯穎 2026-09-30 只剩三分之一）。和 issued_now 同一個判斷：表上還和除權前一樣的才換，
+    一跟上就停；上櫃的股數和行情在同一張表、當天就對。"""
+    docs = [(ym, x.get("d") or "", x.get("s") or {}) for ym, x in store.load("v3me_tw")]
+    dd, out = [d for _, d, _ in docs], {}
+    n = lambda j, c: (docs[j][2].get(c) or [None, None])[1] if 0 <= j < len(docs) else None      # noqa: E731
+    ev = [(c, ex, k, False) for c, v in share_events().items() for ex, _, k in v] + [(c, ex, f, True) for c, v in units().items() for ex, f, _ in v]
+    for c, ex, k, cut in ev:
+        i = bisect.bisect_left(dd, ex)
+        b = n(i - 1, c)
+        if not b or not k or abs(k - 1) < 0.0005:
+            continue
+        half = 0.5 * abs(math.log(k))
+        if cut and any(abs(math.log(b / q)) >= half for j in (2, 3, 4) if (q := n(i - j, c))):
+            continue                                                                         # 停牌前表就先換了
+        for j in range(i, i + ME_LAG):
+            a = n(j, c)
+            if not a or abs(math.log(a / b)) >= half:
+                break
+            m = out.setdefault(docs[j][0], {})
+            m[c] = m.get(c, 1.0) / k
+    return out
+
+
+def me_load(kind: str) -> list[tuple[str, dict]]:
+    """月底快照（v3me_tw／v3me_tp），上市的發行股數已照 me_fix 換好。算市值一律讀這個，不要直接讀檔。"""
+    fx = me_fix() if kind == "v3me_tw" else {}
+    return [(ym, {**x, "s": {**x["s"], **{c: [x["s"][c][0], x["s"][c][1] * m] for c, m in fx[ym].items()}}} if ym in fx else x)
+            for ym, x in store.load(kind)]
+
+
 def issued_now(xt: dict, d: str, days: list[str], read, se: dict | None = None) -> dict[str, int]:
     """上市發行股數 → d 那天的股數單位。xt＝d 或之前最新的外資持股表 {代號: [持股比, 發行股數]}；配股要晚 10～54 個交易日才反映在表上，
     減資、變更面額多半停牌期間就更新（20 件裡 18 件），股價在除權日、恢復買賣日就換了單位 → 表上還和之前一樣的，照官方倍數換。

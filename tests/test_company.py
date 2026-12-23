@@ -26,8 +26,9 @@ def test_co_doc_units_rounding_and_trim():
 
 def test_build_co_writes_only_changed_and_removes_delisted(monkeypatch, tmp_path):
     from arm import stockmeta
-    from arm.lab import bt3d, v3data
+    from arm.lab import bt3d, store, v3data
     from arm.lab import packtest as PT
+    monkeypatch.setattr(store, "_MEMO", {})                          # 假資料算出來的東西不要留給後面的測試
     lst = {"1301": "tw", "6488": "tp"}
     monkeypatch.setattr(company, "listed_now", lambda: dict(lst))
     monkeypatch.setattr(v3data, "load_fs", lambda: {"1301": {"2026-06-30": {"rev": 1000.0, "eps": 1.0}}})

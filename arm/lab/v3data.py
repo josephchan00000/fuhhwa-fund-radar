@@ -117,9 +117,10 @@ def current_list() -> list[tuple[str, str, float]]:
 
 def me_caps() -> dict[str, float]:
     """各代號歷次月底市值的最大值（上市＋上櫃）。"""
+    from .packtest import me_load
     mx: dict[str, float] = {}
     for kind in ("v3me_tw", "v3me_tp"):
-        for _, doc in store.load(kind):
+        for _, doc in me_load(kind):
             for c, (px, sh) in (doc.get("s") or {}).items():
                 if px and sh:
                     mx[c] = max(mx.get(c, 0.0), px * sh)
@@ -290,9 +291,8 @@ def run(budget_s: float = 2700) -> dict:
 
 def me_from_mkt() -> int:
     """月底市值快照從每日官方分片補（上市 q_tw × x_tw 發行股數、上櫃 q_tp 內含發行股數），不發請求。
-    只補「已過完、還沒有快照」的月份；回測 v3 的市值口徑（最近一個月底）每天名單照用。"""
+    只補「已過完、還沒有快照」的月份；回測 v3 的市值口徑（最近一個月底）每天名單照用。存官方表上的股數，還沒跟上配股的讀的時候才換（packtest.me_load）。"""
     from .. import clock
-    from . import packtest as PT
     cur = clock.today_tw().isoformat()[:7]
     last: dict[str, str] = {}
     for d in store.dates("mkt"):
@@ -305,8 +305,7 @@ def me_from_mkt() -> int:
         doc = store.read("mkt", d) or {}
         q_tw, x_tw, q_tp = doc.get("q_tw") or {}, doc.get("x_tw") or {}, doc.get("q_tp") or {}
         if ym not in have_tw and q_tw and x_tw:
-            iss = PT.issued_now(x_tw, d, store.dates("mkt"), lambda x: store.read("mkt", x))
-            s = {c: [q[3], iss[c]] for c, q in q_tw.items() if stock(c) and q and q[3] and iss.get(c)}
+            s = {c: [q[3], x_tw[c][1]] for c, q in q_tw.items() if stock(c) and q and q[3] and len(x_tw.get(c) or []) > 1 and x_tw[c][1]}
             if len(s) >= 500:
                 store.write("v3me_tw", ym, {"d": d, "s": s, "src": "mkt"})
                 n += 1
