@@ -92,7 +92,7 @@ jobs:
           git commit -q -m "chore: 選擇權作戰表 $(date '+%F %H:%M')"
           for i in 1 2 3; do
             git push origin HEAD:main && exit 0
-            git pull --rebase origin main || git rebase --abort || true
+            git pull --rebase --autostash origin main || git rebase --abort || true
             sleep 5
           done
           echo "::warning::作戰表沒推上 main（資料分支照常 commit）"
@@ -111,7 +111,7 @@ jobs:
           du -sh . 2>/dev/null || true
           for i in 1 2 3; do
             git push origin HEAD:claude/txo-data && exit 0
-            git pull --rebase origin claude/txo-data || git rebase --abort || true
+            git pull --rebase --autostash origin claude/txo-data || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 失敗"; exit 1

@@ -50,7 +50,7 @@ jobs:
           for i in 1 2 3; do
             git push origin HEAD:main && exit 0
             echo "push 被拒（第 $i 次），rebase 後重試…"
-            git pull --rebase -X theirs origin main || git rebase --abort || true
+            git pull --rebase --autostash -X theirs origin main || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 連續失敗——重驗結果未入 main"; exit 1

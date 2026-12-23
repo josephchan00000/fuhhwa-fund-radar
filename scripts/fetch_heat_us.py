@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import argparse
-import signal
 import sys
 import time
 from datetime import date, timedelta
@@ -30,6 +29,7 @@ from arm.lab import heat as H  # noqa: E402
 from arm.lab import heatdata as HD  # noqa: E402
 from arm.lab import heatfetch_us as U  # noqa: E402
 from arm.lab import bubindfetch as BF  # noqa: E402
+from arm.lab import limits  # noqa: E402
 from arm.clock import now_tw, today_tw  # noqa: E402
 
 NAMES = ["us_px_spx", "us_px_ixic", "us_px_ndx", "us_px_sox", "us_vxn", "us_vix3m", "us_dxy", "us_rsp", "us_spy", "us_qqq", "us_qqew",
@@ -52,38 +52,12 @@ TOTAL_S = 380                        # 每天那一班：過了這麼久就不�
 HARD_S = 405                         # 開了的也要在這之前結束（留時間寫檔）
 
 
-class TooLong(BaseException):
-    """一個來源等太久。用 BaseException：抓取程式裡的 except Exception 不會把它吃掉、繼續等下一個請求。"""
-
-
-def _alarm(*_):
-    raise TooLong
-
-
 def log(msg: str) -> None:
     print(msg, flush=True)
 
 
 def run(name: str, fn, *a, limit: float | None = None, **kw) -> bool:
-    """跑一個來源；limit＝最多等幾秒（None＝不限，回補用）。"""
-    t0 = time.time()
-    old = signal.signal(signal.SIGALRM, _alarm) if limit else None
-    try:
-        if limit:
-            signal.setitimer(signal.ITIMER_REAL, limit, 10)    # 之後每 10 秒再叫一次：第一次可能剛好在等平行請求收尾
-        n = fn(*a, **kw)
-        log(f"[heat-us] {name}: {n} 筆新增或改動（{time.time() - t0:.0f}s）")
-        return True
-    except TooLong:
-        log(f"[heat-us] {name} ✗ 超過 {limit:.0f} 秒，放棄這一個、其他照抓")
-        return False
-    except Exception as e:                                    # noqa: BLE001 —— 每個來源各自失敗
-        log(f"[heat-us] {name} ✗ {type(e).__name__}: {str(e)[:200]}（{time.time() - t0:.0f}s）")
-        return False
-    finally:
-        if limit:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, old)
+    return limits.run("heat-us", name, fn, *a, limit=limit, **kw)
 
 
 def lppls_update() -> None:

@@ -8,8 +8,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _mod():
-    sp = importlib.util.spec_from_file_location("fetch_heat_us", ROOT / "scripts" / "fetch_heat_us.py")
+def _mod(name="fetch_heat_us"):
+    sp = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
     m = importlib.util.module_from_spec(sp)
     sp.loader.exec_module(m)
     return m
@@ -73,8 +73,8 @@ def test_stuck_parallel_requests_are_also_given_up():
     """平行請求卡住：放棄的那一刻會先等還在跑的請求收尾，要再叫一次才出得來。"""
     from concurrent.futures import ThreadPoolExecutor
     m = _mod()
-    real = m.signal.setitimer
-    m.signal.setitimer = lambda w, s, i=0: real(w, s, 0.3 if i else 0)     # 測試不等 10 秒
+    real = m.limits.signal.setitimer
+    m.limits.signal.setitimer = lambda w, s, i=0: real(w, s, 0.3 if i else 0)     # 測試不等 10 秒
 
     def stuck():
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -84,7 +84,7 @@ def test_stuck_parallel_requests_are_also_given_up():
         assert m.run("平行", stuck, limit=0.3) is False
         assert time.time() - t0 < 2
     finally:
-        m.signal.setitimer = real
+        m.limits.signal.setitimer = real
 
 
 def test_treasury_fills_yields_the_mirror_does_not_have_yet(monkeypatch):
@@ -375,3 +375,33 @@ def test_sox_weights_site_down_gives_up_after_two_tries(monkeypatch):
     FF.constituents("2026-12-22")
     sox = [t for t in waits if t == 30]
     assert len(sox) == 2
+
+
+def test_taiwan_side_has_the_same_guard(monkeypatch, capsys):
+    """台股景氣那支（fetch_heat）以前沒有時間上限：一個站卡住，後面全部沒抓、月資料的紀錄也沒存（2026-12-23）。"""
+    m = _mod("fetch_heat")
+    ran, saved, lim = [], [], {}
+    monkeypatch.setattr(m, "today_tw", lambda: __import__("datetime").date(2026, 12, 22))
+    monkeypatch.setattr(m.HD, "load", lambda k: {} if k == "_state" else {"2026-12-21": 1.0, "2026-09": 1.0})
+    monkeypatch.setattr(m.HD, "save", lambda k, src, d: saved.append((k, dict(d))) or True)
+    monkeypatch.setattr(m.HD, "waiting", lambda *a: False)
+
+    def fake(name, fn, *a, limit=None, **k):
+        ran.append(name)
+        lim[name] = limit
+        return name != "pmi"
+    monkeypatch.setattr(m, "run", fake)
+    m.daily()
+    assert ran[-1] == "寬度與深度" and all(lim.values()) and len(ran) > 25
+    assert {k for k, _ in saved} == {"_state"} and "ndc" in saved[0][1] and "pmi" not in saved[-1][1] and "mmf" in saved[-1][1]
+    assert m.LIMIT_S < m.TOTAL_S < m.HARD_S < 420
+    ran.clear()
+    t = iter([1000.0] + [1000.0 + 370.0] * 500)
+    monkeypatch.setattr(m.time, "time", lambda: next(t))
+    m.daily()
+    assert max(lim.values()) <= m.HARD_S - 370                                 # 快到時限才輪到的，上限跟著縮短
+    ran.clear()
+    monkeypatch.setattr(m, "TOTAL_S", -1)
+    t = iter([1000.0] * 500)
+    m.daily()
+    assert ran == [] and "這一班沒抓" in capsys.readouterr().out

@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     # 同 afterhours_refresh 2026-08-07 教訓：timeout 含排隊時間，本班 17:40 cron 實測
     # 常遲 1.5~3 小時、落在容量低谷，10 分鐘排隊上限太緊會平白吃 failure 信。
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       TZ: Asia/Taipei
     steps:
@@ -70,7 +70,9 @@ jobs:
           if [ "${{ inputs.probe }}" = "true" ]; then
             TZ=Asia/Taipei python3 scripts/fetch_etf_holdings.py --probe
           else
-            TZ=Asia/Taipei python3 scripts/fetch_etf_holdings.py
+            # 平常 3～5 分鐘；卡住就放棄這一輪、沿用既有落檔，後面的重建照跑（程式自己出錯照樣標失敗）
+            rc=0; TZ=Asia/Taipei timeout -k 10 900 python3 scripts/fetch_etf_holdings.py || rc=$?
+            case $rc in 124|137) echo "::warning::持股抓取超過 15 分鐘，沿用既有落檔";; *) exit $rc;; esac
           fi
 
       # 2026-11-24 使用者選「先試一輪抓官網」：etfinfo 固定晚一天的主動式台股 10 檔＋本家 00409A，投信官網當晚有沒有完整持股（只印、不落檔）

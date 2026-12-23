@@ -58,7 +58,7 @@ jobs:
           git commit -q -m "chore: 美股飆股資料每週更新 $(date '+%F %H:%M')" || { echo "無變更"; exit 0; }
           for i in 1 2 3; do
             git push origin HEAD:claude/ussx-data && exit 0
-            git pull --rebase origin claude/ussx-data || git rebase --abort || true
+            git pull --rebase --autostash origin claude/ussx-data || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 失敗"; exit 1
@@ -86,7 +86,7 @@ jobs:
           git commit -q -m "chore: 美股三成每週紀錄 $(date '+%F %H:%M')" || { echo "紀錄沒有變"; exit 0; }
           for i in 1 2 3; do
             git push origin HEAD:main && exit 0
-            git pull --rebase origin main || git rebase --abort || true
+            git pull --rebase --autostash origin main || git rebase --abort || true
             sleep 5
           done
           echo "::error::push 到 main 失敗"; exit 1

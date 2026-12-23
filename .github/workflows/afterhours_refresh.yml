@@ -52,7 +52,8 @@ jobs:
     # 機器就被此 timeout 砍掉 → run ❌ 寄了兩封 failure 信（資料其實早在 21:05 班全數
     # 入庫、零影響）。工作本體僅 1~2 分鐘，30 分鐘全是給排隊的容忍度；真正的資料缺口
     # 警報仍由「完整性斷言」負責，與此無關。
-    timeout-minutes: 30
+    # 2026-12-23 由 30 放寬：各步的 timeout 加起來 62 分鐘，幾個來源同時變慢時整支先被砍、抓到的全部沒 commit（tests/test_workflow_limits.py 會加總）
+    timeout-minutes: 90
     env:
       TZ: Asia/Taipei
     steps:

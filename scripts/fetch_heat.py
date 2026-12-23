@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from arm.lab import heat as H  # noqa: E402
 from arm.lab import heatdata as HD  # noqa: E402
 from arm.lab import heatfetch as F  # noqa: E402
+from arm.lab import limits  # noqa: E402
 from arm.lab import crashfetch as CF  # noqa: E402
 from arm.clock import now_tw, today_tw  # noqa: E402
 
@@ -37,6 +38,7 @@ NAMES = ["margin", "inst", "futi", "opti", "mtxoi", "pcr", "vixtw", "taiex", "vi
 DUE = {"twcpi": (1, 5)}
 # 公布日重抓（行事曆官方自動補值要當晚拿到，docs/macrocal_fill_plan.md 第二段）：{檔名: (下個月第幾天起, 台北幾點以後, 看第幾欄)}；
 # 上個月的數字照時程該出來了而還沒有＝那幾天晚上的班次不受「一天成功一次」限制（heatdata.waiting）
+LIMIT_S, TOTAL_S, HARD_S = 60, 380, 405      # 一個來源最多等幾秒、過了幾秒不再開新的、開了的最晚幾秒結束（步驟的 timeout 是 420；同 fetch_heat_us）
 WATCH = {"ndc": (22, 16, 6), "orders": (18, 16, None), "twcpi": (5, 16, 1), "uscpi": (10, 21, None)}
 
 
@@ -44,13 +46,8 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-def run(name: str, fn, *a, **kw) -> None:
-    t0 = time.time()
-    try:
-        n = fn(*a, **kw)
-        log(f"[heat] {name}: {n} 筆新增或改動（{time.time() - t0:.0f}s）")
-    except Exception as e:                                    # noqa: BLE001 —— 每個來源各自失敗
-        log(f"[heat] {name} ✗ {type(e).__name__}: {str(e)[:200]}（{time.time() - t0:.0f}s）")
+def run(name: str, fn, *a, limit: float | None = None, **kw) -> bool:
+    return limits.run("heat", name, fn, *a, limit=limit, **kw)
 
 
 def since(name: str, days: int, floor: str) -> str:
@@ -77,29 +74,32 @@ def due_month(name: str, today: date) -> bool:
 
 
 def daily() -> None:
+    t0 = time.time()
     today = today_tw()
     st = HD.load("_state")
-    ok = dict(st)
+    late: list[str] = []
 
     now = now_tw()
-
-    def monthly(key: str, fn, *a) -> None:                   # 一天成功一次；在等新月份的晚上班次例外（WATCH）
-        if st.get(key) == today.isoformat() and not (key in WATCH and HD.waiting(key, now, *WATCH[key])):
-            return
-        t0 = time.time()
-        try:
-            n = fn(*a)
-            ok[key] = today.isoformat()
-            log(f"[heat] {key}: {n} 筆新增或改動（{time.time() - t0:.0f}s）")
-        except Exception as e:                                # noqa: BLE001
-            log(f"[heat] {key} ✗ {type(e).__name__}: {str(e)[:200]}")
-
     tw = today.isoformat()
 
-    def tw_run(name: str, key: str, fn, *a) -> None:      # 台灣日資料：已有今天的就不再打來源站（一天好幾班）
+    def one(name: str, fn, *a, limit: float = LIMIT_S) -> bool:
+        gone = time.time() - t0
+        if gone > TOTAL_S:
+            late.append(name)
+            return False
+        return run(name, fn, *a, limit=min(limit, HARD_S - gone))
+
+    def monthly(key: str, fn, *a, limit: float = LIMIT_S) -> None:   # 一天成功一次；在等新月份的晚上班次例外（WATCH）
+        if st.get(key) == tw and not (key in WATCH and HD.waiting(key, now, *WATCH[key])):
+            return
+        if one(key, fn, *a, limit=limit) and st.get(key) != tw:
+            st[key] = tw
+            HD.save("_state", "fetch_heat", st)               # 抓好一個記一個：整支被砍也不會下一班全部重來
+
+    def tw_run(name: str, key: str, fn, *a, limit: float = LIMIT_S) -> None:   # 台灣日資料：已有今天的就不再打來源站（一天好幾班）
         if (max(HD.load(key)) if HD.load(key) else "") >= tw:
             return
-        run(name, fn, *a)
+        one(name, fn, *a, limit=limit)
 
     tw_run("融資", "margin", F.fm_margin, since("margin", 10, "2001-01-01"))
     tw_run("三大法人", "inst", F.fm_inst, since("inst", 10, "2004-01-01"))
@@ -110,22 +110,22 @@ def daily() -> None:
     tw_run("P/C 比", "pcr", F.taifex_pcr, first)
     tw_run("台指 VIX", "vixtw", F.taifex_vix, 2)
     tw_run("加權指數", "taiex", F.yahoo, "taiex", "^TWII", since("taiex", 10, "1997-01-01"))
-    run("美國 VIX", F.yahoo, "vix", "^VIX", since("vix", 10, "1990-01-01"))
-    run("HYG", F.yahoo_adj, "hyg", "HYG", "2007-01-01")
-    run("IEF", F.yahoo_adj, "ief", "IEF", "2002-01-01")
+    one("美國 VIX", F.yahoo, "vix", "^VIX", since("vix", 10, "1990-01-01"))
+    one("HYG", F.yahoo_adj, "hyg", "HYG", "2007-01-01")
+    one("IEF", F.yahoo_adj, "ief", "IEF", "2002-01-01")
     tw_run("成交金額", "turnover", F.twse_turnover, first)
     tw_run("新台幣", "usdtwd", F.cbc_usdtwd)
     cal = sorted(HD.load("turnover"))
     qf = HD.load("qfii")
-    tw_run("外資持股", "qfii", F.twse_qfiis, [d for d in cal[-15:] if d not in qf], 120)
+    tw_run("外資持股", "qfii", F.twse_qfiis, [d for d in cal[-15:] if d not in qf], 120, limit=135)
     # 面向指標盤查新來源（docs/lab_dims_plan.md）：大額交易人每月一請求；借券賣出、當沖逐日（最近 15 個交易日缺的）
-    tw_run("大額交易人", "large", F.taifex_large, first, None, 120)
+    tw_run("大額交易人", "large", F.taifex_large, first, None, 120, limit=135)
     for key, name, fn in (("sbl", "借券賣出", F.twse_sbl), ("daytrade", "當沖", F.twse_daytrade)):
         have = HD.load(key)
-        tw_run(name, key, fn, [d for d in cal[-15:] if d not in have], 120)
-    run("有效聯邦基金利率", F.nyfed_effr, since("effr", 15, F.NYFED_START))
-    run("美國公債殖利率", F.treasury, today.year - (today.month == 1))
-    run("S&P 500", F.yahoo, "spx", "^GSPC", since("spx", 10, "2010-01-01"))
+        tw_run(name, key, fn, [d for d in cal[-15:] if d not in have], 120, limit=135)
+    one("有效聯邦基金利率", F.nyfed_effr, since("effr", 15, F.NYFED_START))
+    one("美國公債殖利率", F.treasury, today.year - (today.month == 1))
+    one("S&P 500", F.yahoo, "spx", "^GSPC", since("spx", 10, "2010-01-01"))
     monthly("ndc", F.ndc)
     monthly("pmi", F.ndc_pmi)
     monthly("orders", F.moea_orders)
@@ -136,20 +136,20 @@ def daily() -> None:
     monthly("twcap", CF.cbc_stock)                            # 大跌風險研究：上市總市值、融資（央行月資料，docs/lab_crash_plan.md）
     monthly("twmgn", CF.cbc_margin)
     monthly("sfbflow", F.sfb_flow)
-    run("外資淨匯入（人工補）", F.sfb_manual)
+    one("外資淨匯入（人工補）", F.sfb_manual)
     monthly("sitca", F.sitca_week, F.months_from(f"{first.year:04d}-{first.month:02d}"))
     if due_month("twcpi", today):
-        monthly("twcpi", F.dgbas_cpi)
-    run("廣度", F.breadth_update)
+        monthly("twcpi", F.dgbas_cpi, limit=200)            # 15MB 的 XML
+    one("廣度", F.breadth_update)
     from arm.lab import bubind as BD                            # 泡沫頁產業泡沫：台股產業指數（docs/lab_risk_plan.md 第 12 節）
     from arm.lab import icchain                                 # 細分族群名單（櫃買產業鏈平台；落檔超過 30 天才重抓，docs/lab_crash_plan.md 第 21.5 節）
-    run("產業鏈平台名單", icchain.fetch)
-    run("台股產業指數", BD.indtw_update)
+    one("產業鏈平台名單", icchain.fetch)
+    one("台股產業指數", BD.indtw_update)
     from arm.lab import mratio as MR                            # 大盤融資維持率（回補的逐檔合計＋之後的官方分片；大神策略第三段）
-    run("融資維持率", MR.update_series)
-    if ok != st:
-        HD.save("_state", "fetch_heat", ok)
-    run("寬度與深度", F.bdepth_update)                            # 訊號總覽第 4.15 節（sigspec VER 25；放最後、狀態存完之後：約 1 分鐘，逾時也只少這一項）
+    one("融資維持率", MR.update_series)
+    one("寬度與深度", F.bdepth_update, limit=240)                 # 訊號總覽第 4.15 節（sigspec VER 25；放最後：約 1 分鐘，逾時也只少這一項）
+    if late:
+        log(f"[heat] ⚠ 已經 {time.time() - t0:.0f} 秒，這一班沒抓：{'、'.join(late)}（下一班再抓）")
 
 
 def _indtw(force: bool = False) -> int:
