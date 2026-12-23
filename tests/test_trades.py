@@ -84,6 +84,16 @@ def test_rolling_last_period_is_marked_as_backtest_settlement():
     assert doc2["per"][-1]["end"] is True and {r["how"] for r in doc2["tr"]} == {"end"}
 
 
+def test_exit_on_a_halted_day_uses_the_last_close_before_the_halt():
+    """賣出那天停牌（官方行情沒有價）：賣出價＝停牌前最後收盤，不能空白。"""
+    P = _panel()
+    log = []
+    acc = bt3.account(P, PERIODS, "L", log=log)
+    px = lambda c, i, opn: None if (c, i) in (("C", 6), ("C", 5)) else P.s[c]["o" if opn else "c"][i]      # noqa: E731
+    r = next(x for x in trades.build(P.cal, PERIODS, acc["units"], log, "L", [1.0] * P.T, px=px)["tr"] if x["c"] == "C")
+    assert r["sd"] == P.cal[6] and r["sp"] == P.s["C"]["c"][4]
+
+
 def test_market_return_uses_close_before_buy():
     tr = [100, 100, 110, 121, 133.1]
     assert trades.mk_ret(tr, 1, 3, False) == pytest.approx(21.0)       # 買進前一天收盤（100）→ 賣出日收盤（121）

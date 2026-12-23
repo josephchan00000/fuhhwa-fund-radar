@@ -20,6 +20,7 @@ import re
 from .. import fund_intro as FI
 from ..clock import today_tw
 from . import board as BD
+from . import boomrange as BR
 from . import corepage as CPG
 from . import corespec as S
 from . import uscardpage as UCP
@@ -125,6 +126,10 @@ def perf_line(mk: str, bundle: dict) -> str:
     txt = (f'{CPG.yr0(s["a"])} 起 100 萬變 <b>{CPG._wan(p["m"])}</b>（{etf} 抱著 {CPG._wan(h["m"])}）・最慘跌 <b>{CPG._ab(p["mdd"])}</b>'
            f'（{CPG._ab(h["mdd"])}）・年化 {_pc((p.get("cagr") or 0), 1).lstrip("+")}（{_pc((h.get("cagr") or 0), 1).lstrip("+")}）')
     out = f'<div class="cfperf">{txt}</div>'
+    rg = BR.txt("plan") if mk == "tw" and sc.get("plan") else None
+    if rg:                                                 # 新飆股那一半：回測那一次剛好比較好（boomrange）
+        out += (f'<div class="cfperf cfq">上面用的是新飆股回測那一次的帳，剛好比較好看。同一個計畫算 {rg["n"]} 次，一年大約 {rg["yr"]}（中間 {rg["mid"]}）、'
+                f'最慘大約跌 {rg["mdd"]}（{etf} 抱著 {CPG._ab(h["mdd"])}）</div>')
     b = (CPG._qm_plan("spx", bundle.get("qm")).get("base")) if mk == "us" and CPG.qm_on("spx", bundle.get("qm")) else None
     if b and S.core_of("spx") <= 0:                       # ussxspec VER 5：判定跟原本在用的計畫比
         out += (f'<div class="cfperf cfq">原本的計畫（七成長抱 S&amp;P 500＋三成強勢品質股）同一段：100 萬變 {CPG._wan(b["plan"]["m"])}'
@@ -206,9 +211,10 @@ def boom_html(stk: dict, bundle: dict, pos: dict | None = None) -> str:
     how = ("名單上的股票分 8 格，新上名單的先買、8 格有空才買" if B.get("slots") else "依強勢排")   # corespec VER 5：新飆股＝N8
     line = (f'每週五（休市就看那一週最後一個交易日）收盤，用之前幾年的資料找出來的條件挑股票，{how}；'
             f'下一個交易日開盤買，每檔約占全部資金 {_wp(slot)}，抱 {hn} 個交易日再賣。')
-    if bm.get("cagr") is not None:
+    rg = BR.txt()
+    if bm.get("cagr") is not None and rg:
         tk = B.get("take")
-        line += (f' {CPG.yr0(bm["a"])} 年起照做每年賺 {_pc(bm["cagr"]).lstrip("+")}、最慘時跌 {bm["mdd"] * 100:.0f}%'
+        line += (f' {CPG.yr0(bm["a"])} 年起照做一年大約 {rg["yr"]}（中間 {rg["mid"]}）、最慘時大約跌 {rg["mdd"]}'
                  + (f'（{_md(tk)} 收盤照回測那本帳的持股接手，之後每週記錄驗證中）。' if tk else
                     '（2026/10/30 收盤第一次下單、從現金開始，之後每週記錄驗證中）。'))
     h = f'<h2 class="cfh">新飆股名單<span class="sub">{_e(sub)}</span></h2><div class="cfsxl">{line}</div>' + boom_spot(B, pos)
@@ -834,8 +840,8 @@ def tw_parts(data: dict, bundle: dict) -> dict:
     perf = ('<h2 class="cfh">過去照做</h2>' + perf_line("tw", bundle) + past_note("tw", data, bundle) + detail_html("tw", bundle))
     use = [s["k"] for s in stk.get("st") or []]
     bm = ((((bundle.get("R") or {}).get("mk") or {}).get("tw") or {}).get("sc") or {}).get("plan", {}).get("boom") or {}
-    bx = (f'過去照做：{CPG.yr0(bm["a"])} 年起每年賺 {_pc(bm["cagr"]).lstrip("+")}、最慘時跌 {bm["mdd"] * 100:.0f}%'
-          if bm.get("cagr") is not None else "")
+    rg = BR.txt()
+    bx = f'過去照做：{CPG.yr0(bm["a"])} 年起一年大約 {rg["yr"]}、最慘時大約跌 {rg["mdd"]}' if bm.get("cagr") is not None and rg else ""
     return {"card": card, "hold": tw_hold(G, stk, N), "sched": tw_sched(G, stk, N), "bx": bx,
             "warn": (warn_html("tw", N) if N else '<h2 class="cfh">警訊</h2><p class="cfwhy">今天的讀數還沒算出來。</p>') + ks_html("tw"),
             "perf": perf, "boom": boom_html(stk, bundle, data.get("sx_pos")), "d": d0, "nx": nx,

@@ -16,6 +16,7 @@ import math
 import re
 from datetime import date
 
+from . import boomrange as BR
 from . import corespec as S
 from . import ussxspec as QX
 
@@ -969,14 +970,14 @@ def _qm_care(mk: str, qm: dict | None) -> list[str]:
 
 
 def _boom_perf(s: dict) -> str:
-    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做每年賺 43.3%（同一段大盤 27.4%），最慘時跌 46%。」"""
-    bm = (s or {}).get("boom") or {}
-    if bm.get("cagr") is None:
+    """新飆股那本帳自己的回測一句（研究檔 plan.boom）：「；2019 年起照做一年大約 29～47%（同一段大盤 27.4%），最慘時大約跌 52%。」"""
+    bm, G = (s or {}).get("boom") or {}, BR.txt()
+    if bm.get("cagr") is None or not G:
         return "。"
     h = bm.get("hold") or {}
-    return (f'；{yr0(bm["a"])} 年起照做每年賺 {_pc(bm["cagr"], 1, False)}'
+    return (f'；{yr0(bm["a"])} 年起照做一年大約 {G["yr"]}'
             + (f'（同一段大盤 {_pc(h["cagr"], 1, False)}）' if h.get("cagr") is not None else "")
-            + f'，最慘時跌 {_ab(bm["mdd"])}。')
+            + f'，最慘時大約跌 {G["mdd"]}。')
 
 
 def details_html(mk: str, sc: dict, fw: dict | None, qm: dict | None = None) -> str:
@@ -1062,7 +1063,7 @@ def details_html(mk: str, sc: dict, fw: dict | None, qm: dict | None = None) -> 
     care = []
     if mk == "tw":
         care += [f'{BOOM_NAME}（每年只用之前的資料重找條件）沒有過事前定好的標準，2019 年起只有 7 年半、大多是多頭；'
-                 '它自己那本帳最慘時跌了將近一半。真正的考驗是 2026/10/30 起每週的紀錄。',
+                 '它自己那本帳最慘時大約跌一半。真正的考驗是 2026/10/30 起每週的紀錄。',
                  '回測裡個股策略那一半只有財報驚喜（大型股）：照現在三條策略平均只用到 59% 的位子打了折（其餘算現金）；'
                  '臺灣50 提前卡位 2024 年底、長線投信動能 2025 年才有紀錄。這些都是看過成績才挑的。',
                  f'長抱只留 {pct0(core_w(mk))}：警訊錯的時候（賣早了）少賺的比七成長抱時多很多。例如 2021/6～2022/1 那一次大盤又漲了 5.6%，'

@@ -164,8 +164,8 @@ def capture(m, el: np.ndarray, res: EN.Result, years=range(2019, 2027), top: int
     return {"years": out, "bought": tot, "done_med": float(np.median(dn)) if dn else None}
 
 
-def prep(smoke: bool = False) -> dict:
-    """面板、特徵、W7 的 R60 名單（每年只用以前的資料找的規則）、週末、引擎的 Ctx（main 與 scripts/run_sx_curve.py --book N8 共用）。"""
+def prep(smoke: bool = False, w7r: dict | None = None) -> dict:
+    """面板、特徵、W7 的 R60 名單（每年只用以前的資料找的規則；w7r＝換一份規則）、週末、引擎的 Ctx（main 與 scripts/run_sx_curve.py --book N8 共用）。"""
     rows = W9.samples(150 if smoke else None)
     codes = sorted({r["c"] for r in rows}) if smoke else None
     m, extra = LP.load(codes=codes)
@@ -173,7 +173,7 @@ def prep(smoke: bool = False) -> dict:
     fund = LP.fundamentals(extra["cal"], m.stocks)
     el = F["elig"]
     mix = {pd.Timestamp(d): i for i, d in enumerate(m.dates)}
-    W7R = json.loads((REPORTS / "W7_results.json").read_text("utf-8"))
+    W7R = w7r or json.loads((REPORTS / "W7_results.json").read_text("utf-8"))
     FO = {(f["lab"], f["y"]): f for f in W7R["folds"]}
     by_year: dict[int, list] = {}
     for r in rows:

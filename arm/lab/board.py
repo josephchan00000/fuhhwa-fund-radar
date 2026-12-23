@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import boomrange as BR
+
 ROOT = Path(__file__).resolve().parents[2]
 CONF = ROOT / "config" / "strategy_board.json"
 
@@ -126,10 +128,10 @@ def boom_rows(bundle: dict | None) -> list[dict]:
     row = {"id": "tw:boom", "name": "新飆股", "mk": "台股", "mkk": "tw", "type": "個股", "st": "use",
            "how": "每週五收盤用之前幾年找出來的條件挑股票；分 8 格、新上名單的先買，下一個交易日開盤買，抱 60 個交易日",
            "go": {"go": "tw", "at": "pk-boom"}, "today": today}
-    if bm.get("cagr") is not None:
+    G = BR.txt()
+    if bm.get("cagr") is not None and G:
         h = bm.get("hold") or {}
-        row.update({"perf": f"年化 {_pc(bm['cagr'] * 100)}", "mdd": _pc(bm["mdd"] * 100, 0),
-                    "sub": f"{bm['a'][:4]} 年起那本帳本身"})
+        row.update({"perf": f"年化 {G['yr']}", "mdd": f"約 {G['mdd']}", "sub": f"{bm['a'][:4]} 年起那本帳本身，中間 {G['mid']}"})
         if h.get("cagr") is not None:
             row.update({"ref": f"大盤 {_pc(h['cagr'] * 100)}", "mddr": _pc(h["mdd"] * 100, 0)})
     return [row]

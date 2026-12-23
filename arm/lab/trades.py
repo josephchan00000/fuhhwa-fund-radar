@@ -195,12 +195,16 @@ def build(cal: list[str], periods: list, units: list[dict], log: list, b: str, t
         v = None if i is None else raw.px(c, cal[i], opn) if raw is not None else px(c, i, opn) if px else None
         return round(v, 2) if v else None
 
+    def sold(c, i, j, opn):
+        """賣出價；那天停牌（多半是減資換股）沒有價＝停牌前最後收盤，和帳戶算報酬用的同一個（真的照做要等恢復買賣才賣得掉）。"""
+        return price(c, i, opn) or next((v for k in range(i - 1, max(j - 1, i - 60), -1) if (v := price(c, k, False))), None)
+
     rows = []
     for q in tp:
         if q["i"] is None:
             continue                                      # 帳戶結束時還沒賣（研究與前瞻都只跑已到期的期別，不會發生）
         t = periods[q["k0"]][0]
-        bp, sp = price(q["c"], q["j"], True), price(q["c"], q["i"], q["op"])
+        bp, sp = price(q["c"], q["j"], True), sold(q["c"], q["i"], q["j"], q["op"])
         last_pick = max((k for k in range(q["k0"], q["k1"] + 1) if q["c"] in picks_k.get(k, ())), default=q["k0"])
         rk, nu, sc = rank(t, q["c"])
         dv = (raw.divs if raw is not None else divs or (lambda *a: []))(q["c"], cal[q["j"]], cal[q["i"]])

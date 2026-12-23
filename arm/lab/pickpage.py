@@ -14,6 +14,7 @@ import html
 import json
 
 from ..clock import today_tw
+from . import boomrange as BR
 from . import cfgpage as CFP
 from . import corepage as CPG
 from . import pickcal as PC
@@ -507,39 +508,7 @@ def _card(k: str, name: str, col: int | None, held: list[dict], todo: list[dict]
             + (f'<div class="pklk">{link}</div>' if link else "") + '</section>')
 
 
-W9_FILE = "tw-superstock-lab/reports/W9_results.json"     # 書上的選股＋書上的買點（W9 主規格；新飆股不等買點的理由）
-W10_FILE = "tw-superstock-lab/reports/W10_results.json"   # 新飆股買法（8 格、新上名單先）的回測（sxfixspec；docs/lab_boom_v2_plan.md 第 9 節）
-
-
-def w10() -> dict:
-    """W10 回測摘要：{"pick": 換成的做法, "cur": 原本的做法, "tr": 加權報酬指數}，每個 {cagr: {all,h1,h2}, mdd, yearly, cap}。讀不到＝{}。"""
-    from pathlib import Path
-    try:
-        d = json.loads((Path(__file__).resolve().parents[2] / W10_FILE).read_text(encoding="utf-8"))
-    except Exception:                                    # noqa: BLE001
-        return {}
-    R = d.get("runs") or {}
-    if d.get("verdict") != "換" or d.get("pick") not in R:
-        return {}
-    out = {"pick": R[d["pick"]], "cur": R.get(d.get("current")) or {}, "tr": d.get("bench_tr") or {}, "last": d.get("last"),
-           "skip": R.get(d["pick"].replace("-off-", "-on-")) or {}}      # 同一組、只差「漲太遠先不買」
-    try:
-        w9 = json.loads((Path(__file__).resolve().parents[2] / W9_FILE).read_text(encoding="utf-8"))
-        out["book"] = (w9.get("runs") or {}).get(w9.get("main")) or {}
-    except Exception:                                    # noqa: BLE001
-        out["book"] = {}
-    return out
-
-
-def nowait_txt(W: dict) -> str:
-    """新飆股為什麼不等買點（docs/lab_pick_arch_plan.md 第 2 節）：同一份名單試過的兩種等法都比較差。讀不到數字＝只寫做法。"""
-    a, sk, bk = (W.get("pick") or {}).get("cagr") or {}, (W.get("skip") or {}).get("cagr") or {}, (W.get("book") or {}).get("cagr") or {}
-    y22 = ((W.get("pick") or {}).get("yearly") or {}).get("2022")
-    s = "這條不等買點：名單出來，下一個交易日開盤就買。"
-    if a.get("all") is not None and sk.get("all") is not None and bk.get("all") is not None:
-        s += (f'2019 年起試過的兩種等法都比較差：同一份名單漲太遠先不買，一年 {_pc(sk["all"])}；照書上的選股和買點，一年 {_pc(bk["all"])}；'
-              f'現在的做法一年 {_pc(a["all"])}' + (f'（2022 年 {_pc(y22)}）' if y22 is not None else "") + "。")
-    return s + "之後會試「到條件才買」（開低、拉回、創新高），比較好才換。"
+NOWAIT = ("這條不等買點：名單出來，下一個交易日開盤就買。試過漲太遠先不買、開低才買、拉回才買、創新高才買、照書上的買點，都沒有比較好。")   # W9～W11（docs/lab_pick_arch_plan.md 第 2、8 節）
 
 
 def _tw_days(a: str, b: str) -> tuple[str, str, list[str]]:
@@ -630,24 +599,18 @@ def _todo_box(P: dict, X: dict | None) -> str:
 
 
 def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, held: list[dict] | None = None,
-              todo: list[dict] | None = None, sc: dict | None = None, W: dict | None = None) -> str:
+              todo: list[dict] | None = None, sc: dict | None = None) -> str:
     """新飆股（docs/lab_boom_v2_plan.md 第 8、9 節；docs/lab_pick_arch_plan.md 第一段、第 9 節；模板＝_card）：
     現在拿著（和別的策略同一張表）→ 接下來 → 我的（觀察／已買，存在這台裝置）→ 這週名單（8 格、為什麼是這幾檔、照規則排隊：
     上名單週數分段、排第幾、買完的位置一條虛線、標自己的狀態）→ 為什麼不等買點 → 規則（收起）→ 原本那一本（收起）。
     書上的買點不放在這張卡（原本的飆股名單在研究紀錄）。名單在瀏覽器畫（pkBoomDraw）；X＝boom_box（tw_view 算一次）。"""
-    W = w10() if W is None else W
-    if W.get("pick"):
-        a, c, t = W["pick"], W.get("cur") or {}, W.get("tr") or {}
-        past = (f'2019 年起照做一年 <b>{_pc(a["cagr"]["all"])}</b>、最慘時跌 {a["mdd"]["all"] * 100:.0f}%'
-                f'（同一段大盤一年 {_pc((t.get("cagr") or {}).get("all"))}、最慘時跌 {(t.get("mdd") or {}).get("all", 0) * 100:.0f}%；'
-                f'原本每檔 12.5%、最多 20 檔的買法一年 {_pc((c.get("cagr") or {}).get("all"))}、最慘時跌 {(c.get("mdd") or {}).get("all", 0) * 100:.0f}%）。'
-                "每一年只用之前幾年的資料找條件。")
-        yr = str(W.get("last") or "2026")[:4]                 # 回測最後一年（資料到 last；過了年還沒重算就寫年份，不能叫今年）
-        y, yc = (a.get("yearly") or {}).get(yr), (c.get("yearly") or {}).get(yr)
-        yw = "今年" if yr == str(today_tw().year) else f"{yr} 年"
-        notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；2023 年起只比原本的買法多 "
-                 f'{((a["cagr"]["h2"] - (c.get("cagr") or {}).get("h2", 0)) * 100):.1f} 個百分點'
-                 + (f'，{yw}到 {_md(W.get("last"))} {_pc(y)}（原本的買法 {_pc(yc)}）' if y is not None and yc is not None else "") + "。",
+    G = BR.txt()
+    if G:
+        t = (((((bundle or {}).get("R") or {}).get("mk") or {}).get("tw") or {}).get("sc") or {}).get("plan", {}).get("boom", {}).get("hold") or {}
+        past = (f'2019 年起照做一年大約 <b>{G["yr"]}</b>（中間 {G["mid"]}）、最慘時大約跌 {G["mdd"]}'
+                + (f'（同一段大盤一年 {_pc(t["cagr"]).lstrip("+")}、最慘時跌 {t["mdd"] * 100:.0f}%）' if t.get("cagr") is not None else "")
+                + f'。只抱 8 檔，名單差一點成績就差很多，所以寫範圍：找條件的資料換一份、名單隨機少一成，算 {G["n"]} 次，{G["beat"]} 次贏大盤。每一年只用之前幾年的資料找條件。')
+        notes = ["8 格、新上名單先買，是用 2019–2022 年的成績挑的；和原本每檔 12.5%、最多 20 檔的買法差不多，差距在上面的範圍以內。",
                  "最多 8 檔：每年漲最多的股票買到的次數比原本少一半，但每一檔都放到一格的錢。",
                  "為什麼抱 60 天：條件是用「買進後 60 個交易日」的漲幅找出來的；到期還在名單上就續抱，試過多半比較差。",
                  "回測從 2019 年起，大多是上漲的年份；最慘時跌得比大盤深很多。"]
@@ -666,7 +629,7 @@ def boom_card(P: dict, evs: list[dict], bundle: dict, X: dict | None, col: int, 
         after += ('<h3 class="cfh3" id="pkbxh">這週名單<span class="sub">'
                   + (f'{_e(_md(X["last"]))} 收盤試算・{_e(_md(X["fix"]))} 收盤定案' if X["trial"] else f'{_e(_md(X["d"]))} 收盤')
                   + '</span></h3><div class="pkbx" id="pkbx"></div>'
-                  + f'<p class="pknw">{_e(nowait_txt(W))}</p>'
+                  + f'<p class="pknw">{_e(NOWAIT)}</p>'
                   '<div class="pkrl">原本的飆股名單（書上的買點）移到<a data-go="plan" data-pm="tw" data-at="cf-tw-sx">研究紀錄</a>。</div>')
     else:
         nw = P.get("next_wk")
@@ -894,15 +857,14 @@ def tw_view(data: dict, bundle: dict, today: str | None = None) -> dict:
     B = bench("tw")
     from . import ks as KS
     halt = KS.paused()
-    W10 = w10() if P else {}
     cards, score = [], []
     for k in main:
         if k == "boom":
             held, todo = boom_rows(P, B)
             cv = P.get("curve") or {}
             sc = score_of(held, curve_stat(cv.get("d"), cv.get("nav"), cv.get("tr")))
-            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], ((W10.get("pick") or {}).get("mdd") or {}).get("all"), 2019)
-            cards.append(boom_card(P, evs, bundle, X, col[k], held, todo, sc, W10))
+            sc["past"], sc["worse"] = past_cmp_curve(sc["live"], (BR.txt() or {}).get("m"), 2019)
+            cards.append(boom_card(P, evs, bundle, X, col[k], held, todo, sc))
             name = NAMES["boom"]
         elif k in book:
             held, todo = adv_rows(A, k, B, cal["d"])

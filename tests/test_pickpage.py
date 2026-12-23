@@ -183,8 +183,8 @@ def test_boom_box_trial_statuses_and_card_sections():
     for w in BOOK:
         assert w not in c2, w
     assert V["pos"]["6870"][0]["k"] == "boom" and "試算" in V["pos"]["6870"][0]["t"]          # 個股卡也看得到「照規則會買」
-    if PP.w10():
-        assert "2019 年起照做一年" in c and "原本每檔 12.5%" in c
+    G = PP.BR.txt()                                                                        # 只抱 8 檔：寫範圍，不寫回測那一次的數字
+    assert f"2019 年起照做一年大約 <b>{G['yr']}</b>" in c and "原本每檔 12.5%" in c and "50.7%" not in c
 
 
 def test_calendar_lists_trial_buys_with_names():
@@ -255,13 +255,14 @@ def test_every_strategy_states_its_entry_condition_and_exit():
                 assert w not in m["cond"], (k, w)
 
 
-def test_nowait_text_from_the_backtests():
-    W = PP.w10()
-    t = PP.nowait_txt(W)
-    assert t.startswith("這條不等買點：名單出來，下一個交易日開盤就買。") and "到條件才買" in t
-    if W.get("pick") and W.get("skip") and W.get("book"):
-        assert "漲太遠先不買，一年" in t and "照書上的選股和買點，一年" in t and "2022 年" in t
-    assert PP.nowait_txt({}) == "這條不等買點：名單出來，下一個交易日開盤就買。之後會試「到條件才買」（開低、拉回、創新高），比較好才換。"
+def test_boom_range_comes_from_the_hundred_runs(monkeypatch, tmp_path):
+    d = PP.BR.load()
+    assert d["n"] == 100 and len(d["rules"]) == 8                                       # 四份各 25 次；重找的規則 2019～2026
+    for k in ("boom", "plan"):
+        lo, mid, hi = d[k]["cagr"]
+        assert 0 < lo < mid < hi and d[k]["mdd"][0] < d[k]["mdd"][1] < d[k]["mdd"][2] and 0 <= d[k]["beat"] <= d["n"]
+    monkeypatch.setattr(PP.BR, "FILE", tmp_path / "none.json")
+    assert PP.BR.txt() is None                                                          # 沒有檔案＝不寫成績，不回頭寫單次的數字
 
 
 def _P8h():
