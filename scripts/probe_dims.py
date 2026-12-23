@@ -479,6 +479,17 @@ def usgap() -> None:
             print("      ", [(f(t), c) for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"])][-7:], flush=True)
         except Exception as e:                                # noqa: BLE001
             print("   ", sym, type(e).__name__, b[:200])
+    head("前一天收盤是空值時，range=1d 的 previousClose 給不給得到（^GSPC 12/22 官方 7,318.07）")
+    for sym in ("^GSPC", "DX-Y.NYB", "SPY", "^VXN", "AAPL"):
+        for q in ("range=1d&interval=1d", "range=5d&interval=1d", "range=1d&interval=1h"):
+            b = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?{q}", timeout=30)[1]
+            try:
+                r = json.loads(b)["chart"]["result"][0]
+                m = r["meta"]
+                print("   ", sym, q, "chartPreviousClose", m.get("chartPreviousClose"), "previousClose", m.get("previousClose"),
+                      [x for x in r["indicators"]["quote"][0].get("close", [])][-3:], flush=True)
+            except Exception as e:                            # noqa: BLE001
+                print("   ", sym, q, type(e).__name__, b[:120])
     head("那斯達克篩選器（市值）")
     from arm.lab.fwdfetch import NASDAQ_HDR
     from arm.lab import ussxdata as UD
