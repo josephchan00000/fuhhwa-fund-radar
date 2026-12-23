@@ -118,13 +118,13 @@ def breadth_ind(b: dict) -> dict[str, dict]:
 
 class ShardPanel:
     """官方每日分片（data/lab/mkt，上市 q_tw＋上櫃 q_tp，2024-11 起）組成和 bt3d.Panel 同介面的小面板：
-    收盤依除權息事件還原（bt3d.events，參考價 ÷ 前收）、市值＝最近一個月底快照。v3px 只在回補時更新，
+    收盤依除權息與減資、變更面額還原（參考價 ÷ 前收）、市值＝最近一個月底快照。v3px 只在重找規則時才接上新的日子，
     每天的廣度改用分片算；兩種算法在重疊的日子對照過（tests/test_heat.py）。"""
 
     def __init__(self, since: str | None = None):
         import bisect
 
-        from . import bt3d
+        from . import bt3d, packtest as PT
         from .v3data import stock
         days = []
         for d, doc in store.load("mkt", since=since):
@@ -139,13 +139,14 @@ class ShardPanel:
                 for c, q in (doc.get(part) or {}).items():
                     if stock(c) and q and len(q) > 3 and q[3]:
                         raw.setdefault(c, [None] * self.T)[i] = q[3]
-        ev = bt3d.events()
+        ev, U = bt3d.events(), PT.units()
         snaps = bt3d.month_end_caps()
         sd = [d for d, _ in snaps]
         kof = [bisect.bisect_right(sd, d) - 1 for d in self.cal]
         self.s, self.cap = {}, {}
         for c, cl in raw.items():
-            F = bt3d.factor_events(self.cal, [(d, f) for d, f, _ in ev.get(c) or []])
+            F = bt3d.factor_events(self.cal, sorted([(d, f) for d, f, _ in ev.get(c) or []]
+                                                    + [(self.cal[i], m) for i, m in PT.unit_days(self.cal, cl, U.get(c) or [])]))
             self.s[c] = {"c": [None if x is None else x * F[i] for i, x in enumerate(cl)]}
             self.cap[c] = [snaps[k][1].get(c) if k >= 0 else None for k in kof]
         self.codes = sorted(self.s)

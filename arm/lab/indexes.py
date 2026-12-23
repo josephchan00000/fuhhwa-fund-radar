@@ -117,8 +117,7 @@ def tw50_select(ranked: list[tuple], cons: set[str], skip: set[str] | None = Non
 
 
 def _sigma(D, code: str) -> float:
-    c = [((D.mkt.get(d) or {}).get("q_tw") or {}).get(code) for d in D.cal[-61:]]
-    px = [r[3] for r in c if r and r[3]]
+    px = [x for x in D.series(code)["c"][-61:] if x]          # 減資、配股換算過，不會把除權當成大跌
     rets = [math.log(b / a) for a, b in zip(px, px[1:]) if a and b]
     s = statistics.pstdev(rets) if len(rets) >= 20 else 0.03
     return max(s, 0.008) * math.sqrt(2)          # 相對門檻股的波動 ≈ √2 倍個股波動
@@ -202,8 +201,7 @@ def tw50(D, cfg: dict, today: date, names: dict) -> dict:
 
     def _avgvol(c):
         if c not in avgv:
-            v = [((D.mkt.get(d) or {}).get("q_tw") or {}).get(c) for d in D.cal[-20:]]
-            v = [r[4] for r in v if r and r[4]]
+            v = [x for x in D.series(c)["v"][-20:] if x]
             avgv[c] = sum(v) / len(v) if v else None
         return avgv[c]
 
@@ -334,7 +332,7 @@ def tw50_replay(D, ix: dict, h0050: dict, issued: dict) -> list[dict]:
 def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list]:
     """所有被動 ETF 近 N 個交易日的「真加減碼＋新進／出清」，依個股彙整（張、占 20 日均量倍數）。"""
     recent = set(D.cal[-days:])
-    mul = lambda c, d: u.A[D.ix[d]] if hasattr(D, "unit") and (u := D.unit(c)) else 1.0   # noqa: E731 —— 配股、減資：股數換成現在的單位
+    mul = lambda c, d: D.unit(c).A[D.ix[d]]      # noqa: E731 —— 配股、減資：股數換成現在的單位
     agg: dict[str, dict] = {}
     for ev in L.events:
         m = meta.get(ev.etf) or {}
@@ -351,8 +349,7 @@ def passive_flows(D, L, meta: dict, names: dict, *, days: int = 10) -> list[list
             a["exit"].add(ev.etf)
     out = []
     for c, a in agg.items():
-        vs = [((D.mkt.get(d) or {}).get("q_tw") or (D.mkt.get(d) or {}).get("q_tp") or {}).get(c) for d in D.cal[-20:]]
-        vs = [r[4] / mul(c, d) for d, r in zip(D.cal[-20:], vs) if r and r[4]]
+        vs = [x for x in D.series(c)["v"][-20:] if x]         # 2026-12-23 以前只查上市的分片，上櫃股票的「約幾天的量」一直是空的
         av = sum(vs) / len(vs) if vs else None
         out.append([c, names.get(c, c), round(a["sh"] / 1000), round(a["sh"] / av, 2) if av else None,
                     sorted(a["new"]), sorted(a["exit"]), sorted(a["etfs"])])
