@@ -35,7 +35,7 @@
 相關性判準＝品牌詞**或**自家 ETF 代碼獨立詞（`_code_hit`，00929 討論串常不寫「復華」）。社群清單上方 `#socbar` chips＝全部／ETF／主動ETF／基金／市場趨勢（帶數量、空分組不渲染）：
 **全部社群項目**（官方/相關/熱門/PTT/強基金）都經 `fundnews.social_group()` 掛 `data-fcat`（etf/active/fund/trend/other；other 僅「全部」可見），點 chip 前端 toggle `.fnit.fhide`——CSS 三處已一起加（隱藏規則/chip 樣式 `.sg`/active 態，2026-07-31 教訓）。
 
-- **PTT＝股票板＋基金板雙板**（2026-08-07 使用者需求）：`fetch_ptt()` 用**站內搜尋**找品牌詞（兩板）與自家 ETF 代碼（股票板），以網址去重、日期取自文章網址、只留近 7 天，項目帶 `board`。2026-12-23 前是抓各板最新 3 頁（股票板只有半天的量，常漏掉）；日誌印「站內搜尋 N 次（失敗 M）」，0 篇就是真的沒有。
+- **PTT＝股票板＋基金板雙板**（2026-08-07 使用者需求）：`fetch_ptt()` 用**站內搜尋**找品牌詞（兩板）與自家 ETF 代碼（股票板），以網址去重、日期取自文章網址、只留近 7 天，項目帶 `board`。2026-12-23 前是抓各板最新 3 頁（股票板只有半天的量，常漏掉）；日誌印「站內搜尋 N 次（失敗 M）」，0 篇就是真的沒有；一個板連續兩次連不上就跳過（免得整站逾時把整支的時間用完）。
 - **YouTube**（社群＝PTT＋YouTube 與三層清單：2026-08-06 使用者需求與規劃）：`fundnews.fetch_youtube()` 走 YouTube Data API v3，金鑰＝Actions secret `YOUTUBE_API_KEY`（v0.12 舊金鑰未曾建成 repo secret、已隨舊容器佚失，2026-08-06 使用者重設一把；本機備援 `~/.fh_youtube_key`）。
   無金鑰／被擋回 []、只剩 PTT，fetch_fund_news.py 會印「未設 YOUTUBE_API_KEY」提示。三層清單共用 seen 去重、官方優先：
   1. **官方** `YT_OFFICIAL_CHANNELS`——**兩個頻道**（使用者提供）：@fhifund 主頻道（UCD3J90bNoHykt6Eru8YxUmQ，金管家系列在此）＋@fhetf ETF 專屬頻道（handle 執行期以 channels.list forHandle 解析；config 鍵吃 UC id 或 @handle 皆可）

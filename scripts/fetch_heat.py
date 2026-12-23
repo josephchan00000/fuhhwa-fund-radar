@@ -143,7 +143,11 @@ def daily() -> None:
     one("廣度", F.breadth_update)
     from arm.lab import bubind as BD                            # 泡沫頁產業泡沫：台股產業指數（docs/lab_risk_plan.md 第 12 節）
     from arm.lab import icchain                                 # 細分族群名單（櫃買產業鏈平台；落檔超過 30 天才重抓，docs/lab_crash_plan.md 第 21.5 節）
-    one("產業鏈平台名單", icchain.fetch)
+    if icchain.stale(icchain.load()):
+        if time.time() - t0 < HARD_S - 180:                   # 約 40 頁、實測 124 秒，全部抓完才寫檔：時間不夠就不開始
+            one("產業鏈平台名單", icchain.fetch, limit=200)
+        else:
+            late.append("產業鏈平台名單")
     one("台股產業指數", BD.indtw_update)
     from arm.lab import mratio as MR                            # 大盤融資維持率（回補的逐檔合計＋之後的官方分片；大神策略第三段）
     one("融資維持率", MR.update_series)

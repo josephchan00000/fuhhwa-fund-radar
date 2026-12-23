@@ -25,7 +25,7 @@ def test_branch_only_brings_its_own_changes():
     br = UP([("A基金", None, "核准"), ("B基金", "00500A", "派了代號"), ("E基金", None, "分支新增")], ["001"])
     got = _one(P, base, main, br)
     assert [(i["name"], i["code"], i["raise_hint"]) for i in got["items"]] == [
-        ("A基金", None, "main 改過"), ("D基金", None, "main 新增"), ("B基金", "00500A", "派了代號"), ("E基金", None, "分支新增")]
+        ("A基金", None, "main 改過"), ("B基金", "00500A", "派了代號"), ("D基金", None, "main 新增"), ("E基金", None, "分支新增")]
     assert [x["code"] for x in got["not_tracked"]] == ["001", "002"] and got["as_of"] == "2026-12-21"      # 2026-09-23 洗掉的那種
     assert _one(P, base, main, base) is None                         # 舊分支沒動過這個檔 → main 不動
     assert _one(P, main, main, br) == br                             # main 沒變 → 就是分支那份
@@ -46,10 +46,28 @@ def test_checks_keep_main_version():
     assert {h["review"] for h in got["indexes"]["tw50"]["history"]} == {"2026-12", "2026-09", "2026-06"} and got["as_of"] == "2026-12-21"
 
 
-def test_without_common_ancestor_falls_back_to_whole_file():
+def test_code_filled_in_on_either_side_is_the_same_fund():
+    """代號一邊先補上：以前用名稱找舊鍵，main 剛補上代號的那檔會整筆不見（獨立審查 2026-12-23）。"""
     P = "data/etf_upcoming.json"
-    a, b = UP([("A基金", None, "x")], d="2026-12-20"), UP([("B基金", None, "x")], d="2026-12-21")
-    assert _one(P, None, a, b) == b and _one(P, None, b, a) is None
+    base = UP([("A基金", None, "核准"), ("B基金", None, "核准")])
+    coded, other = UP([("A基金", "00431B", "核准"), ("B基金", None, "核准")]), UP([("A基金", None, "核准"), ("B基金", None, "募集中")])
+    want = [("A基金", "00431B", "核准"), ("B基金", None, "募集中")]
+    for main, br in ((coded, other), (other, coded)):
+        assert [(i["name"], i["code"], i["raise_hint"]) for i in _one(P, base, main, br)["items"]] == want
+    dup = UP([("A基金", None, "核准"), ("A基金", None, "又一筆")])
+    try:
+        _one(P, base, UP([("A基金", None, "核准"), ("B基金", None, "核准"), ("C基金", None, "main 新增")]), dup)
+    except ValueError:
+        return
+    raise AssertionError("清單裡有重複還是併了")
+
+
+def test_without_common_ancestor_keeps_both_sides():
+    P = "data/etf_upcoming.json"
+    a, b = UP([("A基金", None, "x")], ["001"], d="2026-12-20"), UP([("B基金", None, "x")], d="2026-12-21")
+    got = _one(P, None, a, b)
+    assert [i["name"] for i in got["items"]] == ["A基金", "B基金"] and [x["code"] for x in got["not_tracked"]] == ["001"]
+    assert _one(P, None, b, a) is None
 
 
 def test_workflow_uses_it():

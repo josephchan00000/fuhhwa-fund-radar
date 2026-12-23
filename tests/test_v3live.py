@@ -38,6 +38,20 @@ def test_list_is_fixed_the_first_time_it_is_complete(monkeypatch):
     assert new and wait is None and got[0][1] == got[1][0] == t2 + 1                             # 上一期抱到新名單看得到那天才換
 
 
+def test_list_waits_for_the_close_when_first_seen_during_the_day(monkeypatch):
+    """12/11 10:15 第一次到齊：不能寫「12/11 開盤買進」，收盤後又改成 12/14（獨立審查 2026-12-23）。"""
+    monkeypatch.setattr("arm.lab.collect.rev_full", lambda ym: True)
+    t, L = CAL.index("2026-12-10"), {}
+    a = lambda cal, at: v3live.settle("v7m", "p7", [(t, None, SC)], cal, {t: "2026-11"}, {}, L, at)       # noqa: E731
+    got, wait, new = a(CAL[:t + 1], "2026-12-11 10:15")
+    assert not got and not new and wait == {"d": "2026-12-10", "why": "今天收盤的資料"} and not L["v7m"]
+    got, wait, new = a(CAL[:t + 2], "2026-12-11 15:40")
+    assert new and got[0][0] == t + 1                                                                     # 12/14 開盤買
+    L.clear()
+    got, wait, new = a(CAL[:t + 1], "2026-12-11 06:52")                                                    # 開盤前看到＝當天買
+    assert new and got[0][0] == t
+
+
 def test_quarter_is_complete_only_with_enough_companies():
     eps = {str(c): {"2026-06-30": 1.0, **({"2026-09-30": 1.0} if c < 93 else {})} for c in range(100)}
     assert v3live._lacking("p3", "2026-09-30", eps) == "第 3 季財報"

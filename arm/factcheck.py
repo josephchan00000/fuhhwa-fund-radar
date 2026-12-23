@@ -187,8 +187,23 @@ def _num(s: str) -> float:
     return float(s.replace(",", ""))
 
 
-_US_IDX_PAT = {"sox": r"費半|費城半導體|SOX", "ndq": r"那斯達克|那指|Nasdaq",
-               "spx": r"標普|S&P ?500", "dji": r"道瓊"}
+_US_IDX_PAT = {"sox": r"費半|費城半導體|SOX(?!X)", "ndq": r"(?:那斯達克|那指|Nasdaq)(?![ -]?100)",
+               "spx": r"標普(?!降評|調降|調升|評|全球)|S&P ?500", "dji": r"道瓊"}
+
+# 不是「那一天的漲跌」：幾天、幾週、整月的累計（2026-12-23：美股指數核對從 8/3 起因為報告的日期行改了寫法沒在跑，
+# 接回來時拿 8/3 以來的報告重放，453 項有 57 項誤判，全是這幾類寫法加別的日期、成分股漲幅）
+_SPAN = r"單週|全週|一週|上週|本週|前一週|當週|累計|合計|[兩二三四五\d]\s*[天日](?:漲|跌|累|合|大)|個交易日|\d{1,2} ?月(?!\s*\d)|今年|年初|前波"
+_WD = "一二三四五六日"
+
+
+def _other_day(before: str, sent_before: str, day: date) -> bool:
+    """這個數字前面最近寫的日期（同一行）或星期（同一句）不是報告對應的那一天。"""
+    ds = re.findall(r"(?<![\d/])(\d{1,2})(?:/|\s*月\s*)(\d{1,2})(?![\d/%])", before)
+    ds = [(int(a), int(b)) for a, b in ds if 1 <= int(a) <= 12 and 1 <= int(b) <= 31]
+    if ds and ds[-1] != (day.month, day.day):
+        return True
+    wd = re.findall(r"(?:週|星期)([一二三四五六日])", sent_before)
+    return bool(wd) and _WD.index(wd[-1]) != day.weekday()
 
 # 非現貨口徑（期貨／夜盤／盤前後）——數字對的是期貨或延長時段，拿日線現貨驗必誤判。
 # 2026-07-27 起硬化：兩天內兩度誤殺（費半週跌幅、那指 100 期貨 +1.2%）。
@@ -209,8 +224,11 @@ def extract_us_index_claims(text: str, session_day: date) -> list[Claim]:
     「指數名後 60 字視窗、遇下一個指數名截斷」定位，防個股漲幅／他指數錯掛；
     ③點位限 4,000–99,999 量級；④「逾／近／約」限定詞記入 qual、比對時放寬。"""
     claims: list[Claim] = []
-    for sent in re.split(r"[。；\n]", text or ""):
-        if "](" in sent:                               # 參考連結句：URL/標題數字不可當行情
+    line = ""
+    for sent in re.split(r"(?<=[。；\n])", text or ""):
+        head, line = line, "" if sent.endswith("\n") else line + sent      # head＝同一行前面的句子（日期常寫在行首）
+        sent = sent.rstrip("。；\n")
+        if "](" in sent or re.search(r"棄用|排除|不列|未採用", sent):         # 參考連結句：URL/標題數字不可當行情；說明哪個數字沒用的句子
             continue
         occs = []
         for key, pat in _US_IDX_PAT.items():
@@ -223,6 +241,11 @@ def extract_us_index_claims(text: str, session_day: date) -> list[Claim]:
         for i, (pos, key) in enumerate(occs):
             end = occs[i + 1][0] - 8 if i + 1 < len(occs) else pos + 60
             win = sent[pos:max(pos, end)][:60]
+            num = re.search(r"[\d.,]{3,}\s*(?:%|點)|(?<=[漲跌挫])\s*\**[\d.]+", win)
+            seen = sent[:pos + (num.start() if num else 0)]        # 到數字為止：「費半 11/27 收 9,186.71 點」的日期在指數名後面
+            src = re.search(r"20\d\d/(\d\d)/(\d\d)", sent) if sent.startswith("###") else None      # 卡片標題：來源日期早於那個交易日＝重收的舊聞
+            if _other_day(head + seen, seen, session_day) or src and src[0] < f"{session_day:%Y/%m/%d}":
+                continue
             m = re.search(r"^[^%]{0,25}?(?:(大漲|上漲|收漲|漲|反彈)|重挫|大跌|下跌|收跌|跌|挫)"
                           r"\s*(逾|近|約)?\s*([\d.]+)\s*%", win)
             # 盤中/個股口徑非收盤指數漲跌，不可拿日線驗（07-23/24 誤殺修正）：
@@ -231,8 +254,9 @@ def extract_us_index_claims(text: str, session_day: date) -> list[Claim]:
             intraday = re.search(rf"{_INTRADAY}|{_NON_SPOT}",
                                  win[:m.end(3)]) if m else None
             stock = re.search(r"英特爾|Intel|AMD|超微|輝達|NVIDIA|美光|Micron|台積|蘋果|Apple|"
-                              r"特斯拉|Tesla|Alphabet|Meta|微軟", win[:m.end(3)]) if m else None
-            if m and not drawdown and not intraday and not stock:
+                              r"特斯拉|Tesla|Alphabet|Meta|微軟|成分股|類股|[，、]\s*\*\*[^*\d]{2,12}(?:漲|跌)", win[:m.end(3)]) if m else None
+            span = m and re.search(_SPAN, sent[:pos] + win[:m.end(3)])
+            if m and not drawdown and not intraday and not stock and not span:
                 claims.append(Claim(f"us_{key}_chg", float(m.group(3)), session_day,
                                     sent.strip()[:160], qual=m.group(2) or "", sign=1 if m.group(1) else -1))
             m = re.search(r"(?<!前)收[^0-9%]{0,10}([\d,]{5,}(?:\.\d+)?)", win)
@@ -305,7 +329,7 @@ def extract_claims(text: str, year: int | None = None, upto: date | None = None)
         m = _flow(r"外資(?!自營商)", 20, sent)
         if m and "累計" not in sent and "單週" not in sent and "上週" not in sent:
             claims.append(Claim("inst_foreign", _num(m.group(2)), d, sent.strip(), sign=_side(m)))
-        if "淨空單" in sent:
+        if "淨空單" in sent and "淨多單" not in sent:        # 「由淨空單轉為淨多單 X 口」看不出 X 是哪一邊，不抽
             vals = [_num(v) for v in re.findall(r"([\d,]{4,})\s*口", sent)]
             if vals:
                 claims.append(Claim("tx_net", max(vals), d, sent.strip(), alts=vals, sign=-1))

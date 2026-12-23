@@ -96,6 +96,7 @@ def settle(k: str, src: str, rows: list, cal: list, key_of: dict, eps: dict, lis
     """SINCE 以後的各期改用存下來的名單 → ([(t2, x, 分數, 形成日索引, 名單)], 還在等資料的那一期, 有沒有新記的)。
     t2＝實際能照做的決定日（隔天開盤買）；x＝月營收是下一期的 t2、財報是買進起第 HOLD3 個交易日。只有最後一期可以新記。"""
     L, out, wait, new = lists.setdefault(k, {}), [], None, False
+    day = stamp[:10] > cal[-1] and stamp[11:16] >= OPEN_BY and _td_on_or_after(stamp[:10]) == stamp[:10]
     for t, x, sc in rows:
         d = cal[t]
         if d < SINCE:
@@ -105,7 +106,7 @@ def settle(k: str, src: str, rows: list, cal: list, key_of: dict, eps: dict, lis
         if r is None:
             if t != rows[-1][0]:
                 continue
-            why = _lacking(src, key_of.get(t), eps)
+            why = _lacking(src, key_of.get(t), eps) or ("今天收盤的資料" if day else None)      # 今天已經開盤、收盤還沒進來：收盤後才記（買進日才不會先寫今天、晚上又改成隔天）
             if why:
                 wait = {"d": d, "why": why}
                 continue
@@ -164,6 +165,8 @@ def run(DL, names: dict | None = None) -> dict:
     trq = (store.read_json("v3_tr.json", {}) or {}).get("q") or {}
     from .. import clock
     lists, stamp, newly = store.read_json(LISTS, {}, strict=True) or {}, clock.stamp_tw(), False
+    if not lists:                                         # 檔案不見就當成錯（analyze 會把這幾條標成算不出來）：不出聲地重新起算，買進日與成績都會變
+        raise RuntimeError(f"data/lab/{LISTS} 不見了——從 git 還原，不要重新產生")
     out = {}
     for k, src, b, name, unit in LIVE:
         r = R.get(k)

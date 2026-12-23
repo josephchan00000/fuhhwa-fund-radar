@@ -186,7 +186,7 @@ class Panel(PT.Px):
 QEND = {1: "03-31", 2: "06-30", 3: "09-30", 4: "12-31"}
 
 
-@store.memo("v3isq")
+@store.memo("v3isq", "fsq")
 def mops_quarterly() -> dict[str, dict]:
     """綜合損益表彙總（當年累計 EPS）→ 單季 {代號: {季底: EPS}}：Q1＝累計、Qn＝累計(n) − 累計(n−1)；前一季缺就不算。
     v3isq 一季只抓一次（期限隔天），晚報的公司不在裡面（2026 第 3 季少 121 家）→ 用同一張表、會補抓的 fsq 補。"""

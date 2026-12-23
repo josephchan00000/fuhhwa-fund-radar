@@ -1,4 +1,6 @@
 """高風險數字事實核對：抽取／比對／降級三路徑離線測試（不打網路）。"""
+import re
+
 import pytest
 from datetime import date
 
@@ -79,6 +81,28 @@ def test_us_index_claims_anchor_and_verdicts():
     down = {"us": lambda k: None}
     res2 = factcheck.check_claims(claims, fetchers={**_OFFICIAL, **down})
     assert all(r.status == "⚪" for r in res2)
+
+
+def test_us_index_check_is_connected_and_skips_other_spans():
+    """報告的日期行寫「對應美股交易日」之後，美股指數從 2026-08-03 起沒有核對；接回來的同時，這幾類寫法不能誤判。"""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "check_numbers.py").read_text(encoding="utf-8")
+    pat = re.search(r'_re\.search\(r"(對應[^"]+)"', src)[1]
+    for head in ("對應交易日：2026/12/22", "對應昨夜美股交易日：2026/12/22", "對應美股交易日：2026/12/22"):
+        assert re.search(pat, head).groups() == ("2026", "12", "22")
+    day = date(2026, 12, 8)
+    got = lambda t: [(c.kind, c.value) for c in factcheck.extract_us_index_claims(t, day)]      # noqa: E731
+    for t in ("費半 11/27 收 9,186.71 點，兩天合計漲逾 7%", "- 12/4（五）：費半跌 6.40%。Nasdaq 跌 2.37%、S&P 500 跌 1.47%",
+              "費半上週大漲 11.2%", "費半 11 月仍累計跌約 17.9%", "S&P 500 全週跌約 3.2%", "週四費半重挫 2.66%",
+              "iShares 半導體 ETF（SOXX）上漲 3%", "通用汽車進 Nasdaq-100 首日收漲 7.4%", "輝達另遭標普降評，跌 4.6%",
+              "S&P 500 過半成分股收漲，**埃克森美孚漲近 2%**", "### 費半單日跌 6.40%（CNBC 2026/12/04｜2026/12/09 06:00 TST）"):
+        assert got(t) == [], t
+    assert got("- 12/8（二）：費半收 8,933.82 點、跌 0.65%。Nasdaq 漲 0.84%") == [
+        ("us_sox_chg", 0.65), ("us_sox_close", 8933.82), ("us_ndq_chg", 0.84)]
+
+
+def test_flip_between_long_and_short_is_not_checked():
+    assert factcheck.extract_claims("12/22 外資台指期由淨空單轉為淨多單 5,000 口。", 2026, date(2026, 12, 23)) == []
 
 
 def test_us_index_hardening_no_false_positives():

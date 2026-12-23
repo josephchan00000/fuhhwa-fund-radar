@@ -24,4 +24,4 @@ jobs:
             N=$((N + $(gh api "$WF/runs?event=workflow_dispatch&status=$s&per_page=1" --jq .total_count)))
           done
           if [ "$N" -gt 0 ]; then echo "已有 $N 輪在排隊，不重複觸發"; exit 0; fi
-          gh api -X POST "$WF/dispatches" -f ref=main && echo "已觸發 daily.yml"
+          gh api -X POST "$WF/dispatches" -f ref=main -f 'inputs[pages]=true' && echo "已觸發 daily.yml（只重建網頁）"

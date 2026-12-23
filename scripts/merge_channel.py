@@ -4,7 +4,7 @@
 三方合併：共同祖先（分支從 main 分出去、或最後一次合併 main 的那一版）、main 現在、分支現在，逐筆比：
 只有分支改過的才帶進來，main 之後改的留著；兩邊都改同一格＝分支的（剛推上來的那次）。
 2026-12-23 前是整份覆蓋、只比日期或筆數：舊分支把 main 的 not_tracked 洗掉過（2026-09-23），同一天兩邊都改也會蓋掉一邊。
-拿不到共同祖先（API 失敗）→ 退回整份覆蓋＋下面的檢查。檢查沒過＝main 那份原樣不動。
+拿不到共同祖先（API 失敗）→ 兩邊的都留、同一格用分支的（分支刪掉的這次不會刪）。檢查沒過、清單裡有重複＝main 那份原樣不動。
 
 用法：python3 scripts/merge_channel.py <分支 ref>
 """
@@ -20,12 +20,30 @@ ROOT = Path(__file__).resolve().parents[1]
 _NO = object()
 
 
-def _key(x):
-    return (x.get("code") or x.get("name") or x.get("review")) if isinstance(x, dict) else None
+KEYS = ("code", "name", "review")
 
 
-def _keyed(v) -> bool:
-    return isinstance(v, list) and all(_key(x) for x in v) and len({_key(x) for x in v}) == len(v)
+def _rows(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, dict) and any(x.get(k) for k in KEYS) for x in v)
+
+
+def _ids(*lists) -> list[dict]:
+    """三份清單 → 三個 {編號: 那一筆}：代號或名稱一樣就是同一筆（一邊先補上代號，也還認得出是同一檔）。"""
+    ix, out, n = {}, [], 0
+    for v in lists:
+        d: dict = {}
+        for x in v if isinstance(v, list) else []:
+            i = next((ix[k, x[k]] for k in KEYS if x.get(k) and (k, x[k]) in ix), None)
+            if i is None:
+                i, n = n, n + 1
+            if i in d:
+                raise ValueError(f"清單裡有重複的 {x.get('code') or x.get('name') or x.get('review')}")
+            d[i] = x
+            for k in KEYS:
+                if x.get(k):
+                    ix.setdefault((k, x[k]), i)
+        out.append(d)
+    return out
 
 
 def merge3(b, o, t):
@@ -40,10 +58,8 @@ def merge3(b, o, t):
         b = b if isinstance(b, dict) else {}
         out = {k: merge3(b.get(k, _NO), o.get(k, _NO), t.get(k, _NO)) for k in [*o, *(k for k in t if k not in o)]}
         return {k: v for k, v in out.items() if v is not _NO}
-    if _keyed(o) and _keyed(t) and (_keyed(b) or b in (_NO, [])):
-        m = merge3(*({_key(x): x for x in (v if isinstance(v, list) else [])} for v in (b, o, t)))
-        mine, names = {_key(x) for x in t}, {x.get("name") for x in t if x.get("name")}
-        return [x for k, x in m.items() if k in mine or x.get("name") not in names]     # 分支替同一檔補上代號 → 鍵變了，舊的那筆拿掉
+    if _rows(o) and _rows(t) and (b is _NO or _rows(b)):
+        return list(merge3(*_ids(b, o, t)).values())
     return t
 
 
@@ -72,7 +88,7 @@ def one(path: str, ck, base: str | None, cur: str, new: str) -> str | None:
     o, t = json.loads(cur), json.loads(new)
     if base is None and str(t.get("as_of") or "") < str(o.get("as_of") or ""):
         return None
-    m = merge3(o if base is None else json.loads(base), o, t)
+    m = merge3({} if base is None else json.loads(base), o, t)
     if o.get("as_of") and m is not o:
         m = {**m, "as_of": max(str(o["as_of"]), str(m.get("as_of") or ""))}
     if m == o:
@@ -94,8 +110,8 @@ def _base(ref: str) -> str | None:
                            check=True, capture_output=True, text=True, timeout=60).stdout.strip()
         _git("fetch", "-q", "--depth=1", "--no-write-fetch-head", "origin", r)
         return r
-    except Exception as e:                      # noqa: BLE001 —— 拿不到就退回整份覆蓋＋檢查
-        print(f"  ⚠ 拿不到共同祖先（{str(e)[:120]}）——這次整份比")
+    except Exception as e:                      # noqa: BLE001 —— 拿不到就兩邊都留
+        print(f"  ⚠ 拿不到共同祖先（{str(e)[:120]}）——這次兩邊的都留")
         return None
 
 

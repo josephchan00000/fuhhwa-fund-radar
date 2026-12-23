@@ -568,13 +568,17 @@ def fetch_ptt(days: int = WINDOW_DAYS, boards: tuple[str, ...] = PTT_BOARDS) -> 
     seen: set[str] = set()
     now, bad, n = datetime.now(TW_TZ), 0, 0
     for board in boards:
+        row = 0
         for q in [*BRAND_TERMS, *(_fh_codes() if board == "Stock" else ())]:
+            if row >= 2:                         # 連續兩次連不上就跳過這一板（整站逾時時 11 次全等會超過整支的時間上限，前面抓好的新聞也沒存）
+                break
             n += 1
             try:
-                html = get_bytes(PTT_SEARCH.format(board=board, q=urllib.parse.quote(q)), cache_ttl=1800,
+                html = get_bytes(PTT_SEARCH.format(board=board, q=urllib.parse.quote(q)), cache_ttl=1800, retries=2, timeout=15,
                                  headers={"Cookie": "over18=1"}).decode("utf-8", "ignore")
+                row = 0
             except Exception as e:               # 靜默會讓「被擋」與「查無討論」在日誌上長得一模一樣
-                bad += 1
+                bad, row = bad + 1, row + 1
                 print(f"[ptt] {board} 板搜尋「{q}」失敗: {e}")
                 continue
             for blk in _PTT_ENT.findall(html):
