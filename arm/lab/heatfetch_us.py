@@ -46,6 +46,7 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from ..clock import today_tw
 from . import heatdata as HD
@@ -59,19 +60,30 @@ US_INDEX_SYM = {"spx": "^GSPC", "ixic": "^IXIC", "ndx": "^NDX", "sox": "^SOX"}
 
 # ── Yahoo（只收已收盤的 bar；日期用交易所當地日期） ─────────────────────────────
 
+def bar_day(meta: dict):
+    """時間戳 → 交易所當地日期。一定要照每一天自己的時差：meta 的 gmtoffset 只是「現在」的，期貨（GC=F、ES=F）的日線時間戳是紐約 00:00，
+    冬天抓整段歷史時夏令那半年會全部早一天，星期一變成星期日被當週末丟掉。查不到時區名稱才用 gmtoffset。"""
+    try:
+        tz = ZoneInfo(meta["exchangeTimezoneName"])
+    except (KeyError, TypeError, ValueError, OSError):
+        off = int(meta.get("gmtoffset") or -18000)
+        return lambda t: datetime.fromtimestamp(int(t) + off, timezone.utc).date()
+    return lambda t: datetime.fromtimestamp(int(t), tz).date()
+
+
 def parse_yahoo(doc: dict, now: float, adj: bool = False) -> dict:
     """chart API 的回應 → {日期: 收盤（adj＝True 時含息還原收盤）}。
-    日期＝時間戳加交易所時差；交易時段還沒結束（＋15 分鐘）的當天 bar 不收；週末 bar 不收。"""
+    日期＝交易所當地日期（bar_day）；交易時段還沒結束（＋15 分鐘）的當天 bar 不收；週末 bar 不收。"""
     res = (((doc or {}).get("chart") or {}).get("result") or [None])[0]
     if not res:
         return {}
     meta = res.get("meta") or {}
-    off = int(meta.get("gmtoffset") or -18000)
+    day = bar_day(meta)
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     open_day = None
     if reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] + CLOSE_MARGIN_S:
-        open_day = datetime.fromtimestamp(int(reg["start"]) + off, timezone.utc).date()
-    today = datetime.fromtimestamp(now + off, timezone.utc).date()
+        open_day = day(reg["start"])
+    today = day(now)
     ts = res.get("timestamp") or []
     if adj:
         vals = ((((res.get("indicators") or {}).get("adjclose") or [{}])[0]) or {}).get("adjclose") or []
@@ -81,7 +93,7 @@ def parse_yahoo(doc: dict, now: float, adj: bool = False) -> dict:
     for t, v in zip(ts, vals):
         if v is None:
             continue
-        d = datetime.fromtimestamp(int(t) + off, timezone.utc).date()
+        d = day(t)
         if d.weekday() >= 5 or d > today or d == open_day:
             continue
         out[d.isoformat()] = round(float(v), 6 if adj else 4)
@@ -110,18 +122,18 @@ def parse_yahoo_dv(doc: dict, now: float) -> dict:
     if not res:
         return {}
     meta = res.get("meta") or {}
-    off = int(meta.get("gmtoffset") or -18000)
+    day = bar_day(meta)
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     open_day = None
     if reg.get("start") and reg.get("end") and reg["start"] <= now < reg["end"] + CLOSE_MARGIN_S:
-        open_day = datetime.fromtimestamp(int(reg["start"]) + off, timezone.utc).date()
-    today = datetime.fromtimestamp(now + off, timezone.utc).date()
+        open_day = day(reg["start"])
+    today = day(now)
     q = ((((res.get("indicators") or {}).get("quote") or [{}])[0]) or {})
     out = {}
     for t, c, v in zip(res.get("timestamp") or [], q.get("close") or [], q.get("volume") or []):
         if c is None or v is None:
             continue
-        d = datetime.fromtimestamp(int(t) + off, timezone.utc).date()
+        d = day(t)
         if d.weekday() >= 5 or d > today or d == open_day:
             continue
         out[d.isoformat()] = round(float(c) * float(v), 0)

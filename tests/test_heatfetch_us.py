@@ -32,6 +32,16 @@ def test_yahoo_drops_bar_while_session_open_and_weekends():
     assert adj == {"2026-10-15": 1.5, "2026-10-19": 4.5}
 
 
+def test_yahoo_futures_keep_their_day_in_summer():
+    """期貨日線的時間戳是紐約 00:00：冬天抓（gmtoffset −5）時，夏天的星期一不能變成星期日。"""
+    ts = [int(datetime.fromisoformat(d).timestamp()) for d in ("2026-07-10T00:00-04:00", "2026-07-13T00:00-04:00", "2026-12-21T00:00-05:00")]
+    doc = {"chart": {"result": [{"meta": {"gmtoffset": -18000, "exchangeTimezoneName": "America/New_York"}, "timestamp": ts,
+                                 "indicators": {"quote": [{"close": [1.0, 2.0, 3.0], "volume": [5, 5, 5]}]}}]}}
+    now = datetime.fromisoformat("2026-12-22T12:00-05:00").timestamp()
+    want = {"2026-07-10": 1.0, "2026-07-13": 2.0, "2026-12-21": 3.0}
+    assert U.parse_yahoo(doc, now) == want and list(U.parse_yahoo_dv(doc, now)) == list(want)
+
+
 def test_month_key_and_combine():
     assert U.month_key("1959-01-31") == "1959-01" and U.month_key("2026-08") == "2026-08"
     assert U.month_key("1947-Q1") == "1947-03" and U.month_key("2026-Q4") == "2026-12" and U.month_key("x") is None
