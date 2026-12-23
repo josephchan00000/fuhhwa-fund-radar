@@ -111,7 +111,7 @@
 
 ### 程式與研究檔
 
-- 計算 `arm/lab/sigcat.py`（`tests/test_sigcat.py` 和逐筆直接算的版本比對）：研究檔 `data/lab/sig_research.json`＝`TZ=Asia/Taipei python3 scripts/run_sig.py`（資料或規格改了才重跑）；
+- 計算 `arm/lab/sigcat.py`（`tests/test_sigcat.py` 和逐筆直接算的版本比對）：研究檔 `data/lab/sig_research.json`＝`TZ=Asia/Taipei python3 scripts/run_sig.py`（資料或規格改了才重跑；**現在的是 2026-11-09 跑的，早年廣度與官方行情都還沒吃進去**，預跑的變化在 `docs/lab_earnings_plan.md` 第 15 節，使用者回「好」才換）；
   研究檔版本 ≥ `sigspec.RES_VER`（最後一次改到研究內容的版本，現在 24）就能用。改了報酬格或統計就要重跑 `run_sig.py`、`run_heat.py`、`run_heat_us.py`、`run_rare.py`。
 - 個股訊號與策略由籌碼雷達建頁時寫 `data/lab/sig_stock.json`（`page.build` → `sigcat.write_stock`；算不出來或資料不全就不寫）：`page.build` 用 `sigcat.stock_rows` 算一次，
   並把 `sigcat.stock_brief`（{訊號: [判定, 方向, 次數, 命中率%, 平常%]}）放進 `D.sigj`。
