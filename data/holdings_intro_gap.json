@@ -1,74 +1,8 @@
 {
- "as_of": "2026-12-23 10:17",
- "count": 6,
+ "as_of": "2026-12-23 15:34",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 6,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "8473（日本股票，名稱待補）",
-   "ticker": "8473",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.3,
-   "country": "日本"
-  },
-  {
-   "src": "etf",
-   "name": "4911（日本股票，名稱待補）",
-   "ticker": "4911",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.23,
-   "country": "日本"
-  },
-  {
-   "src": "etf",
-   "name": "4768（日本股票，名稱待補）",
-   "ticker": "4768",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.13,
-   "country": "日本"
-  },
-  {
-   "src": "etf",
-   "name": "1802（日本股票，名稱待補）",
-   "ticker": "1802",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.11,
-   "country": "日本"
-  },
-  {
-   "src": "etf",
-   "name": "KONGSBERG GRUPPEN ASA",
-   "ticker": "KMAR",
-   "count": 1,
-   "etfs": [
-    "00425A"
-   ],
-   "weight": 0.1
-  },
-  {
-   "src": "etf",
-   "name": "2801（日本股票，名稱待補）",
-   "ticker": "2801",
-   "count": 1,
-   "etfs": [
-    "00421A"
-   ],
-   "weight": 0.04,
-   "country": "日本"
-  }
- ]
+ "items": []
 }

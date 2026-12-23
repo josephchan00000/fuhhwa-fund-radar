@@ -5724,6 +5724,42 @@
    "ticker": "4755",
    "country": "日本",
    "verified": "2026-12-22"
+  },
+  "SBI HOLDINGS INC": {
+   "intro": "日本 SBI 控股（SBI Holdings），網路金融集團；旗下有 SBI 證券、SBI 新生銀行、資產管理與創投，另有加密資產業務",
+   "ticker": "8473",
+   "country": "日本",
+   "verified": "2026-12-23"
+  },
+  "SHISEIDO CO LTD": {
+   "intro": "日本 資生堂（Shiseido），化妝品集團；產品含保養品、彩妝與香水，在日本、中國、美洲與歐洲銷售",
+   "ticker": "4911",
+   "country": "日本",
+   "verified": "2026-12-23"
+  },
+  "OTSUKA CORP": {
+   "intro": "日本 大塚商會（Otsuka Corporation），資訊系統整合商；銷售電腦、影印機與軟體並承接系統開發，另做耗材供應與維護服務",
+   "ticker": "4768",
+   "country": "日本",
+   "verified": "2026-12-23"
+  },
+  "OBAYASHI CORP": {
+   "intro": "日本 大林組（Obayashi），綜合營造廠；承建辦公大樓、醫院、隧道與橋梁，另有不動產開發與再生能源事業",
+   "ticker": "1802",
+   "country": "日本",
+   "verified": "2026-12-23"
+  },
+  "KIKKOMAN CORP": {
+   "intro": "日本 龜甲萬（Kikkoman），醬油與調味料廠；產品含醬油、番茄加工品、豆乳與味醂，海外另有食品批發事業",
+   "ticker": "2801",
+   "country": "日本",
+   "verified": "2026-12-23"
+  },
+  "KONGSBERG GRUPPEN ASA": {
+   "intro": "挪威 康士伯海事（Kongsberg Maritime），船舶設備與海事科技公司；2026 年 4 月自康士伯集團（Kongsberg Gruppen）分拆，在奧斯陸交易所掛牌",
+   "ticker": "KMAR",
+   "country": "挪威",
+   "verified": "2026-12-23"
   }
  }
 }
