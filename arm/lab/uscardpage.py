@@ -280,7 +280,7 @@ def sum_html(x: dict) -> str:
          _kp("比 50 日線", "—" if pma is None else pc(pma), f"50 日線 {_px(ma)}" if ma else "", _ud(pma)),
          _kp("離 52 週高點", "—" if off is None else ("在高點" if off >= -0.0005 else pc(off)), _ymd(hi[0], d) if hi[0] else ""),
          _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), f"{CPG._md(q[0])} 季" if q else "", _ud(q[3]) if q else ""),
-         _kp("營益率", "—" if not q or q[5] is None else f"{q[5] * 100:.1f}%", f"近四季 ROE {q[9] * 100:.0f}%" if q and len(q) > 9 and q[9] is not None else ""),
+         _kp("營益率", "—" if not q or q[5] is None else f"{q[5] * 100:.1f}%", f"ROE {q[9] * 100:.0f}%" if q and len(q) > 9 and q[9] is not None else ""),
          _kp("本益比", "—" if not pe else f"{PE_MAX} 倍以上" if pe > PE_MAX else f"{pe:.1f} 倍", f'5 年中間 {peh["p50"]:.1f} 倍' if pe and peh.get("p50") else "")]
     return "<h3>重點</h3>" + \
         '<ul class="sum">' + "".join(f"<li>{t}</li>" for t in L) + '</ul><div class="kpis">' + "".join(k) + "</div>"
@@ -1118,13 +1118,15 @@ function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
   h+=`<div class=cgrid style="margin-top:10px">`;
   h+=`<div class=cbox><h4>季營收（億${cu}）・年增</h4>${svgBars(g.map(r=>r[2]),L,{W:w2,H:120,col:()=>'#8fa6c8',fmt:v=>f(v,v>=100?0:1),al:'季營收'})}`+
     `${svgLines([{v:g.map(r=>r[3]==null?null:Math.min(300,r[3]*100)),c:'#2563c9',n:'營收年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#2563c9',`營收年增（比去年同一季${g.some(r=>r[3]>3)?'；上限 300%':''}）`]])}</div>`;
-  h+=`<div class=cbox><h4>單季 EPS（${cu}）・年增</h4>${svgBars(g.map(r=>r[7]),L,{W:w2,H:120,fmt:v=>f(v,2),al:'單季 EPS'})}`+
-    `${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div></div>`;
+  if(g.some(r=>r[7]!=null))h+=`<div class=cbox><h4>單季 EPS（${cu}）・年增</h4>${svgBars(g.map(r=>r[7]),L,{W:w2,H:120,fmt:v=>f(v,2),al:'單季 EPS'})}`+
+    `${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div>`;
+  h+=`</div>`;
   h+=`<details class=mr><summary>近 ${g.length} 季明細</summary><div class=tw><table class=qt><thead><tr><th>季底</th><th>營收（億${cu}）</th><th>年增</th><th>毛利率</th><th>營益率</th><th>淨利率</th><th>EPS</th><th>EPS 年增</th></tr></thead><tbody>`+
     g.slice().reverse().map(r=>`<tr><td>${ucDt(r[0])}</td><td>${r[2]==null?'—':f(r[2],r[2]>=100?0:2)}</td><td>${r[3]==null?'—':pctT(r[3]*100,1)}</td><td>${ucPc(r[4])}</td><td>${ucPc(r[5])}</td><td>${ucPc(r[6])}</td><td>${r[7]==null?'—':f(r[7],2)}</td><td>${r[8]==null?'—':pctT(r[8]*100,0)}</td></tr>`).join('')+
     `</tbody></table></div></details><p class=note>單季數字；第四季＝全年減前三季（EPS 可能和公司公布的差一點）。季底照公司自己的會計年度。${F.src.ads?`在美國掛牌的一股等於 ${F.src.ads} 股普通股，EPS 已經換算好。`:''}${gp.length?`中間少了 ${gp.map(ucDt).join('、')} 之前的季報，圖上那兩根不是連續的兩季。`:''}${re?'去年的營收後來重編過（賣掉業務、改會計方法）：年增用重編後的比，和圖上兩根相除不一樣。':''}</p>`;
   if(F.src.nii)h+=`<p class=note>這家公司的「營收」是淨利息收入（利息收入減利息支出），手上債券的賺賠不在裡面，所以不算淨利率。</p>`;
   if(F.src.cur)h+=`<p class=note>這家公司用${cu}記帳，營收、EPS 都是${cu}，股價是美元。</p>`;
+  if(!g.some(r=>r[7]!=null))h+=`<p class=note>這家公司的季報不在這裡用的 SEC 資料裡，沒有每一季的 EPS。</p>`;
   return h;}
 function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   if(F.g.length<2)return `<h3>獲利</h3><p class=st>只有最近一季的營收與淨利，算不出三率和近四季 ROE。</p>`;
@@ -1132,8 +1134,8 @@ function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   const ms=[[4,'#a16207','毛利率'],[5,'#2563c9','營益率'],[6,'#d33a34','淨利率']].filter(([k])=>g.some(r=>r[k]!=null));
   let h=`<h3>獲利<span class=sub>${ms.length?'三率與':''}近四季 ROE</span></h3><div class="kpis kps${ms.length===3?' k4':''}">`+
     ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),'最新一季')).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—',lr&&lr!==l?`到 ${ucDt(lr[0])} 那一季`:'淨利 ÷ 股東權益')+`</div>`;
-  if(ms.length)h+=`<div class=cgrid style="margin-top:10px"><div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`+
-    `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div></div>`;
+  if(ms.length)h+=`<div class=cgrid style="margin-top:10px"><div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`+(lr?
+    `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>f(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div>`:'')+`</div>`;
   if(!g.some(r=>r[4]!=null))h+=`<p class=note>這家公司的季報沒有列毛利。</p>`;
   if(lr&&lr[9]>1)h+=`<p class=note>ROE 很高是因為股東權益很小（多半是公司一直買回自己的股票）。</p>`;
   return h;}
