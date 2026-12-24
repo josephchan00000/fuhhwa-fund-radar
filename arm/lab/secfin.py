@@ -10,7 +10,8 @@ SEC_CONTACT_EMAIL（GitHub secret）讀——程式、日誌、存檔都不出�
 公布日以後的數字，之後才修正的不算。
 
 存檔（資料根目錄同 ussxdata.data_dir()）：
-  sec/{代號}.json.gz：{"cik": CIK, "f": {項目: [[起日, 迄日, 數值, 公布日, 表單], ...]}}（起日空字串＝時點數字，例如股東權益、流通股數）
+  sec/{代號}.json.gz：{"cik": CIK, "f": {項目: [[起日, 迄日, 數值, 公布日, 表單], ...]}, "x": 同格式}（起日空字串＝時點數字，例如股東權益、流通股數；
+    x＝只給個股卡用的項目 CARD_TAGS，2026-12-24 起，選股與回測不讀）
   sec_meta.json.gz  ：{"asof": 抓的日期, "n": 有資料的家數, "miss": 代號在 SEC 找不到 CIK 的家數}
 """
 from __future__ import annotations
@@ -52,6 +53,24 @@ TAGS = {
     ("us-gaap", "StockholdersEquity"): "USD",
     ("us-gaap", "EarningsPerShareDiluted"): "USD/shares",
     ("dei", "EntityCommonStockSharesOutstanding"): "shares",
+}
+# 只給美股個股卡用的項目（docs/lab_uscard80_plan.md 第 8 節）：存在另一個鍵 "x"，選股與回測只讀 "f"，不會跟著變。
+CARD_START = "2018-07-01"
+CARD_TAGS = {
+    ("us-gaap", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"): "USD",
+    ("us-gaap", "MinorityInterest"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign"): "USD",
+    ("us-gaap", "ProfitLoss"): "USD",
+    ("us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic"): "USD",
+    ("us-gaap", "IncomeTaxExpenseBenefit"): "USD",
+    ("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"): "shares",
+    ("us-gaap", "WeightedAverageNumberOfSharesOutstandingBasic"): "shares",
+    ("us-gaap", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted"): "shares",
+    ("us-gaap", "EarningsPerShareBasicAndDiluted"): "USD/shares",
+    ("us-gaap", "EarningsPerShareBasic"): "USD/shares",
 }
 _CIK_FILE = re.compile(r"CIK(\d{10})\.json$")
 
@@ -200,7 +219,8 @@ def run(syms: list[str] | None = None) -> dict:
                 if cik not in want:
                     continue
                 try:
-                    f = extract(json.loads(z.read(name).decode("utf-8")))
+                    doc = json.loads(z.read(name).decode("utf-8"))
+                    f, x = extract(doc), extract(doc, start=CARD_START, tags=CARD_TAGS)
                 except Exception as e:                        # noqa: BLE001
                     _log(f"CIK {cik} 解析失敗：{type(e).__name__}: {str(e)[:120]}")
                     continue
@@ -208,7 +228,7 @@ def run(syms: list[str] | None = None) -> dict:
                     n_empty += 1
                     continue
                 for s in want[cik]:
-                    UD._write(sec_path(s), {"cik": cik, "f": f})
+                    UD._write(sec_path(s), {"cik": cik, "f": f, "x": x})
                 n_ok += 1
     st = {"asof": today, "n": n_ok, "empty": n_empty, "miss": miss}
     UD._write(UD.data_dir() / "sec_meta.json.gz", st)

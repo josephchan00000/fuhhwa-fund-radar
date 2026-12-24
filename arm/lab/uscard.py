@@ -48,7 +48,7 @@ BUDGET_S = 150.0             # 這一段最多跑幾秒（開始抓之前看；�
 WORKERS = 4
 MODS = ("financialData,earningsTrend,recommendationTrend,calendarEvents,"     # fcst.YH_MODS＋財報日
         "earningsHistory,upgradeDowngradeHistory,defaultKeyStatistics,majorHoldersBreakdown,"
-        "netSharePurchaseActivity,insiderTransactions")                          # 2026-10-28 第 4 步 (d)：實際 vs 預估、評等調整、做空、持股、內部人
+        "netSharePurchaseActivity,insiderTransactions,summaryDetail")                          # 2026-10-28 第 4 步 (d)：實際 vs 預估、評等調整、做空、持股、內部人
 EXTRA_DAYS = 183          # 評等調整、內部人交易只留近幾天
 EXTRA_N = 10              # 各留幾筆
 QS_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}?modules={mods}&crumb={crumb}"
@@ -208,7 +208,8 @@ def parse_extra(o: dict, today: str | None = None) -> dict:
     "ud": [[日期, 券商, 動作, 原評等, 新評等, 原目標價, 新目標價]]（近 EXTRA_DAYS 天、新到舊、最多 EXTRA_N 筆）、
     "sh": [做空占流通股, 回補天數, 做空股數, 上個月做空股數, 資料日]、"mh": [內部人持股, 法人持股, 法人家數]、
     "ns": [期間, 買進筆數, 買進股數, 賣出筆數, 賣出股數, 淨買股數, 淨買占內部人持股]、
-    "tx": [[日期, 姓名, 職稱, 內容, 股數, 金額]]（近 EXTRA_DAYS 天、新到舊、最多 EXTRA_N 筆）。"""
+    "tx": [[日期, 姓名, 職稱, 內容, 股數, 金額]]（近 EXTRA_DAYS 天、新到舊、最多 EXTRA_N 筆）、
+    "ks": [市值, 全部股數（好幾種股票合計）, 每股淨值, 近四季 EPS, 本益比, 淨值比]（Yahoo 算好的，2026-12-24 起：補外國公司的市值、和自己算的核對）。"""
     try:
         res = ((o.get("quoteSummary") or {}).get("result") or [None])[0] or {}
     except Exception:                                        # noqa: BLE001
@@ -237,6 +238,11 @@ def parse_extra(o: dict, today: str | None = None) -> dict:
           _rv(ks.get("sharesShortPriorMonth")), _dt(ks.get("dateShortInterest"))]
     if any(v is not None for v in sh[:4]):
         out["sh"] = sh
+    sd = res.get("summaryDetail") or {}
+    k = [_rv(sd.get("marketCap")), _rv(ks.get("impliedSharesOutstanding")) or _rv(ks.get("sharesOutstanding")), _rv(ks.get("bookValue")),
+         _rv(ks.get("trailingEps")), _rv(sd.get("trailingPE")), _rv(ks.get("priceToBook"))]
+    if any(v is not None for v in k):
+        out["ks"] = k
     mh = res.get("majorHoldersBreakdown") or {}
     m = [_rv(mh.get("insidersPercentHeld")), _rv(mh.get("institutionsPercentHeld")), _rv(mh.get("institutionsCount"))]
     if m[0] is None:
@@ -466,6 +472,17 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
         from ..clock import today_tw
         made = today_tw().isoformat()
     doc = {"ver": VER, "made": made, "d": want, "codes": codes, "cal": cal, "s": out}
+    fx = {k: v for k, v in (old.get("fx") or {}).items()}
+    for cur in sorted({(x.get("an") or {}).get("cur") for x in out.values()} - {None, "USD"}):      # 不用美元記帳的（Spotify）：換算本益比要的匯率
+        try:
+            _, s, _ = fetch(f"{cur}USD=X", ((today or today_tw()) - timedelta(days=20)).isoformat())
+            i = max((j for j, d in enumerate((s or {}).get("d") or []) if d <= want), default=None)
+            if i is not None and s["c"][i]:
+                fx[cur] = [s["d"][i], round(s["c"][i], 5)]
+        except Exception as e:                               # noqa: BLE001 —— 匯率抓不到沿用上一次
+            stat["err"].append(f"匯率 {cur}：{type(e).__name__}")
+    if fx:
+        doc["fx"] = fx
     stat["saved"] = save(doc, path)
     stat["s"] = round(_time.time() - t0, 1)
     return stat

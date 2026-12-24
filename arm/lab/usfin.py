@@ -50,6 +50,18 @@ NQ = 28              # 留近幾季（本益比和自己過去 5 年比：每一
 LIST_N = 20          # 名單前幾名也算（配置頁每週只列前 5 名，但名單一週內不會變；多算幾檔省得換人時缺）
 PEER_N = 6           # 同產業比較列幾家（含這一檔）：同細產業裡市值最接近的 5 家
 PEER_MIN = 3         # 同細產業（含這一檔）有季報的不到幾家就不比
+# 不在 S&P 500／400／600、但有卡片的公司：照業務歸到 GICS 細產業（這裡自己歸的，卡片上寫明）。之後進了成分股表就用表上的。
+GICS_X = {"SPCX": ("Industrials", "Aerospace & Defense"), "ESLT": ("Industrials", "Aerospace & Defense"), "SPOT": ("Communication Services", "Movies & Entertainment"),
+          "FROG": ("Information Technology", "Systems Software"), "RBRK": ("Information Technology", "Systems Software"), "ZS": ("Information Technology", "Systems Software"),
+          "NTSK": ("Information Technology", "Systems Software"), "SHOP": ("Information Technology", "Internet Services & Infrastructure"),
+          "SNOW": ("Information Technology", "Internet Services & Infrastructure"), "NET": ("Information Technology", "Internet Services & Infrastructure"),
+          "U": ("Information Technology", "Application Software"), "CBRS": ("Information Technology", "Semiconductors"), "TWST": ("Health Care", "Life Sciences Tools & Services"),
+          "NTRA": ("Health Care", "Biotechnology"), "ETON": ("Health Care", "Pharmaceuticals"), "MGNI": ("Communication Services", "Advertising"),
+          "RBLX": ("Communication Services", "Interactive Home Entertainment"), "LADR": ("Financials", "Mortgage REITs"), "EQH": ("Financials", "Diversified Financial Services"),
+          "SN": ("Consumer Discretionary", "Household Appliances")}
+# 成分股表裡只有一兩家的細產業，和鄰近的併在一起比
+GICS_NEAR = {"Copper": ("Diversified Metals & Mining", "Aluminum", "Gold", "Silver"), "Interactive Home Entertainment": ("Interactive Media & Services",),
+             "Diversified Financial Services": ("Life & Health Insurance", "Multi-line Insurance"), "Household Appliances": ("Housewares & Specialties", "Home Furnishings", "Consumer Electronics")}
 
 
 def _m(v) -> float | None:
@@ -307,11 +319,24 @@ def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
     """同 GICS 細產業裡市值最接近的幾家（含這一檔；市值＝篩選器，推到最近收盤，見 fresh_caps）。sec_of(代號) → summary；px_of(代號) → 日線。"""
     import math
     g = gics.get(code)
-    me = scr.get(code) or []
-    if not g or len(me) < 6 or not me[5]:
+    if not g:
+        return None
+
+    def cap_of(k):                                             # 篩選器沒有的（CBOE 在自家交易所掛牌）：封面股數 × 最近收盤
+        r = scr.get(k) or []
+        if len(r) > 5 and r[5]:
+            return r[5]
+        p, sh = px_of(k) or {}, (sec_of(k) or {}).get("sh") or []
+        if not p.get("c") or not sh or not fresh([sh[-1]], p["d"][-1]):
+            return None
+        return p["c"][-1] * sh[-1][2] * 1e6 * split_after(p.get("spl"), sh[-1][1])
+
+    me = [None] * 5 + [cap_of(code)]
+    if not me[5]:
         return None
     sub = g[2]
-    grp = [(k, (scr.get(k) or [None] * 6)[5]) for k, v in gics.items() if v[2] == sub]
+    subs = (sub, *GICS_NEAR.get(sub, ()))
+    grp = [(k, cap_of(k)) for k, v in gics.items() if v[2] in subs]
     grp = [(k, c) for k, c in grp if c]
     grp.sort(key=lambda x: -x[1])
     rk = next((i + 1 for i, (k, _) in enumerate(grp) if k == code), None)
@@ -327,7 +352,12 @@ def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
     if len(rows) < PEER_MIN:
         return None
     rows.sort(key=lambda x: -(x[1] or 0))
-    return {"ind": sub, "sec": g[1], "n": len(grp), "rk": rk, "rows": rows}
+    out = {"ind": sub, "sec": g[1], "n": len(grp), "rk": rk, "rows": rows}
+    if len(subs) > 1:
+        out["near"] = [x for x in subs[1:] if any(gics.get(k, [None] * 3)[2] == x for k, _ in grp)]
+    if g[0] == "x":
+        out["x"] = 1                                           # 產業是這裡歸的（GICS_X）
+    return out
 
 
 # ── GICS 細產業（維基百科；只在 CI，本容器擋 wikipedia） ─────────────────────────────
@@ -447,9 +477,13 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     except Exception:                                        # noqa: BLE001
         scr = {}
     G = load_gics()
-    gics = G.get("s") or {}
+    gics = dict(G.get("s") or {})
     codes = codes_for(L)
+    for c in codes:                                            # 不在成分股表裡的：這裡歸的產業，彼此也算同業（SNOW、NET、SHOP）
+        if c in GICS_X and c not in gics:
+            gics[c] = ["x", *GICS_X[c], ""]
     subs = {gics[c][2] for c in codes if c in gics}
+    subs |= {y for x in list(subs) for y in GICS_NEAR.get(x, ())}
     keys = [k for k, v in gics.items() if v[2] in subs] + [c for c in codes if c not in gics]
     day = scr_day(scr, (UD.load_meta() or {}).get("screen"), codes, sec_of, px_of)
     scr, day = fresh_caps(scr, day, keys, px_of)
@@ -463,7 +497,7 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
                 x["ads"] = ADS[c]
                 x["q"] = [[None if j in (6, 10) and v is None else round(v * ADS[c], 4) if j in (6, 10) else v for j, v in enumerate(r)] for r in x["q"]]
                 x["sh"] = [[e, fd, round(v / ADS[c], 3)] for e, fd, v in x["sh"]]
-            pr = peers(c, gics, scr, sec_of, px_of) if scr and gics else None
+            pr = peers(c, gics, scr, sec_of, px_of) if gics else None
             if pr:
                 x["peer"] = pr
             mc = (scr.get(c) or [None] * 6)[5] if len(scr.get(c) or []) > 5 else None

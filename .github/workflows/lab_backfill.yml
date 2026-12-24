@@ -165,6 +165,10 @@ jobs:
           elif [ "${MODE#earnusprobe}" != "$MODE" ]; then
             # 美股財報季的資料探針（docs/lab_earnings_plan.md 第 11.2 節）：Yahoo 單季預估與實際營收、那斯達克行事曆欄位；只印不寫
             timeout 900 python3 scripts/probe_earnus.py $(echo "${MODE#earnusprobe}" | tr ":," "  ")
+          elif [ "$MODE" = "cardsec" ]; then
+            # 一次性：個股卡要的證監會項目與 Yahoo 季資料先抓一份來試（docs/lab_uscard80_plan.md 第 8 節）
+            pip install --quiet numpy
+            TZ=Asia/Taipei timeout 900 python3 scripts/fetch_cardsec.py & TZ=Asia/Taipei timeout 900 python3 scripts/fetch_earn_us.py; TZ=Asia/Taipei timeout 300 python3 scripts/fetch_ussx_watch.py --card-force; wait
           elif [ "$MODE" = "earnus" ]; then
             # 美股財報季的資料現在就抓一次（Yahoo＋證監會季報＋那斯達克；同 afterhours_refresh.yml 那一步）→ data/lab/earn_us_raw.json
             pip install --quiet numpy && timeout 900 python3 scripts/fetch_earn_us.py
