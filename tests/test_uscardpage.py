@@ -729,6 +729,14 @@ def test_points_say_so_when_eps_moves_without_the_core_business():
     assert "稅前淨利率 <b>50.0%</b>" in " ".join(UCP.points(_pt_card(b, [100.0, .1, None, None, .05, 1.0, None, .2, .42]))[0])
 
 
+def test_python_and_browser_round_the_same_way():
+    """同一張卡「重點」（Python）和「估值」（瀏覽器）不能一個寫 26.6、一個寫 26.7。"""
+    v = [26.65, 24.85, 1.005, -0.25, 1234.5, 0.05, 99.95, 1e6 + .15, 0.2005 * 100, 0.1435 * 100]
+    r = subprocess.run([NODE, "-e", f"const v={json.dumps(v)};console.log(JSON.stringify([0,1,2].map(d=>v.map(x=>x.toLocaleString('en-US',{{minimumFractionDigits:d,maximumFractionDigits:d}})))))"], capture_output=True, text=True, timeout=60)
+    assert json.loads(r.stdout) == [[UCP._f(x, d) for x in v] for d in (0, 1, 2)] and UCP._f(26.65) == "26.7"
+    assert [UCP._pc(x) for x in (.0005, -.12345, 0, None, -.00001)] == ["+0.1%", "−12.3%", "0.0%", "—", "0.0%"]
+
+
 def test_rank_follows_the_market_caps_on_the_card():
     """SEI：表裡用卡片上的市值重排之後，「排第幾」也要一起動。"""
     fin = (lambda cap, rows, **k: {"g": [["2026-09-30", "2026-10-20", 1, .1, None, None, None, 1, None, .1]], "v": {"cap": cap}, "peer": {"rows": rows, **k}})

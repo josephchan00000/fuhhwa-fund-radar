@@ -49,9 +49,15 @@ def _num(v) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def _f(v: float, d: int = 1) -> str:
+    """幾位小數、千分位，四捨五入和頁面 JS 的 toLocaleString 同一個（26.65 → 26.7；Python 的 format 會寫 26.6），同一張卡兩段才不會寫出兩個數字。"""
+    from decimal import ROUND_HALF_UP, Decimal
+    return f'{Decimal(repr(float(v))).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP):,}'
+
+
 def _px(x: float | None) -> str:
     """美股股價：兩位小數、千分位。"""
-    return "—" if x is None else f"{x:,.2f}"
+    return "—" if x is None else _f(x, 2)
 
 
 # ── 為什麼選它：五個條件（順序同 ussxqm.KEYS） ──────────────────────────────────
@@ -80,11 +86,11 @@ def five_txt(k: str, v: float | None) -> str:
     if k == "rs":
         return f"{v:.0f}"
     if k == "d52h":
-        return "在高點" if v >= -0.0005 else f"低 {-v * 100:.1f}%"
+        return "在高點" if v >= -0.0005 else f"低 {_f(-v * 100)}%"
     if k == "cap":                                            # 單位寫在「要 20 億美元以上」那一行（手機 320px 表格才放得下）
         b = v / 1e8
-        return f"{b:,.0f} 億" if b >= 100 else f"{b:.1f} 億"
-    return f"{v * 100:.1f}%"
+        return f"{_f(b, 0 if b >= 100 else 1)} 億"
+    return f"{_f(v * 100)}%"
 
 
 def _vals(v) -> dict[str, float | None]:
@@ -163,10 +169,10 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
             hp = _num((h0 or {}).get("px"))
             if px is not None and hp and (h0 or {}).get("r") is not None:   # 漲跌照卡片的最新收盤（和標題的股價一致）
                 rr = (1 + h0["r"]) * px / hp - 1
-            now = f'，現在 <b>{_px(px)}</b>（<span class="{"up" if (rr or 0) >= 0 else "dn"}">{CPG._pc(rr)}</span>）' if px is not None and rr is not None else ""
+            now = f'，現在 <b>{_px(px)}</b>（<span class="{"up" if (rr or 0) >= 0 else "dn"}">{_pc(rr)}</span>）' if px is not None and rr is not None else ""
             bt, p0 = bool(r.get("bt")), _num(r.get("p0"))
             rl = (px / p0 - 1) if bt and px is not None and p0 else r.get("rl")
-            live = (f'；上線以來（{CPG._md(QX.QM_LIVE)} 收盤起）<span class="{"up" if rl >= 0 else "dn"}">{CPG._pc(rl)}</span>'
+            live = (f'；上線以來（{CPG._md(QX.QM_LIVE)} 收盤起）<span class="{"up" if rl >= 0 else "dn"}">{_pc(rl)}</span>'
                     if bt and rl is not None else "")
             lines.append(f'持有中：{CPG._mdw(r["ent"])}買進 {_px(epx)}' + ("（回測）" if bt else "") + f'{now}{live}；占這條策略的錢 {CPG._wp(r["w"])}。')
         if r.get("sell"):
@@ -180,7 +186,7 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
             if ma is not None:
                 t += f"：50 日線現在 <b>{_px(ma)}</b>"
                 if pct is not None:
-                    t += f'（收盤比它{"高" if pct >= 0 else "低"} {abs(pct) * 100:.1f}%）'
+                    t += f'（收盤比它{"高" if pct >= 0 else "低"} {_f(abs(pct) * 100)}%）'
             lines.append(t + "。")
     elif c in todo:
         x = todo[c]
@@ -205,6 +211,12 @@ def cfg_html(c: str, G: dict, h0: dict | None, W0: dict | None, px: float | None
 
 
 # ── 重點（和台股個股卡同一個寫法：幾句話＋六格數字；docs/lab_stock_page_plan.md 第 4.1 節） ─────────────────
+
+def _pc(x: float | None, d: int = 1) -> str:
+    """帶正負號的百分比（cfgpage._pc 的寫法、_f 的四捨五入）。"""
+    t = "" if x is None else _f(abs(x) * 100, d)
+    return "—" if x is None else ("" if not float(t.replace(",", "")) else "+" if x > 0 else "−") + t + "%"
+
 
 def _kp(lbl: str, val: str, sub: str = "", cls: str = "") -> str:
     return f'<div class="kp"><span>{_e(lbl)}</span><b class="{cls}">{val}</b>' + (f"<em>{sub}</em>" if sub else "") + "</div>"
@@ -231,7 +243,7 @@ def sum_html(x: dict) -> str:
     q = g[-1] if g else None
     V = F.get("v") or {}
     an = x.get("an") or {}
-    pc = CPG._pc
+    pc = _pc
     L = []
     d = x.get("pd")
     pe, peh, ps, psh = _num(V.get("pe")), V.get("peh") or {}, _num(V.get("ps")), V.get("psh") or {}
@@ -239,7 +251,7 @@ def sum_html(x: dict) -> str:
     if m1 is not None:
         t.append(f'近 1 個月 <b class="{_ud(m1)}">{pc(m1)}</b>')
     if V.get("cap"):
-        t.append(f'市值 {V["cap"]:,.{0 if V["cap"] >= 100 else 1}f} 億美元' if V["cap"] < 1e4 else f'市值 {V["cap"] / 1e4:.2f} 兆美元')
+        t.append(f'市值 {_f(V["cap"], 0 if V["cap"] >= 100 else 1)} 億美元' if V["cap"] < 1e4 else f'市值 {_f(V["cap"] / 1e4, 2)} 兆美元')
     if t:
         L.append("；".join(t) + "。")
     nx = []
@@ -253,9 +265,9 @@ def sum_html(x: dict) -> str:
     if nx:
         L.append("；".join(nx) + "。")
     k = [_kp("股價", _px(px), f'當天 {pc(x["ch"] / 100, 2)}' if x.get("ch") is not None else "", _ud(x.get("ch"))),
-         _kp("比 50 日線", "—" if pma is None else pc(pma), f"50 日線 {_px(ma) if ma < 1000 else f'{ma:,.0f}'}" if ma else "", _ud(pma)),
+         _kp("比 50 日線", "—" if pma is None else pc(pma), f"50 日線 {_px(ma) if ma < 1000 else _f(ma, 0)}" if ma else "", _ud(pma)),
          _kp("離 52 週高點", "—" if off is None else ("在高點" if off >= -0.0005 else pc(off)), _ymd(hi[0], d) if hi[0] else ""),
-         _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), (CPG._md(q[0]) + (f"・{q[2]:,.0f} 億" if q[2] is not None and q[2] >= 10 else f"・{q[2]:,.1f} 億" if q[2] is not None else "")) if q else "", _ud(q[3]) if q else ""),
+         _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), (CPG._md(q[0]) + (f"・{_f(q[2], 0 if q[2] >= 10 else 1)} 億" if q[2] is not None else "")) if q else "", _ud(q[3]) if q else ""),
          _kp_margin(q, V), _kp_value(pe, peh, ps, psh, V)]
     good, warn = points(x)
     gb = (lambda t, c, xs: f'<div class="ucg {c}"><h4>{t}</h4>' + ("<ul>" + "".join(f"<li>{v}</li>" for v in xs) + "</ul>" if xs else '<p class="st">照下面這些數字，沒有特別突出的。</p>') + "</div>")
@@ -265,7 +277,7 @@ def sum_html(x: dict) -> str:
 
 
 def _p1(v: float) -> str:
-    return f"{v * 100:.1f}%".replace("-", "−")
+    return f"{_f(v * 100)}%".replace("-", "−")
 
 
 def _kp_margin(q: list | None, V: dict) -> str:
@@ -280,16 +292,16 @@ def _kp_margin(q: list | None, V: dict) -> str:
 
 def _kp_value(pe: float | None, peh: dict, ps: float | None, psh: dict, V: dict) -> str:
     if pe:
-        return _kp("本益比", f"{PE_MAX} 倍以上" if pe > PE_MAX else f"{pe:.1f} 倍", f'中間值 {peh["p50"]:.1f} 倍' if peh.get("p50") else "")
+        return _kp("本益比", f"{PE_MAX} 倍以上" if pe > PE_MAX else f"{_f(pe)} 倍", f'中間值 {_f(peh["p50"])} 倍' if peh.get("p50") else "")
     if ps:
-        return _kp("股價營收比", f"{ps:.1f} 倍", f'中間值 {psh["p50"]:.1f} 倍' if psh.get("p50") else "近四季虧損" if V.get("loss") or (V.get("ttm") or 0) < 0 else "")
+        return _kp("股價營收比", f"{_f(ps)} 倍", f'中間值 {_f(psh["p50"])} 倍' if psh.get("p50") else "近四季虧損" if V.get("loss") or (V.get("ttm") or 0) < 0 else "")
     if V.get("loss"):
         return _kp("本益比", "虧損", "近四季")
-    return _kp("淨值比", f'{V["pb"]:.1f} 倍') if V.get("pb") else _kp("本益比", "—")
+    return _kp("淨值比", f'{_f(V["pb"])} 倍') if V.get("pb") else _kp("本益比", "—")
 
 
 def _n2(v: float) -> str:
-    return f"{v:,.2f}".replace("-", "−")
+    return _f(v, 2).replace("-", "−")
 
 
 def _span(h: dict) -> str:
@@ -333,7 +345,7 @@ def points(x: dict) -> tuple[list[str], list[str]]:
     G, W = [], []
     q = g[-1] if g else None
     n = (lambda v: abs(v) * 100)
-    pct = (lambda v: f"{n(v):.0f}%")
+    pct = (lambda v: f"{_f(n(v), 0)}%")
     ly = next((r for r in reversed(g[:-1]) if q and 350 <= (_d(q[0]) - _d(r[0])).days <= 380), None)
     loss = bool(V.get("loss")) or (V.get("ttm") is not None and V["ttm"] <= 0)
     rn = "淨利息收入" if (F.get("src") or {}).get("nii") else "營收"
@@ -359,7 +371,7 @@ def points(x: dict) -> tuple[list[str], list[str]]:
             pass
         elif ey is not None and ey >= 0.25:
             sp = " " if en == "EPS" else ""
-            (W if down else G).append(f"最近一季{sp}{en}{sp}比去年同一季多 <b>{pct(ey)}</b>{core}" if ey <= 3 else f"最近一季{sp}{en}{sp}是去年同一季的 <b>{1 + ey:.0f} 倍</b>{core}")
+            (W if down else G).append(f"最近一季{sp}{en}{sp}比去年同一季多 <b>{pct(ey)}</b>{core}" if ey <= 3 else f"最近一季{sp}{en}{sp}是去年同一季的 <b>{_f(1 + ey, 0)} 倍</b>{core}")
         elif e0 is not None and e0 < 0:
             W.append("最近一季<b>虧損</b>" + ("（去年同一季是賺錢的）" if ey is not None else ""))
         elif ey is not None and ey <= -0.1:
@@ -380,16 +392,16 @@ def points(x: dict) -> tuple[list[str], list[str]]:
         h, v = V.get(k) or {}, _num(V.get("pe" if k == "peh" else "ps"))
         if v and h.get("pct") is not None:
             if h["pct"] >= 80:
-                W.append(f'{t} {v:.1f} 倍，{_span(h)}有 <b>{h["pct"]}%</b> 的時候比現在低（偏貴）' if h["pct"] < 100 else f'{t} {v:.1f} 倍，是{_span(h)}<b>最高</b>')
+                W.append(f'{t} {_f(v)} 倍，{_span(h)}有 <b>{h["pct"]}%</b> 的時候比現在低（偏貴）' if h["pct"] < 100 else f'{t} {_f(v)} 倍，是{_span(h)}<b>最高</b>')
             elif h["pct"] <= 20:
-                G.append(f'{t} {v:.1f} 倍，{_span(h)}只有 <b>{h["pct"]}%</b> 的時候比現在低（偏便宜）' if h["pct"] > 0 else f'{t} {v:.1f} 倍，是{_span(h)}<b>最低</b>')
+                G.append(f'{t} {_f(v)} 倍，{_span(h)}只有 <b>{h["pct"]}%</b> 的時候比現在低（偏便宜）' if h["pct"] > 0 else f'{t} {_f(v)} 倍，是{_span(h)}<b>最低</b>')
     if (_num(V.get("pe")) or 0) >= 100 and (V.get("peh") or {}).get("pct", 0) < 80:
-        W.append("本益比" + (f'超過 <b>{PE_MAX} 倍</b>' if V["pe"] > PE_MAX else f'高達 <b>{V["pe"]:.0f} 倍</b>') + "，獲利要再成長很多才跟得上股價")
+        W.append("本益比" + (f'超過 <b>{PE_MAX} 倍</b>' if V["pe"] > PE_MAX else f'高達 <b>{_f(V["pe"], 0)} 倍</b>') + "，獲利要再成長很多才跟得上股價")
     m50, m200, hi, rs = T.get("m50"), T.get("m200"), T.get("hi"), T.get("rs")
     if rs is not None and rs >= 80:
-        G.append(f"近一年股價漲得比 <b>{rs:.0f}%</b> 的美股多")
+        G.append(f"近一年股價漲得比 <b>{_f(rs, 0)}%</b> 的美股多")
     elif rs is not None and rs <= 30:
-        W.append(f"近一年股價只比 <b>{rs:.0f}%</b> 的美股強")
+        W.append(f"近一年股價只比 <b>{_f(rs, 0)}%</b> 的美股強")
     if px and m200 and px < m200:
         W.append(f"股價在 200 日線<b>下面</b>（低 {pct(px / m200 - 1)}）")
     if px and m50 and px / m50 - 1 >= 0.25:
@@ -1053,7 +1065,7 @@ def who_html(m: dict | None, only: bool) -> str:
     xs = who_lines(m)
     if not xs:
         return ""
-    li = "".join(f'<tr><td class="l">{_e(_who_nm(w))}</td><td>{v:.2f}%</td></tr>' for w, v in xs)
+    li = "".join(f'<tr><td class="l">{_e(_who_nm(w))}</td><td>{_f(v, 2)}%</td></tr>' for w, v in xs)
     tb = (f'<div class="tw"><table class="qt ucqt ucwho"><thead><tr><th class="l">{"基金、ETF" if only else "也拿著它的基金、ETF"}</th><th>占比</th></tr></thead>'
           f"<tbody>{li}</tbody></table></div>")
     if not only:
