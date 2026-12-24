@@ -501,8 +501,20 @@ def names_for(codes, old: dict | None = None, fetch=None) -> dict:
     return out
 
 
+def _nq_down() -> Path | None:
+    """同一輪 CI 裡「那斯達克網站連不上」的記號檔（每一步是不同的程式，要靠檔案說；本機沒有 RUNNER_TEMP＝不用）。"""
+    t = os.environ.get("RUNNER_TEMP")
+    return Path(t) / "nq_screen_down" if t else None
+
+
 def fetch_screen() -> dict:
+    """三個交易所的篩選器。連不上就停、同一輪後面的步驟也不再等：一個交易所要等約 3 分鐘，2026-12-17 起整個網站連不上，
+    每週那一輪三個步驟各等 9 分鐘（季報那一步的上限只有 15 分鐘）。"""
     from .fwdfetch import NASDAQ_HDR
+    mark = _nq_down()
+    if mark and mark.exists():
+        _log("篩選器：這一輪前面已經連不上，不再等")
+        return {}
     out = {}
     for ex in EXCHANGES:
         try:
@@ -513,6 +525,10 @@ def fetch_screen() -> dict:
                 out.setdefault(k, v)
         except Exception as e:                                # noqa: BLE001
             _log(f"篩選器 {ex} ✗ {type(e).__name__}: {str(e)[:160]}")
+            if "timed out" in str(e) or "Errno" in str(e):     # 整個網站連不上（不是這個交易所的內容有問題）
+                if mark:
+                    mark.touch()
+                break
     return out
 
 

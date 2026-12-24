@@ -174,6 +174,25 @@ def test_update_screen_needs_all_exchanges(tmpdata, monkeypatch):
     assert UD.update_screen() == 0                                 # 同一天不再抓
 
 
+def test_screen_stops_waiting_when_the_site_is_down(monkeypatch, tmp_path):
+    """網站連不上：第一個交易所等過就停，同一輪後面的程式直接略過；只是一個交易所的內容壞了則照抓其他的。"""
+    seen = []
+
+    def down(url, **k):
+        seen.append(url)
+        raise RuntimeError("GET 失敗 https://api.nasdaq.com/…: The read operation timed out")
+    monkeypatch.setattr(UD, "_get", down)
+    monkeypatch.delenv("RUNNER_TEMP", raising=False)
+    assert UD.fetch_screen() == {} and UD.fetch_screen() == {} and len(seen) == 2      # 本機沒有記號檔：每次試一個
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    seen.clear()
+    assert UD.fetch_screen() == {} and UD.fetch_screen() == {} and len(seen) == 1
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path / "x"))
+    seen.clear()
+    monkeypatch.setattr(UD, "_get", lambda url, **k: seen.append(url) or b"<html>")
+    assert UD.fetch_screen() == {} and len(seen) == len(UD.EXCHANGES)
+
+
 def _script():
     spec = importlib.util.spec_from_file_location("backfill_ussx", ROOT / "scripts" / "backfill_ussx.py")
     mod = importlib.util.module_from_spec(spec)
