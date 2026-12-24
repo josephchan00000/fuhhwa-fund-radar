@@ -719,10 +719,12 @@ def test_points_say_so_when_eps_moves_without_the_core_business():
     ly = [100.0, .1, None, .4, .05, 1.0, None, .2, .42]
     run = (lambda rev, om, eps, ey, pt=.42: UCP.points(_pt_card([rev, rev / 100 - 1, None, om, .1, eps, ey, .1, pt], ly)))
     G, W = run(126.0, .2, 3.65, 2.65)
-    assert "多 <b>265%</b>，本業賺的少 37%" in " ".join(G) and "營益率" in " ".join(W)
+    assert "多 <b>265%</b>，但本業賺的少 37%" in " ".join(W) and "營益率" in " ".join(W) and "EPS" not in " ".join(G)
     assert "少 <b>26%</b>，本業賺的多 30%" in " ".join(run(130.0, .4, .74, -.26)[1])
     assert "本業賺的" not in " ".join(sum(run(130.0, .4, 1.3, .30), []))                                  # 兩個差不多：不多寫
     assert "稅前淨利率" not in " ".join(sum(run(105.0, .4, 1.05, .05, pt=.8), []))
+    two = UCP.points(_pt_card([105.0, .05, .68, .10, .1, 1.05, .05, .1, None], [100.0, .1, .72, .05, .05, 1.0, None, .2, None]))      # 兩個走反方向：各寫一條
+    assert "營益率 <b>10.0%</b>" in " ".join(two[0]) and "毛利率 <b>68.0%</b>" in " ".join(two[1])
     b = [105.0, .05, None, None, .1, 1.05, .05, .1, .5]
     assert "稅前淨利率 <b>50.0%</b>" in " ".join(UCP.points(_pt_card(b, [100.0, .1, None, None, .05, 1.0, None, .2, .42]))[0])
 
