@@ -16,7 +16,7 @@ def _report(src, mk, code, made, q):
 def _root(tmp_path):
     lab = tmp_path / "data" / "lab"
     lab.mkdir(parents=True)
-    (lab / "ussx_fin.json").write_text(json.dumps({"s": {"PAYC": {}, "ZZZ": {}}}), encoding="utf-8")
+    (lab / "ussx_fin.json").write_text(json.dumps({"s": {"PAYC": {"q": [["2026-09-30"]]}, "ZZZ": {"q": [["2026-09-30"]]}}}), encoding="utf-8")
     (lab / "ussx_card.json").write_text(json.dumps({"s": {"PAYC": {}}}), encoding="utf-8")
     return tmp_path
 
