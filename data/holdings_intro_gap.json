@@ -1,8 +1,29 @@
 {
- "as_of": "2026-12-24 23:08",
- "count": 0,
+ "as_of": "2026-12-25 00:56",
+ "count": 2,
  "fund_count": 0,
- "etf_count": 0,
+ "etf_count": 2,
  "usqm_count": 0,
- "items": []
+ "items": [
+  {
+   "src": "etf",
+   "name": "JABIL INC COM USD.0010",
+   "ticker": "JBL",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.49
+  },
+  {
+   "src": "etf",
+   "name": "CDW CORP/DE COM USD0.01",
+   "ticker": "CDW",
+   "count": 1,
+   "etfs": [
+    "00425A"
+   ],
+   "weight": 0.14
+  }
+ ]
 }
