@@ -350,6 +350,7 @@ def _sx_rows(eps_yoy, rev_yoy, gm, roe=0.2):
     g = [[e, e, 1.0, 0.1, 0.4, 0.2, 0.1, 1.0, 0.1, roe] for e in ends]
     for k in range(3):
         g[9 + k][8], g[9 + k][3], g[9 + k][4] = eps_yoy[k], rev_yoy[k], gm[k]
+        g[9 + k][2] = 1.0 + rev_yoy[k]                                            # 營收和年增對得起來（對不起來＝去年重編過，利潤率不比）
     return g
 
 
@@ -413,7 +414,7 @@ def test_sx_peer_chip_sections_text():
     t = _run_fn("ucSx", json.dumps({"sx": sx}))
     assert "8 項裡符合 8 項" in t and "趨勢樣板 8 項都符合（8／8）" in t and "飆股體質檢查" in t and "技術面" not in t
     ta = _run_fn("ucTa", json.dumps({"sx": sx}))                     # 技術面和台股個股卡一樣放在走勢後面（2026-11-11）
-    assert ta.split()[0] == "技術面" and "均線多頭排列" in ta and "52 週低點" in ta and "強度 92" in ta
+    assert ta.split()[0] == "技術面" and "均線多頭排列" in ta and "52 週最低收盤" in ta and "強度 92" in ta
     assert "資料還沒有" in _run_fn("ucSx", "{}") and _run_fn("ucTa", "{}") == ""
     peer = {"ind": "Oil & Gas Refining & Marketing", "sec": "Energy", "n": 9, "rk": 2, "d": "2026-10-28",
             "nm": {"MPC": "Marathon Petroleum"},
@@ -671,6 +672,56 @@ def test_negative_equity_and_new_listing(monkeypatch):
 def test_book_value_leaves_out_preferred_stock():
     q = [["2026-09-30", "2026-10-20", 1, 1, 1, 1, 1, 1000.0, None, None, None, None, 200.0]]
     assert UCP._bvps_at(q, [["2026-10-10", "2026-10-20", 100.0]], [], "2026-12-23") == 8.0
+    y = (lambda e, p: [e, e, 1, 1, 1, 1, 1, 1000.0, None, None, None, None, p])                          # 只有年報寫特別股的（BAC）：季報沿用最近一次，超過 400 天不用
+    sh = [["2026-10-10", "2026-10-20", 100.0]]
+    assert UCP._bvps_at([y("2025-12-31", 200.0), y("2026-09-30", None)], sh, [], "2026-12-23") == 8.0
+    assert UCP._bvps_at([y("2025-06-30", 200.0), y("2026-09-30", None)], sh, [], "2026-12-23") == 10.0
+
+
+def test_book_value_uses_yahoo_when_preferred_stock_is_missing(monkeypatch):
+    """摩根大通：申報的項目裡沒有特別股，自己算的每股淨值比 Yahoo 高 6% → 用 Yahoo 的、不和過去比；差不多或 Yahoo 比較高的照自己算的。"""
+    monkeypatch.setattr(UCP.UF, "FRESH_D", 400)
+    rec, cal = _long()
+    f = _fin(eps=(1.0,) * 20, y0=2021)
+    f["sh"] = [[f"{y}-10-30", f"{y}-11-09", 100.0] for y in range(2021, 2026)]
+    own = f["q"][-1][7] / 100
+    run = (lambda yb: UCP.valuation(f, rec, cal, 60.0, {"ks": [6000e6, 100e6, yb, None, None, None]}))
+    a, b, c = run(own * .94), run(own * .99), run(own * 1.1)
+    assert a["bvps"] == pytest.approx(own * .94, abs=.01) and a["pb"] == pytest.approx(60 / (own * .94), abs=.01) and "pbh" not in a
+    assert b["bvps"] == c["bvps"] == pytest.approx(own, abs=.01) and "pbh" in b
+
+
+def test_estimate_of_this_year_comes_from_the_current_trend_cell():
+    """博通：Yahoo 今年度那一格是空的（y0.e＝None），「目前的預估」有 19.752 → 用它，不跳到下一個年度（那樣預估本益比會變成 13 倍）。"""
+    an = {"y0": {"end": "2026-10-31", "e": None, "eg": 0.6853, "t": [19.752, 19.7]}, "y1": {"end": "2027-10-31", "e": [30.809, 1, 1, 49, 19.752]}}
+    a = UCP.fix_fy(an, None)
+    assert a["y0"]["e"] == [19.752, None, None, None, 11.72] and a["y1"] == an["y1"] and an["y0"]["e"] is None
+    assert UCP.fy_now(a, "2026-09-30")["end"] == "2026-10-31"
+
+
+def test_restated_quarter_and_changed_last_year_are_not_used_for_margins():
+    """全年重編過的第四季：毛利、營業利益、稅前淨利是「重編後的全年 − 重編前的前三季」，不寫；去年的營收後來改過的，利潤率不和它比。"""
+    F = {"q": [[*_q(e, 100.0, 5, .05), None, None] for e in QS]}
+    for r in F["q"]:
+        r[3], r[4], r[UCP.UF.PT] = 60.0, 20.0, 18.0
+    q12 = [[e, 100e6, 5.0, 5e6, 5e6, None, int(e == "2025-12-31")] for e in QS]
+    A = UCP.align(F, {"in": True, "end": "2026-09-30", "rt": "2026-11-23", "rev": 100e6, "rev_yoy": 5.0, "ni": 5e6, "ni_ly": 5e6, "q12": q12, "yt": [["2025-12-31", 9e6, 8e6, 7e8]]})
+    assert A["q"][3][3:5] == [None, None] and A["q"][3][UCP.UF.PT] is None and A["q"][2][4] == 20.0 and A["redo"] == ["2025-12-31"]
+    now, ly = [None, None, 107.0, .07], [None, None, 100.0, .1]
+    assert UCP.same_ly(now, ly) and not UCP.same_ly([None, None, 107.0, .10], ly) and not UCP.same_ly(now, None) and UCP.same_ly([None, None, 107.0, None], ly)
+    q = [10.0, .4, .6, .3, .2, 1.5, .5, .25, None]
+    G, _ = UCP.points(_pt_card(q, [9.0, .1, .5, .2, .1, 1.0, .1, .2, None]))
+    assert not any("毛利率" in x for x in G)
+
+
+def test_rank_follows_the_market_caps_on_the_card():
+    """SEI：表裡用卡片上的市值重排之後，「排第幾」也要一起動。"""
+    fin = (lambda cap, rows, **k: {"g": [["2026-09-30", "2026-10-20", 1, .1, None, None, None, 1, None, .1]], "v": {"cap": cap}, "peer": {"rows": rows, **k}})
+    rows = [["B", 90.0, 0, 0, 0, 1, 0], ["C", 80.0, 0, 0, 0, 1, 0], ["A", 70.0, 0, 0, 0, 1, 0], ["D", 60.0, 0, 0, 0, 1, 0]]
+    S = {"A": {"fin": fin(85.0, rows, rk=7, ab=2)}}
+    UCP._peer_sync(S)
+    p = S["A"]["fin"]["peer"]
+    assert [r[0] for r in p["rows"]] == ["B", "A", "C", "D"] and p["rk"] == 6
 
 
 def test_estimate_year_skips_the_reported_one():
@@ -702,7 +753,7 @@ def _pt_card(q=None, prev=None, V=None, an=None, tech=None, px=100.0):
 
 def test_points_good_and_watch_lists():
     q = [10.0, .4, .6, .3, .2, 1.5, .5, .25, None]
-    G, W = UCP.points(_pt_card(q, [7.0, .1, .5, .2, .1, 1.0, .1, .2, None], {"ttm": 5.0, "pe": 20.0, "peh": {"pct": 10, "n": 260, "p50": 30}}, tech={"rs": 95}))
+    G, W = UCP.points(_pt_card(q, [10 / 1.4, .1, .5, .2, .1, 1.0, .1, .2, None], {"ttm": 5.0, "pe": 20.0, "peh": {"pct": 10, "n": 260, "p50": 30}}, tech={"rs": 95}))
     T = " ".join(G)
     assert "多 <b>40%</b>" in T and "EPS" in T and "毛利率 <b>60.0%</b>，比去年同一季的 50.0% 高" in T and len(G) == UCP.PT_N and not W
     q[0:9] = [10.0, -.2, .4, .1, .05, -.5, -1.5, .05, None]

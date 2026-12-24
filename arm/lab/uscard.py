@@ -468,8 +468,8 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
         if "an" in r:
             o["an"] = r["an"]
         out[c] = o
+    from ..clock import today_tw
     if made is None:
-        from ..clock import today_tw
         made = today_tw().isoformat()
     doc = {"ver": VER, "made": made, "d": want, "codes": codes, "cal": cal, "s": out}
     fx = {k: v for k, v in (old.get("fx") or {}).items()}

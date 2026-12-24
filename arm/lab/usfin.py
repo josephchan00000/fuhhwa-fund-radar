@@ -218,6 +218,8 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None, x: dict 
     from . import earnusdata as ED
     from . import ussxfeat as F
     f = dict((doc or {}).get("f") or {})
+    if x and (top := max((r[3] for v in f.values() for r in v), default=None)):      # 補充是當天抓的、比每週那一份新：這幾天才公布的那一季只有淨利沒有營收（PAYX 12/22）＝等下一次一起
+        x = {t: v for t, rows in x.items() if (v := [r for r in rows if r[3] <= top])}
     if spl and f.get(EPS):
         f[EPS] = [[r[0], r[1], r[2] / split_after(spl, r[3], day or "9999"), *r[3:]] for r in f[EPS]]
     if f.get(EPS):
@@ -462,6 +464,8 @@ def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
         return None
     rows.sort(key=lambda x: -(x[1] or 0))
     out = {"ind": sub, "sec": g[1], "n": len(grp), "rk": rk, "rows": rows}
+    if nx := sum(1 for k, _ in grp if (gics.get(k) or [""])[0] == "x"):
+        out["nx"] = nx                                         # n 裡面有幾家不在 S&P 1500（GICS_X）
     if len(subs) > 1:
         out["near"] = [x for x in subs[1:] if any(gics.get(k, [None] * 3)[2] == x for k, _ in grp)]
     if g[0] == "x":
@@ -600,15 +604,18 @@ def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) ->
     day = scr_day(scr, (UD.load_meta() or {}).get("screen"), codes, sec_of, px_of)
     scr, day = fresh_caps(scr, day, keys, px_of)
     raw, scr = scr, share_caps(scr, day, keys, sec_of, px_of)
-    if card_fetch:
+    old, lost = (load() or {}).get("s") or {}, []
+    if card_fetch or old:
         want = set(codes) | {r[0] for c in codes if gics for r in (peers(c, gics, scr, sec_of, px_of) or {}).get("rows") or []}
-        xs.update(card_fetch(sorted(want), {k: int(raw_[k]["cik"]) for k in want if (raw_.get(k) or {}).get("cik")}) or {})
+        if card_fetch:
+            xs.update(card_fetch(sorted(want), {k: int(raw_[k]["cik"]) for k in want if (raw_.get(k) or {}).get("cik")}) or {})
         for k in xs:
             memo.pop(k, None)
-        lost = [k for k in want if k not in xs and (raw_.get(k) or {}).get("cik")]
+        lost = [k for k in sorted(want) if k not in xs and (raw_.get(k) or {}).get("cik")]
         if lost:
-            print(f"[美股季報] 稅前淨利、股東權益的補充 {len(xs)}／{len(want)} 家，{len(lost)} 家沒抓到：{'、'.join(sorted(lost)[:12])}")
-        _carry(sec_of, lost, (load() or {}).get("s") or {})
+            print(f"[美股季報] 稅前淨利、股東權益的補充 {len(xs)}／{len(want)} 家，{len(lost)} 家沒抓到（沿用上一份）：{'、'.join(lost[:12])}")
+        _carry(sec_of, lost, old, lambda k: (px_of(k) or {}).get("spl"))
+    orow = {r[0]: r for s in old.values() for r in (s.get("peer") or {}).get("rows") or []}
     out = {}
     for c in codes:
         x = sec_of(c) or ({"q": [], "sh": []} if c in GICS_X else None)      # 不在美國申報季報的（SPOT、ESLT）：只有同產業那張表，季報由財報分頁補（uscardpage.align）
@@ -620,6 +627,8 @@ def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) ->
                 x["sh"] = [[e, fd, round(v / ADS[c], 3)] for e, fd, v in x["sh"]]
             pr = peers(c, gics, scr, sec_of, px_of) if gics else None
             if pr:
+                pr["rows"] = [[v if v is not None or j not in (3, 4, 5, 7) or r[0] not in lost or len(orow.get(r[0]) or []) <= j else orow[r[0]][j]
+                               for j, v in enumerate(r)] for r in pr["rows"]]      # 這一輪沒抓到補充的同業：營益率、ROE、本益比、稅前淨利率沿用上一份的
                 x["peer"] = pr
             mc = (scr.get(c) or [None] * 6)[5] if len(scr.get(c) or []) > 5 else None
             if mc and day and mc == raw[c][5]:                 # 沒有換成「股數 × 收盤」的那幾家
@@ -638,15 +647,26 @@ def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) ->
             "gics": G.get("d"), "codes": codes, "names": names, "s": out}
 
 
-def _carry(sec_of, lost: list[str], old: dict) -> None:
-    """這一輪沒抓到補充項目的公司：同一季的稅前淨利、股東權益沿用上一份存檔的（只補空的）。"""
+def _carry(sec_of, lost: list[str], old: dict, spl_of=lambda k: None) -> None:
+    """這一輪沒抓到補充項目的公司（沒有設 SEC_CONTACT_EMAIL、逾時、那一家失敗）：同一季的淨利、EPS、股東權益、稅前淨利、特別股沿用上一份存檔的。
+    只補空的；EPS 例外——營收、淨利都和上一份一樣的那一季，第四季 EPS 上一份是用平均股數修過的，用上一份的（中間有分割就不用）。"""
     for k in lost:
-        F, o = sec_of(k), {r[0]: r for r in (old.get(k) or {}).get("q") or []}
+        F, O = sec_of(k), old.get(k) or {}
+        n = ADS.get(k) or 1                                    # 存檔的 EPS 已經換算成一股存託憑證：換回一股普通股（build 後面會再換一次）
+        o = {r[0]: [round(v / n, 4) if j in (6, 10) and v is not None and n != 1 else v for j, v in enumerate(r)] for r in O.get("q") or []}
+        nosp = split_after(spl_of(k), O.get("sd") or "", (F or {}).get("sd") or "9999") == 1 if O.get("sd") else False
         for r in (F or {}).get("q") or []:
             p = o.get(r[0]) or []
-            for j in (7, PT, PREF):
+            if not p:
+                continue
+            same = r[2] == p[2] and (r[5] is None or r[5] == p[5])
+            for j in (5, 7, 9, PT, PREF):
                 if r[j] is None and j < len(p):
                     r[j] = p[j]
+            if nosp and p[6] is not None and (r[6] is None or same):
+                r[6] = p[6]
+            if nosp and r[10] is None and len(p) > 10:
+                r[10] = p[10]
 
 
 def strength(codes: list[str]) -> dict:

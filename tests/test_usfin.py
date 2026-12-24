@@ -299,6 +299,64 @@ def test_carry_keeps_last_values_only_where_blank():
     UF._carry(lambda k: None, ["B"], old)                                                         # 讀不到的公司不會當掉
 
 
+def test_carry_net_income_eps_and_depositary_shares():
+    """淨利、EPS 也沿用；第四季 EPS 用上一份修過的（營收、淨利都一樣才用）；存託憑證（ONC 一股＝13 股）換回普通股；中間有分割的 EPS 不沿用。"""
+    row = (lambda e, rev, ni, eps: [e, e, rev, None, None, ni, eps, None, None, None, None, None, None])
+    F = (lambda: {"sd": "2026-12-19", "q": [row("2025-09-30", 10.0, None, None), row("2025-12-31", 11.0, 2.0, .9), row("2026-03-31", 12.0, 3.0, .3)]})
+    old = {k: {"sd": "2026-12-12", "q": [row("2025-09-30", 10.0, 1.0, .1 * n), row("2025-12-31", 11.0, 2.0, .2 * n), row("2026-03-31", 12.0, 2.5, .7 * n)]} for k, n in (("A", 1), ("ONC", 13))}
+    for k in old:
+        a = F()
+        UF._carry(lambda _: a, [k], old)
+        assert [(r[5], r[6]) for r in a["q"]] == [(1.0, .1), (2.0, .2), (3.0, .3)], k
+    a = F()
+    UF._carry(lambda _: a, ["A"], old, lambda _: [["2026-12-15", 2.0]])
+    assert [(r[5], r[6]) for r in a["q"]] == [(1.0, None), (2.0, .9), (3.0, .3)]
+
+
+def test_supplement_newer_than_the_weekly_file_does_not_add_half_a_quarter():
+    """PAYX：補充是當天抓的、每週那一份還沒有 12/22 公布的那一季 → 不要多出一季只有淨利的。"""
+    doc = _doc()
+    top = max(r[3] for v in doc["f"].values() for r in v)
+    n = [r[0] for r in UF.summary(doc)["q"]]
+    x = {"NetIncomeLossAvailableToCommonStockholdersBasic": [["2030-01-01", "2030-03-31", 5e6, "2030-05-01", "10-Q"]]}
+    assert top < "2030" and [r[0] for r in UF.summary(doc, x=x)["q"]] == n
+
+
+def test_build_without_contact_email_keeps_the_last_supplement(monkeypatch):
+    """沒有設 SEC_CONTACT_EMAIL 或全部沒抓到：稅前淨利沿用上一份存檔，不會把好的洗成空的；同業那幾列也是。"""
+    from arm.lab import secfin as SF
+    from arm.lab import ussxdata as UD
+    G = {k: ["500", "資訊", "軟體", k] for k in ("AA", "BB", "CC", "DD")}
+    doc = _doc()
+    q = UF.summary(doc)["q"]
+    px = {"d": [q[-1][1]], "c": [100.0], "spl": []}
+    monkeypatch.setattr(SF, "load", lambda c: {**doc, "cik": 1})
+    monkeypatch.setattr(UD, "load_px", lambda c: px)
+    monkeypatch.setattr(UD, "load_screen", lambda: {k: [None] * 5 + [c] for k, c in zip(G, (4e10, 3e10, 2e10, 1e10))})
+    monkeypatch.setattr(UD, "load_meta", lambda: {"screen": q[-1][1]})
+    monkeypatch.setattr(UF, "load_gics", lambda: {"s": G, "d": "2026-12-19"})
+    monkeypatch.setattr(UF, "codes_for", lambda L: ["AA"])
+    monkeypatch.setattr(UF, "load", lambda path=None: {})
+    kw = dict(made="2026-12-24", name_fetch=lambda: {})
+    first = UF.build({}, card_fetch=None, **kw)
+    first["s"]["AA"]["q"][-1][UF.PT] = 7.0
+    for r in first["s"]["AA"]["peer"]["rows"]:
+        r[7] = .25
+    monkeypatch.setattr(UF, "load", lambda path=None: first)
+    for fetch in (None, lambda cs, ck: {}):
+        d = UF.build({}, card_fetch=fetch, **kw)["s"]["AA"]
+        assert d["q"][-1][UF.PT] == 7.0 and all(r[7] == .25 for r in d["peer"]["rows"]) and len(d["peer"]["rows"]) == 4
+
+
+def test_peer_group_counts_companies_outside_the_index():
+    F = _F()
+    fd = F["q"][-1][1]
+    G = {k: [t, "資訊", "軟體", k] for k, t in (("AA", "500"), ("BB", "500"), ("CC", "400"), ("DD", "x"))}
+    scr = {k: [None] * 5 + [1e10 * i] for i, k in enumerate(G, 1)}
+    P = UF.peers("AA", G, scr, lambda k: F, lambda k: {"d": [fd], "c": [250.0]})
+    assert P["n"] == 4 and P["nx"] == 1 and P["rk"] == 4
+
+
 def test_peers_list_one_share_class_per_company_and_use_cover_shares():
     G = {k: ["x", "x", "S", n] for k, n in (("GOOGL", "Alphabet Inc. (Class A)"), ("GOOG", "Alphabet Inc. (Class C)"), ("META", "Meta"),
                                             ("FOX", "Fox Corp (Class B)"), ("FOXA", "Fox Corp (Class A)"), ("CBOE", "Cboe"))}
