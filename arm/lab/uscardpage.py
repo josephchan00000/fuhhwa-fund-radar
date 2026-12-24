@@ -294,7 +294,7 @@ def _n2(v: float) -> str:
 
 def _span(h: dict) -> str:
     """和自己比的那段時間：五年都有的寫近 5 年，上市不滿五年、或中間有虧損不能比的寫能比的年數。"""
-    return "近 5 年" if h.get("n", 0) >= 250 else f"能比的 {max(2, round(h.get('n', 0) / 52))} 年裡"
+    return "近 5 年" if h.get("n", 0) >= 234 else f"能比的 {max(2, round(h.get('n', 0) / 52))} 年裡"
 
 
 def _vs(h: dict) -> str:
@@ -1374,7 +1374,7 @@ function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   else if(ms.some(m=>m[0]===10))h+=`<p class=note>這家公司的季報沒有列營業利益，改看稅前淨利率（扣稅以前的淨利 ÷ 營收）。</p>`;
   if(lr&&lr[9]>1)h+=`<p class=note>ROE 超過 100%＝一年賺的比股東權益還多：可能是賺得多，也可能是公司一直買回股票、股東權益變小。</p>`;
   return h;}
-function ucSpan(h){return h.n>=250?'近 5 年':`能比的 ${Math.max(2,Math.round(h.n/52))} 年裡`;}   /* 上市不滿五年、中間有虧損的寫能比的年數 */
+function ucSpan(h){return h.n>=234?'近 5 年':`能比的 ${Math.max(2,Math.round(h.n/52))} 年裡`;}   /* 上市不滿五年、中間有虧損的寫能比的年數 */
 function ucSg(v,d=0){return sgn(v,d,'%').replace('>-','>−');}
 function ucCmp(n,v){return Math.abs(v)<0.5?`和${n}差不多`:`比${n} ${ucSg(v)}`;}
 /* 和自己近 5 年比的那一條：nm＝本益比／股價營收比，v＝現在幾倍，h＝_hist，u＝一倍等於多少股價，pm＝每月 */
