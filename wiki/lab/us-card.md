@@ -37,7 +37,7 @@
   `ussx_weekly.yml` dispatch 勾 `live_only`＝只重跑每週紀錄。**成長、獲利**：`arm/lab/usfin.py`＋`scripts/run_usfin.py`，每週六 `ussx_weekly.yml` 在每週紀錄之後跑（USSX_DIR 指到資料分支）
   → `data/lab/ussx_fin.json`（配置頁會出現的＋名單前 20 名；每檔近 28 季的營收、毛利、營業利益、淨利、EPS、股東權益＋流通股數，SEC 第一次公布的數字，單季算法同選股：第四季＝全年減前三季；這次一家季報都沒有〔資料分支沒拉到〕而舊檔有就不寫，2026-11-01 體檢第 6 條）；
   頁面資料 `sigpage.core_data` 的 `qm["F"]` → `UCP.build(..., fin=)` → 每檔 `fin`＝`{g: 近 12 季, v: 估值, src}`。**GICS 細產業**＝維基百科 S&P 500／400／600 成分股表（`usfin.update_gics` → `data/lab/ussx_gics.json`，
-  **只在 CI 抓**（`run_usfin.py` 每週六、`GITHUB_ACTIONS` 才抓；本容器擋維基百科）；一頁解析到的家數少於 `WIKI_MIN` 就沿用舊的；`.ping/lab` 第一行 `usgics`＝只抓這個）。
+  **只在 CI 抓**（`run_usfin.py` 每週六、`GITHUB_ACTIONS` 才抓；本容器擋維基百科）；一頁解析到的家數少於 `WIKI_MIN` 就沿用舊的；`.ping/lab` 第一行 `usgics`＝只抓這個；`lab_backfill.yml` 帶 `mode=usfin` 在分支上 dispatch＝週六那一步整個照跑、結果寫回分支，改了 `usfin`／`secfin` 先這樣驗）。
 - **每天資料**：`fetch_ussx_watch.py` 在 50 日線檢查之後跑 `arm/lab/uscard.py` → `data/lab/ussx_card.json`（`fund_intro.qm_codes` 那一批〔13 檔〕）：`uscard` VER 2 每天抓 5 年日線（一檔一個請求、和 50 日線檢查共用），
   存近一年每天（收盤、50 日線〔和跌破檢查同一條〕、成交量千股）＋更早每週一點（`wk`）、5 年內的配息（`div`）與分割、52 週高點（`hi`＝近 252 個交易日的最高價）；VER 1 的檔照樣讀（`VERS_OK`），沒有 `wk` 的下一輪重抓。
   Yahoo 分析師預估（`fcst.parse_yahoo`）、目標價、下次財報日（calendarEvents）；同一次 quoteSummary 多要 6 個模組（`uscard.MODS`／`parse_extra`）：近 4 季 EPS 實際 vs 預估（`eh`，公司調整後的 EPS、和 SEC 算法不同，卡片寫明）、
