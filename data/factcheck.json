@@ -1,19 +1,18 @@
 {
  "date": "2026-12-24",
- "as_of": "2026-12-24 06:49",
- "green": 9,
+ "as_of": "2026-12-24 11:15",
+ "green": 16,
  "red": 0,
- "skipped": 7,
+ "skipped": 0,
  "items": [
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v1.md",
    "kind": "us_sox_chg",
    "claimed": 1.75,
-   "official": null,
+   "official": 1.745123549415073,
    "day": "12/23",
-   "sentence": "- 費半收 **9,831.26 點、漲 1.75%**，收復週二跌點的 36%",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "- 費半收 **9,831.26 點、漲 1.75%**，收復週二跌點的 36%"
   },
   {
    "status": "🟢",
@@ -25,14 +24,13 @@
    "sentence": "- 費半收 **9,831.26 點、漲 1.75%**，收復週二跌點的 36%"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v1.md",
    "kind": "us_ndq_chg",
    "claimed": 1.1,
-   "official": null,
+   "official": 1.1435490391352943,
    "day": "12/23",
-   "sentence": "- Nasdaq 收 25,028.96 點、漲 1.1%",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "- Nasdaq 收 25,028.96 點、漲 1.1%"
   },
   {
    "status": "🟢",
@@ -44,14 +42,13 @@
    "sentence": "- Nasdaq 收 25,028.96 點、漲 1.1%"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v1.md",
    "kind": "us_spx_chg",
    "claimed": 0.8,
-   "official": null,
+   "official": 0.8249459029170181,
    "day": "12/23",
-   "sentence": "S&P 500 收 7,378.44 點、漲 0.8%",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "S&P 500 收 7,378.44 點、漲 0.8%"
   },
   {
    "status": "🟢",
@@ -63,24 +60,22 @@
    "sentence": "S&P 500 收 7,378.44 點、漲 0.8%"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v1.md",
    "kind": "us_sox_chg",
    "claimed": 1.75,
-   "official": null,
+   "official": 1.745123549415073,
    "day": "12/23",
-   "sentence": "### 川普對晶片出口法案只說「再看看」、美中休兵延長半年，費半反彈 1.75%（CNBC／AP／Reuters 2026/12/23｜2026/12/24 05:30 TST｜【延伸】｜重要度 8/10）",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "### 川普對晶片出口法案只說「再看看」、美中休兵延長半年，費半反彈 1.75%（CNBC／AP／Reuters 2026/12/23｜2026/12/24 05:30 TST｜【延伸】｜重要度 8/10）"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v1.md",
    "kind": "us_sox_chg",
    "claimed": 1.75,
-   "official": null,
+   "official": 1.745123549415073,
    "day": "12/23",
-   "sentence": "3. **漲跌分析**：費半收 **9,831.26 點、漲 1.75%**，只收復週二跌點的 36%",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "3. **漲跌分析**：費半收 **9,831.26 點、漲 1.75%**，只收復週二跌點的 36%"
   },
   {
    "status": "🟢",
@@ -92,24 +87,22 @@
    "sentence": "3. **漲跌分析**：費半收 **9,831.26 點、漲 1.75%**，只收復週二跌點的 36%"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v2.md",
    "kind": "us_dji_chg",
    "claimed": 0.65,
-   "official": null,
+   "official": 0.6533194653638885,
    "day": "12/23",
-   "sentence": "道瓊漲 0.65% 至 50,106.46 點，**重返五萬點**",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "道瓊漲 0.65% 至 50,106.46 點，**重返五萬點**"
   },
   {
-   "status": "⚪",
+   "status": "🟢",
    "file": "2026-12-24_v2.md",
    "kind": "us_ndq_chg",
    "claimed": 1.14,
-   "official": null,
+   "official": 1.1435490391352943,
    "day": "12/23",
-   "sentence": "次因是 AI 族群**跌深反彈**，Nasdaq 同日漲 1.14%",
-   "note": "無前日收盤可算漲跌%"
+   "sentence": "次因是 AI 族群**跌深反彈**，Nasdaq 同日漲 1.14%"
   },
   {
    "status": "🟢",
