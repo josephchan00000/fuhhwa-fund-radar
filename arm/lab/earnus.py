@@ -359,6 +359,9 @@ def company(c: str, raw: dict, nq: dict, sq: str, now_et: str) -> dict:
     r["suspect"] = bool((r["rev_yoy"] or 0) >= S.SUSPECT_REV and ni is not None and ni < 0 < (ni_ly or 0))
     r["rev8"] = [[k2, rev_yoy(*pair(raw, k2, "rev", srcs)[:2])] for k2 in quarters(raw, end)]
     r["q12"] = card_q(raw, end, srcs)
+    yt = [[k2, v.get("oi"), v.get("pt"), v.get("eq")] for k2, v in sorted((raw.get("ts") or {}).items()) if k2 <= end and any(v.get(z) is not None for z in ("oi", "pt", "eq"))]
+    if yt:
+        r["yt"] = yt[-5:]                                      # Yahoo 財報口徑的營業利益、稅前淨利、股東權益（個股卡：證監會沒有的才用）
     nii = _at(((raw.get("sec") or {}).get("rev") or {}).get("InterestIncomeExpenseNet"), end)
     if rsrc == "sec" and nii is not None and nii == rev:        # 營收用的是淨利息收入（不動產投資信託）：個股卡要寫清楚
         r["nii"] = 1

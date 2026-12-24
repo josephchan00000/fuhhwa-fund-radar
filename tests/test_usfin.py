@@ -166,7 +166,7 @@ def test_peer_row_metrics():
     assert r[5] == round(5e9 / (ni4 * 1e6), 1)
     k = max(j for j, d in enumerate(ds) if d <= (date.fromisoformat(ds[-1]) - timedelta(days=365)).isoformat())
     assert r[6] == round(px["c"][-1] / px["c"][k] - 1, 4)
-    assert UF.peer_row("X", None, None, None) == ["X", None, None, None, None, None, None]
+    assert UF.peer_row("X", None, None, None) == ["X", None, None, None, None, None, None, None]
     old = {**px, "d": [(date.fromisoformat(d) + timedelta(days=400)).isoformat() for d in ds]}
     assert UF.peer_row("OLD", _F(), 5e9, old)[2:6] == [None, None, None, None]                  # 最近一季停在一年多以前：不拿舊的充數
     f = _F(ni=-0.1)
@@ -226,3 +226,167 @@ def test_q4_eps_keeps_right_number_for_companies_with_preferred_stock():
     sh = {"2025-03-31": 100, "2025-06-30": 100, "2025-09-30": 200, "2025-12-31": 200, "2026-03-31": 200}
     UF._q4_eps(c, {"2025-12-31"}, sh.get)                                # 股數一年多一倍：減出來 +0.83，其實虧錢
     assert c[3][6] == -0.1
+
+
+# ── 個股卡補的項目（VER 4；docs/lab_uscard80_plan.md 第 8 節）──
+
+def _card_x(**kw):
+    """每季一列（2024 四季；第四季只有全年）→ secfin.CARD_TAGS 的樣子。kw＝{項目: 每季的值（全年＝四季合計）}。"""
+    S = [("2024-01-01", "2024-03-31", "2024-05-01"), ("2024-04-01", "2024-06-30", "2024-08-01"), ("2024-07-01", "2024-09-30", "2024-11-01")]
+    out = {}
+    for t, v in kw.items():
+        out[t] = [[a, b, v[i], fd, "10-Q"] for i, (a, b, fd) in enumerate(S)] + [["2024-01-01", "2024-12-31", sum(v), "2025-02-20", "10-K"]]
+    return out
+
+
+def _pt(x):
+    return {r[0][5:7]: r[UF.PT] for r in x["q"] if r[0] < "2025"}
+
+
+def test_extra_fills_pretax_reported_or_from_tax():
+    doc = _doc()                                                                                  # 淨利＝營收的一成：10、11、12、13 百萬
+    a = UF.summary(doc, x=_card_x(**{UF.PT_TAGS[0]: [20e6, 21e6, 22e6, 23e6]}))
+    assert _pt(a) == {"03": 20.0, "06": 21.0, "09": 22.0, "12": 23.0}                             # 第四季＝全年 − 前三季
+    b = UF.summary(doc, x=_card_x(IncomeTaxExpenseBenefit=[2e6, 2e6, 3e6, 3e6]))
+    assert _pt(b) == {"03": 12.0, "06": 13.0, "09": 15.0, "12": 16.0}                             # 沒有申報稅前淨利：淨利 ＋ 所得稅
+    c = UF.summary(doc)
+    assert _pt(c) == {"03": None, "06": None, "09": None, "12": None} and all(len(r) == 13 for r in c["q"])
+    assert [r[:11] for r in a["q"]] == [r[:11] for r in c["q"]]                                    # 原本有的數字不動
+
+
+def test_extra_equity_takes_out_minority_and_only_fills_blanks():
+    doc = _doc()
+    f = doc["f"]
+    f["StockholdersEquity"] = [r for r in f["StockholdersEquity"] if r[1] < "2024-07"]             # 後面幾季公司改報含少數股權的合計
+    t = [("2024-06-29", "2024-08-01"), ("2024-09-28", "2024-11-01"), ("2024-12-31", "2025-02-20")]
+    x = {UF.EQ_ALL: [["", e, 600e6, fd, "10-Q"] for e, fd in t], UF.EQ_NCI: [["", "2024-09-28", 50e6, "2024-11-01", "10-Q"]],
+         "PreferredStockValue": [["", "2024-12-31", 40e6, "2025-02-20", "10-K"]]}
+    q = {r[0]: r for r in UF.summary(doc, x=x)["q"]}
+    assert q["2024-06-30"][7] == 510.0                                                            # 本來就有的不改
+    assert q["2024-09-30"][7] == 550.0                                                            # 600 − 少數股權 50
+    assert q["2024-12-31"][7] is None                                                             # 少數股權超過 2%、那一季沒有列：不猜
+    assert q["2024-12-31"][UF.PREF] == 40.0
+
+
+def test_fourth_quarter_eps_from_average_shares_when_not_filed():
+    """FCX：年報沒有申報稀釋後 EPS，減不出第四季 → 淨利 ÷ 平均稀釋後股數。"""
+    doc = _doc()
+    doc["f"]["EarningsPerShareDiluted"] = [r for r in doc["f"]["EarningsPerShareDiluted"] if r[4] != "10-K"]
+    assert {r[0]: r[6] for r in UF.summary(doc)["q"]}["2024-12-31"] is None
+    x = _card_x(**{UF.DSH: [10e6, 10e6, 10e6, 10e6]})
+    x[UF.DSH][-1][2] = 10e6                                                                       # 平均股數：全年是平均，不是合計
+    q = {r[0]: r for r in UF.summary(doc, x=x)["q"]}
+    assert q["2024-12-31"][6] == pytest.approx(1.3, abs=0.02)                                     # 13 百萬 ÷ 10 百萬股
+
+
+def test_q4_eps_kept_when_average_shares_agree():
+    """AVAV：季底以後才併購發新股，封面股數多一倍；減出來的和平均股數算的一樣就不改。"""
+    q = [["2024-07-31", "2024-09-01", 1, 1, 1, 20.0, 0.8, 1], ["2024-10-31", "2024-12-01", 1, 1, 1, 20.0, 0.8, 1],
+         ["2025-01-31", "2025-03-01", 1, 1, 1, 20.0, 0.8, 1], ["2025-04-30", "2025-06-24", 1, 1, 1, 15.0, 0.6, 1]]
+    a, b = [list(r) for r in q], [list(r) for r in q]
+    cov = (lambda e: 50.0 if e >= "2025-04" else 25.0)
+    UF._q4_eps(a, {"2025-04-30"}, cov, lambda e: 25.0)
+    assert a[-1][6] == 0.6
+    UF._q4_eps(b, {"2025-04-30"}, cov)                                                            # 沒有平均股數＝照舊的做法
+    assert b[-1][6] != 0.6
+
+
+def test_carry_keeps_last_values_only_where_blank():
+    F = {"q": [["2024-03-31", "2024-05-01", 1, 1, 1, 1, 1, None, None, None, None, None, None], ["2024-06-30", "2024-08-01", 1, 1, 1, 1, 1, 9.0, None, None, None, 3.0, None]]}
+    old = {"A": {"q": [["2024-03-31", "2024-05-01", 1, 1, 1, 1, 1, 8.0, None, None, None, 2.0, 0.5], ["2024-06-30", "2024-08-01", 1, 1, 1, 1, 1, 7.0, None, None, None, 1.0, None]]}}
+    UF._carry(lambda k: F, ["A"], old)
+    assert [(r[7], r[UF.PT], r[UF.PREF]) for r in F["q"]] == [(8.0, 2.0, 0.5), (9.0, 3.0, None)]
+    UF._carry(lambda k: None, ["B"], old)                                                         # 讀不到的公司不會當掉
+
+
+def test_carry_net_income_eps_and_depositary_shares():
+    """淨利、EPS 也沿用；第四季 EPS 用上一份修過的（營收、淨利都一樣才用）；存託憑證（ONC 一股＝13 股）換回普通股；中間有分割的 EPS 不沿用。"""
+    row = (lambda e, rev, ni, eps: [e, e, rev, None, None, ni, eps, None, None, None, None, None, None])
+    F = (lambda: {"sd": "2026-12-19", "q": [row("2025-09-30", 10.0, None, None), row("2025-12-31", 11.0, 2.0, .9), row("2026-03-31", 12.0, 3.0, .3)]})
+    old = {k: {"sd": "2026-12-12", "q": [row("2025-09-30", 10.0, 1.0, .1 * n), row("2025-12-31", 11.0, 2.0, .2 * n), row("2026-03-31", 12.0, 2.5, .7 * n)]} for k, n in (("A", 1), ("ONC", 13))}
+    for k in old:
+        a = F()
+        UF._carry(lambda _: a, [k], old)
+        assert [(r[5], r[6]) for r in a["q"]] == [(1.0, .1), (2.0, .2), (3.0, .3)], k
+    a = F()
+    UF._carry(lambda _: a, ["A"], old, lambda _: [["2026-12-15", 2.0]])
+    assert [(r[5], r[6]) for r in a["q"]] == [(1.0, None), (2.0, .9), (3.0, .3)]
+
+
+def test_supplement_newer_than_the_weekly_file_does_not_add_half_a_quarter():
+    """PAYX：補充是當天抓的、每週那一份還沒有 12/22 公布的那一季 → 不要多出一季只有淨利的。"""
+    doc = _doc()
+    top = max(r[3] for v in doc["f"].values() for r in v)
+    n = [r[0] for r in UF.summary(doc)["q"]]
+    x = {"NetIncomeLossAvailableToCommonStockholdersBasic": [["2030-01-01", "2030-03-31", 5e6, "2030-05-01", "10-Q"]]}
+    assert top < "2030" and [r[0] for r in UF.summary(doc, x=x)["q"]] == n
+
+
+def test_build_without_contact_email_keeps_the_last_supplement(monkeypatch):
+    """沒有設 SEC_CONTACT_EMAIL 或全部沒抓到：稅前淨利沿用上一份存檔，不會把好的洗成空的；同業那幾列也是。"""
+    from arm.lab import secfin as SF
+    from arm.lab import ussxdata as UD
+    G = {k: ["500", "資訊", "軟體", k] for k in ("AA", "BB", "CC", "DD")}
+    doc = _doc()
+    q = UF.summary(doc)["q"]
+    px = {"d": [q[-1][1]], "c": [100.0], "spl": []}
+    monkeypatch.setattr(SF, "load", lambda c: {**doc, "cik": 1})
+    monkeypatch.setattr(UD, "load_px", lambda c: px)
+    monkeypatch.setattr(UD, "load_screen", lambda: {k: [None] * 5 + [c] for k, c in zip(G, (4e10, 3e10, 2e10, 1e10))})
+    monkeypatch.setattr(UD, "load_meta", lambda: {"screen": q[-1][1]})
+    monkeypatch.setattr(UF, "load_gics", lambda: {"s": G, "d": "2026-12-19"})
+    monkeypatch.setattr(UF, "codes_for", lambda L: ["AA"])
+    monkeypatch.setattr(UF, "load", lambda path=None: {})
+    kw = dict(made="2026-12-24", name_fetch=lambda: {})
+    first = UF.build({}, card_fetch=None, **kw)
+    first["s"]["AA"]["q"][-1][UF.PT] = 7.0
+    for r in first["s"]["AA"]["peer"]["rows"]:
+        r[7] = .25
+    monkeypatch.setattr(UF, "load", lambda path=None: first)
+    for fetch in (None, lambda cs, ck: {}):
+        d = UF.build({}, card_fetch=fetch, **kw)["s"]["AA"]
+        assert d["q"][-1][UF.PT] == 7.0 and all(r[7] == .25 for r in d["peer"]["rows"]) and len(d["peer"]["rows"]) == 4
+
+
+def test_peer_group_counts_companies_outside_the_index():
+    F = _F()
+    fd = F["q"][-1][1]
+    G = {k: [t, "資訊", "軟體", k] for k, t in (("AA", "500"), ("BB", "500"), ("CC", "400"), ("DD", "x"))}
+    scr = {k: [None] * 5 + [1e10 * i] for i, k in enumerate(G, 1)}
+    P = UF.peers("AA", G, scr, lambda k: F, lambda k: {"d": [fd], "c": [250.0]})
+    assert P["n"] == 4 and P["nx"] == 1 and P["rk"] == 4
+
+
+def test_peers_list_one_share_class_per_company_and_use_cover_shares():
+    G = {k: ["x", "x", "S", n] for k, n in (("GOOGL", "Alphabet Inc. (Class A)"), ("GOOG", "Alphabet Inc. (Class C)"), ("META", "Meta"),
+                                            ("FOX", "Fox Corp (Class B)"), ("FOXA", "Fox Corp (Class A)"), ("CBOE", "Cboe"))}
+    scr = {k: [None] * 5 + [c] for k, c in (("GOOGL", 9e11), ("GOOG", 9e11), ("META", 8e11), ("FOX", 2e10), ("FOXA", 3e10))}
+    F = _F()
+    fd = F["q"][-1][1]                                                                             # 最近一季的公布日
+    F["sh"] = [[fd, fd, 100.0]]
+    px = {"d": [fd], "c": [250.0]}
+    P = UF.peers("GOOGL", G, scr, lambda k: F, lambda k: px)
+    ks = [r[0] for r in P["rows"]]
+    assert "GOOG" not in ks and ks.count("FOXA") == 1 and "FOX" not in ks
+    assert next(r for r in P["rows"] if r[0] == "CBOE")[1] == 250.0                                # 篩選器沒有：100 百萬股 × 250
+
+
+def test_card_facts_retries_and_skips_companies_without_cik():
+    from arm.lab import secfin as SF
+    n = {}
+
+    def fetch(cik):
+        n[cik] = n.get(cik, 0) + 1
+        if cik == 2 or n[cik] == 1:
+            raise OSError("x")
+        return {"facts": {"us-gaap": {UF.PT_TAGS[0]: {"units": {"USD": [
+            {"start": "2024-01-01", "end": "2024-03-31", "val": 5, "filed": "2024-05-01", "form": "10-Q"}]}}}}}
+    import time as _t
+    o = _t.sleep
+    try:
+        _t.sleep = lambda s: None
+        d = SF.card_facts(["A", "B", "C"], {"A": 1, "B": 2}, fetch=fetch)
+    finally:
+        _t.sleep = o
+    assert list(d) == ["A"] and d["A"][UF.PT_TAGS[0]][0][2] == 5 and n == {1: 2, 2: 3}
+    assert SF.card_facts(["A"], {"A": 1}, email="") == {}                                          # 沒有聯絡信箱＝不抓

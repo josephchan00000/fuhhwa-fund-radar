@@ -31,7 +31,15 @@ def main() -> None:
     if not (L.get("now") or {}).get("list"):
         print("[美股季報] 還沒有每週紀錄，不算")
         return
-    doc = UF.build(L, name_fetch=None if os.environ.get("GITHUB_ACTIONS") else (lambda: {}))   # 本容器擋那斯達克
+    from arm.lab import secfin as SF
+    ci = bool(os.environ.get("GITHUB_ACTIONS"))             # 本容器擋那斯達克與 SEC
+    doc = UF.build(L, name_fetch=None if ci else (lambda: {}), card_fetch=SF.card_facts if ci and SF.contact() else None)
+    try:
+        doc["rs"] = UF.strength(doc["codes"])
+    except Exception as e:                                    # noqa: BLE001 —— 算不出來沿用上一次的（卡片寫是哪一週）
+        print(f"[美股季報] ⚠ 強度算不出來，沿用上一次：{type(e).__name__}: {e}")
+        if (UF.load() or {}).get("rs"):
+            doc["rs"] = UF.load()["rs"]
     miss = [c for c in doc["codes"] if c not in doc["s"]]
     ch = UF.save(doc)
     npr = sum(1 for x in doc["s"].values() if x.get("peer"))

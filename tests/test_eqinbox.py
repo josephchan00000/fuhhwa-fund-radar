@@ -14,8 +14,8 @@ def _root(tmp_path):
         (tmp_path / "dashboard" / "co" / f"{c}.json").write_text(json.dumps({"n": n}), encoding="utf-8")
     lab = tmp_path / "data" / "lab"
     lab.mkdir(parents=True)
-    (lab / "ussx_fin.json").write_text(json.dumps({"s": {"PAYC": {}, "XYZ": {}}, "names": {"PAYC": "Paycom Software"}}), encoding="utf-8")
-    (lab / "ussx_card.json").write_text(json.dumps({"s": {"PAYC": {}}}), encoding="utf-8")
+    (lab / "ussx_fin.json").write_text(json.dumps({"s": {"PAYC": {"q": [["2026-09-30"]]}, "XYZ": {"q": [["2026-09-30"]]}, "SPOT": {"q": []}}, "names": {"PAYC": "Paycom Software"}}), encoding="utf-8")
+    (lab / "ussx_card.json").write_text(json.dumps({"s": {"PAYC": {}, "SPOT": {}}}), encoding="utf-8")
     return tmp_path
 
 

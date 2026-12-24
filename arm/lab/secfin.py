@@ -53,6 +53,27 @@ TAGS = {
     ("us-gaap", "EarningsPerShareDiluted"): "USD/shares",
     ("dei", "EntityCommonStockSharesOutstanding"): "shares",
 }
+# 只給美股個股卡用的項目（docs/lab_uscard80_plan.md 第 8 節）：每週六 run_usfin 直接向 SEC 要（card_facts），不進資料分支，選股與回測讀不到。
+CARD_START = "2018-07-01"
+CARD_TAGS = {
+    ("us-gaap", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"): "USD",
+    ("us-gaap", "MinorityInterest"): "USD",
+    ("us-gaap", "PreferredStockValue"): "USD",
+    ("us-gaap", "PreferredStockValueOutstanding"): "USD",
+    ("us-gaap", "PreferredStockIncludingAdditionalPaidInCapital"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"): "USD",
+    ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign"): "USD",
+    ("us-gaap", "ProfitLoss"): "USD",
+    ("us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic"): "USD",
+    ("us-gaap", "IncomeTaxExpenseBenefit"): "USD",
+    ("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"): "shares",
+    ("us-gaap", "WeightedAverageNumberOfSharesOutstandingBasic"): "shares",
+    ("us-gaap", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted"): "shares",
+    ("us-gaap", "EarningsPerShareBasicAndDiluted"): "USD/shares",
+    ("us-gaap", "EarningsPerShareBasic"): "USD/shares",
+}
 _CIK_FILE = re.compile(r"CIK(\d{10})\.json$")
 
 
@@ -142,6 +163,36 @@ def fetch_facts(cik: int, email: str, timeout: int = 60) -> dict:
     """一家公司的 companyfacts（美股財報季頁：新的一季公布就抓；全部公司走每週的 companyfacts.zip）。"""
     with _open(FACTS_URL.format(cik=int(cik)), email, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def card_facts(codes: list[str], ciks: dict[str, int], email: str | None = None, fetch=None, budget_s: float = 420.0) -> dict[str, dict]:
+    """個股卡與同產業那幾百家的 CARD_TAGS → {代號: {項目: 列}}；抓不到的不在裡面（呼叫的人沿用上一次）。fetch(cik) → companyfacts（測試用）。"""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    email = email if email is not None else contact()
+    if fetch is None:
+        if not email:
+            return {}
+        fetch = lambda k: fetch_facts(k, email)              # noqa: E731
+        gap = 0.35
+    else:
+        gap = 0.0
+    t0 = time.time()
+
+    def one(c):
+        for k in range(3):
+            if time.time() - t0 > budget_s:
+                return c, None
+            try:
+                time.sleep(gap)
+                return c, extract(fetch(ciks[c]), start=CARD_START, tags=CARD_TAGS)
+            except Exception:                                # noqa: BLE001
+                time.sleep(gap * 5 * (k + 1))
+        return c, None
+
+    with ThreadPoolExecutor(max_workers=3) as ex:            # 每秒不到 9 個請求（SEC 上限 10）
+        return {c: x for c, x in ex.map(one, [c for c in codes if ciks.get(c)]) if x is not None}
+
 
 
 def download_bulk(email: str, path: Path, chunk: int = 1 << 20) -> int:

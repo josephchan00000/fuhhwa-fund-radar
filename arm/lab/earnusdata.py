@@ -13,7 +13,8 @@ data/lab/earn_us_raw.json：
                "ed": [下次財報日], "ede": 日期是不是估的,
                "ev": {期末日: [[日期, 收盤], ...]}（公布日前後各 EV_N 個交易日；後面湊齊就不再改）,
                "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因,
-               "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2）,
+               "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2；
+                     2026-12-24 起另有個股卡用的 eq 股東權益、pt 稅前淨利、oi 營業利益）,
                "cik": 證監會編號（0＝查不到）, "sec_at": 上次看證監會的日期（美東）,
                "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（最多 KEEP_SEC 季；每一季用自己那份財報的版本）}},
    "nq": {日期: {代號: [實際 EPS, 預估 EPS, 家數, 會計季]}}（只留清單內）, "nq_done": [抓過的日期]}
@@ -36,7 +37,11 @@ VER = 1
 MODS = "earnings,earningsHistory,earningsTrend,calendarEvents,incomeStatementHistoryQuarterly"
 QS_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}?modules={mods}&crumb={crumb}"
 TS_URL = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{sym}"
-          "?type=quarterlyTotalRevenue,quarterlyOperatingRevenue,quarterlyNetIncome&period1={p1}&period2={p2}")
+          "?type={types}&period1={p1}&period2={p2}")
+TS_KEYS = {"quarterlyTotalRevenue": "rev", "quarterlyOperatingRevenue": "op", "quarterlyNetIncome": "ni",
+           # 個股卡用（docs/lab_uscard80_plan.md 第 8 節）：股東權益、稅前淨利、營業利益（EPS、股數 Yahoo 這裡整批是空的，不要）
+           "quarterlyStockholdersEquity": "eq", "quarterlyPretaxIncome": "pt", "quarterlyOperatingIncome": "oi"}
+TS_TYPES = ",".join(TS_KEYS)
 KEEP_Q = 12            # 每家留幾季
 KEEP_SEC = 14          # 證監會季報留幾季（營收年增 8 季要 12 季，多留兩季）
 SEC_BUDGET_S = 90.0    # 證監會這一段最多跑多久（第一次 80 家；沒跑完的下一班接著）
@@ -143,7 +148,7 @@ def parse_ts(o: dict) -> dict:
         return {}
     for r in rs:
         k = ((r.get("meta") or {}).get("type") or [None])[0]
-        key = {"quarterlyTotalRevenue": "rev", "quarterlyOperatingRevenue": "op", "quarterlyNetIncome": "ni"}.get(k)
+        key = TS_KEYS.get(k)
         if not key:
             continue
         for x in r.get(k) or []:
@@ -446,7 +451,7 @@ def fetch_one(Y, c: str, at: str, now: datetime) -> tuple[str, dict | None, str]
     except Exception as e:                                   # noqa: BLE001
         return c, None, f"quoteSummary 解析失敗 {type(e).__name__}"
     p2 = int(now.timestamp())
-    st2, b2 = _yget(Y, TS_URL.format(sym=urllib.parse.quote(sym), p1=p2 - TS_DAYS * 86400, p2=p2))
+    st2, b2 = _yget(Y, TS_URL.format(sym=urllib.parse.quote(sym), types=TS_TYPES, p1=p2 - TS_DAYS * 86400, p2=p2))
     try:
         ts = parse_ts(json.loads(b2.decode("utf-8"))) if st2 == 200 else {}
     except Exception:                                        # noqa: BLE001

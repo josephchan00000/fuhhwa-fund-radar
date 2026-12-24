@@ -74,7 +74,7 @@ def us_codes(root: Path = ROOT) -> list[str]:
     """美股收得了的代號：個股報告的美股資料包要 SEC 財報（ussx_fin）與個股卡（ussx_card）兩份都有。"""
     fin = _read(root / "data" / "lab" / "ussx_fin.json", {}) or {}
     card = _read(root / "data" / "lab" / "ussx_card.json", {}) or {}
-    return sorted(set(fin.get("s") or {}) & set(card.get("s") or {}))
+    return sorted({c for c, x in (fin.get("s") or {}).items() if x.get("q")} & set(card.get("s") or {}))
 
 
 def form_url(code: str, name: str | None = None) -> str:
