@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-24 06:51",
- "count": 3,
+ "as_of": "2026-12-24 10:37",
+ "count": 5,
  "fund_count": 0,
- "etf_count": 3,
+ "etf_count": 5,
  "usqm_count": 0,
  "items": [
   {
@@ -13,7 +13,7 @@
    "etfs": [
     "00986D"
    ],
-   "weight": 5.79
+   "weight": 5.8
   },
   {
    "src": "etf",
@@ -23,7 +23,17 @@
    "etfs": [
     "00998A"
    ],
-   "weight": 0.98
+   "weight": 1.97
+  },
+  {
+   "src": "etf",
+   "name": "百仕通抵押信託公司",
+   "ticker": "BXMT",
+   "count": 1,
+   "etfs": [
+    "00998A"
+   ],
+   "weight": 1.19
   },
   {
    "src": "etf",
@@ -34,6 +44,16 @@
     "00416A"
    ],
    "weight": 0.91
+  },
+  {
+   "src": "etf",
+   "name": "VeraDermics公司",
+   "ticker": "MANE",
+   "count": 1,
+   "etfs": [
+    "00409A"
+   ],
+   "weight": 0.24
   }
  ]
 }
