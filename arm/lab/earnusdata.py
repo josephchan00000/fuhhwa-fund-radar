@@ -466,18 +466,19 @@ def fetch_one(Y, c: str, at: str, now: datetime) -> tuple[str, dict | None, str]
 def update(codes: list[str] | None = None, *, now: datetime | None = None, force: bool = False, budget_s: float = BUDGET_S,
            Y=None, fetch=None, nq_fetch=None, sec_fetch: dict | None = None, path: Path | None = None, made: str | None = None) -> dict:
     """抓這一輪、寫 data/lab/earn_us_raw.json；回統計。fetch(Y, 代號, 收盤日, now)、nq_fetch(日期)、sec_fetch（sec_update 的參數）測試用。"""
-    from .uscard import last_close
+    from .uscard import last_close, settled
     t0 = _time.time()
     now = now or datetime.now(timezone.utc)
     if codes is None:
         from .earnus import members
         codes = sorted(members())
     want = last_close(now)
+    fin = settled(want, now)                                  # 剛收盤就抓的，過了會小修的時間再抓一次（uscard.FINAL_AFTER）
     now_et = now.astimezone(_ny()).strftime("%Y-%m-%dT%H:%M")
     old = load(path)
     stat = {"want": want, "codes": len(codes), "ok": 0, "nq": 0, "skip_n": 0, "err": []}
     S_ = {c: dict((old.get("s") or {}).get(c) or {}) for c in codes}
-    need = [c for c in codes if force or S_[c].get("at") != want or "ts" not in S_[c]]      # 沒有 ts＝VER 1 抓的，重抓一次
+    need = [c for c in codes if force or S_[c].get("at") != want or "ts" not in S_[c] or (fin and S_[c].get("pre"))]      # 沒有 ts＝VER 1 抓的，重抓一次
     sec_todo = [c for c in codes if sec_need(S_[c], now_et)]
     if not need and not sec_todo and old.get("at") == want and sorted(old.get("s") or {}) == sorted(codes) and not force:
         stat["skip"] = f"已經有 {want} 收盤的資料"
@@ -526,6 +527,9 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
                 r["p1m"] = pm
             r["at"] = want
             r.pop("err", None)
+            r.pop("pre", None)
+            if not fin:
+                r["pre"] = 1
             if msg != "ok":
                 r["err"] = msg
             stat["ok"] += 1

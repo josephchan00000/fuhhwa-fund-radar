@@ -15,7 +15,7 @@ data/lab/ussx_card.json：
                "spl": [[日期, 倍數]]、"div": [[除息日, 每股配息（美元，分割還原）]]（都是 5 年以內）,
                "hi": [日期, 最高價]（近 252 個交易日的最高價＝52 週高點；選股條件「離 52 週高點」用的同一個）,
                "an": fcst.parse_yahoo 的紀錄＋"ed"（下次財報日；兩個＝區間）＋"ede"（日期是估的）, "an_at": 抓到分析師資料時的 d,
-               "err": 這一輪沒抓到的原因}}}
+               "pre": 1＝剛收盤（FINAL_AFTER 以前）抓的，之後那一輪再抓一次日線, "err": 這一輪沒抓到的原因}}}
   c、m、v 和 cal 一樣長（那天沒有資料＝null）。50 日線＝最近 50 個交易日含息收盤的平均換成那天的價格（ussxqm.watch_one 判斷跌破用的同一條）。
   wk 的最後一週可能和 cal 的第一週是同一週（那一週跨過近一年的起點）：頁面依週一的日期併成一點。
   VER 1（只有近一年的收盤與 50 日線）的檔照樣讀得到；沒有 wk 的代號下一輪一定重抓日線。
@@ -43,7 +43,8 @@ LONG_DAYS = YEARS * 365 + 2  # 走勢最長畫最後一天往前幾個日曆天�
 BACK_DAYS = LONG_DAYS + 80   # 日線從今天往前幾個日曆天抓（5 年＋算 50 日線要的前 50 個交易日）
 SHOW_DAYS = 365              # 每天一點的部分：最後一天往前幾個日曆天（更早的每週一點）
 HI_N = 252                   # 52 週高點＝近幾個交易日的最高價
-CLOSE_AFTER = time(16, 20)   # 紐約時間這個時間以後才算今天收盤了
+CLOSE_AFTER = time(16, 5)    # 紐約時間這個時間以後才算今天收盤了。冬天 05:08 那班跑到這裡是 16:13：原本寫 16:20，整個冬天都要等下午 15:33 才更新（2026-12-25 發現）
+FINAL_AFTER = time(17, 0)    # 這個時間以前抓的收盤可能還會小修（12/23 台積電 ADR 349.74 → 349.85）：先用，過了再抓一次
 BUDGET_S = 150.0             # 這一段最多跑幾秒（開始抓之前看；時間到的下一輪再抓）
 WORKERS = 4
 MODS = ("financialData,earningsTrend,recommendationTrend,calendarEvents,"     # fcst.YH_MODS＋財報日
@@ -72,6 +73,12 @@ def last_close(now: datetime | None = None) -> str:
         while XT._closed("spx", d):
             d -= timedelta(days=1)
     return d.isoformat()
+
+
+def settled(want: str, now: datetime | None = None) -> bool:
+    """want 那天的收盤是不是已經過了會小修的時間（FINAL_AFTER）。"""
+    ny = (now or datetime.now(timezone.utc)).astimezone(_ny())
+    return ny.date().isoformat() > want or ny.time() >= FINAL_AFTER
 
 
 # ── 日線 ─────────────────────────────────────────────────────────────────────
@@ -381,16 +388,17 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
     if not codes:
         return {"skip": "還沒有每週紀錄"}
     want = last_close(now)
+    fin = settled(want, now)
     old = load(path)
     S = {}
     for c in codes:
         r0 = (old.get("s") or {}).get(c) or {}
         S[c] = {"pts": points(old, c), "spl": r0.get("spl") or [], "at": r0.get("at"), "an_at": r0.get("an_at"),
-                "long": all(k in r0 for k in LONG_KEYS)}
+                "long": all(k in r0 for k in LONG_KEYS), "pre": r0.get("pre")}
         for k in LONG_KEYS + ("an",):
             if k in r0:
                 S[c][k] = r0[k]
-    need_c = [c for c in codes if force or not S[c]["at"] or S[c]["at"] < want or not S[c]["long"]]
+    need_c = [c for c in codes if force or not S[c]["at"] or S[c]["at"] < want or not S[c]["long"] or (fin and S[c]["pre"])]
     need_a = [c for c in codes if force or S[c]["an_at"] != want]
     stat = {"want": want, "codes": len(codes), "chart": 0, "an": 0, "skip_n": 0, "err": []}
     if not need_c and not need_a and sorted(old.get("s") or {}) == sorted(codes) and old.get("ver") == VER:
@@ -436,6 +444,7 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
                 ch = chart(x) if x is not None else None
                 if ch and ch["pts"]:
                     r["pts"], r["spl"], r["at"] = ch["pts"], ch["spl"], max(ch["pts"])
+                    r["pre"] = 0 if fin else 1
                     r.update({k: ch[k] for k in LONG_KEYS})
                     stat["chart"] += 1
                 else:
@@ -457,7 +466,7 @@ def update(L: dict | None = None, *, fetch=None, force: bool = False, budget_s: 
         if any(d in r["pts"] for d in cal):
             for j, k in enumerate(("c", "m", "v")):
                 o[k] = [(r["pts"].get(d) or [None, None, None])[j] for d in cal]
-        for k in ("at", "an_at", "err", "aerr"):
+        for k in ("at", "an_at", "pre", "err", "aerr"):
             if r.get(k):
                 o[k] = r[k]
         if r.get("spl"):
