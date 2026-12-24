@@ -43,6 +43,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write           # 只推資料那一次，另外派 daily.yml 重建網頁（scripts/push_data_only.sh）
 
 jobs:
   refresh:
@@ -166,6 +167,8 @@ jobs:
 
       - name: commit 盤後數據＋儀表板（無變更則跳過）
         if: steps.guard.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}      # 只推資料那一次要派 daily.yml 重建網頁
         run: |
           git config user.name "josephchan00000"
           git config user.email "51159474+josephchan00000@users.noreply.github.com"
@@ -243,6 +246,7 @@ jobs:
             git commit --amend --no-edit || true
             sleep 5
           done
+          bash scripts/push_data_only.sh reports/macrocal && exit 0      # 三次都被搶先：只推資料、網頁另外重建（scripts/push_data_only.sh）
           echo "::error::push 連續失敗——本次盤後數據未入 main"; exit 1
 
       - name: 觸發 Vercel 部署（Deploy Hook；未設 secret 則跳過、靠自動偵測）
