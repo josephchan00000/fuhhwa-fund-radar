@@ -1,7 +1,7 @@
 {
   "as_of": "2026-12-24",
   "perf_asof": "2026-12-24",
-  "fetched_at": "2026/12/25 06:53",
+  "fetched_at": "2026/12/25 07:36",
   "source": "規模／配息殖利率 ← etfinfo.tw（Tier B）；過去一週／一月報酬 ← Yahoo 還原收盤（總報酬口徑）／FinMind／TWSE 官方自算。正式對外前以各投信官網核對",
   "items": [
     {
@@ -1761,10 +1761,10 @@
     },
     {
       "code": "00423A",
-      "name": "聯博全球高息增長主動式ETF基金",
+      "name": "主動聯博全球高息",
       "kind": "active",
-      "cat": "主動式ETF",
-      "inception": "2026/12/10",
+      "cat": "主動式",
+      "inception": "2026/12/01",
       "aum_e8": null,
       "close_px": 10.08,
       "ret_1w": 3.81,
@@ -1800,10 +1800,10 @@
     },
     {
       "code": "00425A",
-      "name": "聯博未來趨勢創新龍頭主動式ETF基金",
+      "name": "主動聯博未來龍頭",
       "kind": "active",
-      "cat": "主動式ETF",
-      "inception": "2026/12/10",
+      "cat": "主動式",
+      "inception": "2026/12/01",
       "aum_e8": null,
       "close_px": 10.49,
       "ret_1w": 4.17,
