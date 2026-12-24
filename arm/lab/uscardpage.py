@@ -340,6 +340,11 @@ def points(x: dict) -> tuple[list[str], list[str]]:
     en, e0, ey = "EPS", q[7] if q else None, q[8] if q else None
     if no_eps(g):
         en, (e0, ey) = "淨利", ni_rows(g)[-1]
+    core = ""                                                  # EPS 變動和本業差很多（投資損益、稅、一次性項目）：同一句寫本業（營業利益）變多少
+    if q and ly and same_ly(q, ly) and ey is not None and None not in (q[2], q[5], ly[2], ly[5]) and q[5] > 0 and ly[5] > 0:
+        o = q[2] * q[5] / (ly[2] * ly[5]) - 1
+        if ey <= -0.1 and o >= 0.05 or ey >= 0.25 and o <= ey / 2:
+            core = "，本業賺的" + ("差不多" if abs(o) < 0.03 else f'{"多" if o > 0 else "少"} {pct(o)}')
     if loss:
         W.append("近四季合計還在<b>虧損</b>" + ("，不過最近一季賺錢了" if (e0 or 0) > 0 else ""))
     if q:
@@ -353,13 +358,15 @@ def points(x: dict) -> tuple[list[str], list[str]]:
             pass
         elif ey is not None and ey >= 0.25:
             sp = " " if en == "EPS" else ""
-            G.append(f"最近一季{sp}{en}{sp}比去年同一季多 <b>{pct(ey)}</b>" if ey <= 3 else f"最近一季{sp}{en}{sp}是去年同一季的 <b>{1 + ey:.0f} 倍</b>")
+            G.append(f"最近一季{sp}{en}{sp}比去年同一季多 <b>{pct(ey)}</b>{core}" if ey <= 3 else f"最近一季{sp}{en}{sp}是去年同一季的 <b>{1 + ey:.0f} 倍</b>{core}")
         elif e0 is not None and e0 < 0:
             W.append("最近一季<b>虧損</b>" + ("（去年同一季是賺錢的）" if ey is not None else ""))
         elif ey is not None and ey <= -0.1:
             sp = " " if en == "EPS" else ""
-            W.append(f"最近一季{sp}{en}{sp}比去年同一季少 <b>{pct(ey)}</b>")
+            W.append(f"最近一季{sp}{en}{sp}比去年同一季少 <b>{pct(ey)}</b>{core}")
         for k, t in ((4, "毛利率"), (5, "營益率"), (10, "稅前淨利率")):   # 第一個變動 2 個百分點以上的（禮來毛利率沒變、稅前淨利率少很多）
+            if k == 10 and q[5] is not None:                       # 有營益率的公司：稅前淨利率的變動多半是投資損益（NEE、GOOGL），不拿來說好壞
+                break
             if not ly or not same_ly(q, ly) or len(q) <= k or len(ly) <= k or q[k] is None or ly[k] is None or abs(d := q[k] - ly[k]) < 0.02:
                 continue
             (G if d > 0 else W).append(f'{t} <b>{_p1(q[k])}</b>，比去年同一季的 {_p1(ly[k])} {"高" if d > 0 else "低"}')

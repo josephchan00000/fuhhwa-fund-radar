@@ -714,6 +714,19 @@ def test_restated_quarter_and_changed_last_year_are_not_used_for_margins():
     assert not any("毛利率" in x for x in G)
 
 
+def test_points_say_so_when_eps_moves_without_the_core_business():
+    """Meta：去年被一次性的稅壓低，EPS 多 265%、本業其實少 37%；Alphabet：EPS 少、本業多。有營益率的公司不拿稅前淨利率說好壞（投資損益）。"""
+    ly = [100.0, .1, None, .4, .05, 1.0, None, .2, .42]
+    run = (lambda rev, om, eps, ey, pt=.42: UCP.points(_pt_card([rev, rev / 100 - 1, None, om, .1, eps, ey, .1, pt], ly)))
+    G, W = run(126.0, .2, 3.65, 2.65)
+    assert "多 <b>265%</b>，本業賺的少 37%" in " ".join(G) and "營益率" in " ".join(W)
+    assert "少 <b>26%</b>，本業賺的多 30%" in " ".join(run(130.0, .4, .74, -.26)[1])
+    assert "本業賺的" not in " ".join(sum(run(130.0, .4, 1.3, .30), []))                                  # 兩個差不多：不多寫
+    assert "稅前淨利率" not in " ".join(sum(run(105.0, .4, 1.05, .05, pt=.8), []))
+    b = [105.0, .05, None, None, .1, 1.05, .05, .1, .5]
+    assert "稅前淨利率 <b>50.0%</b>" in " ".join(UCP.points(_pt_card(b, [100.0, .1, None, None, .05, 1.0, None, .2, .42]))[0])
+
+
 def test_rank_follows_the_market_caps_on_the_card():
     """SEI：表裡用卡片上的市值重排之後，「排第幾」也要一起動。"""
     fin = (lambda cap, rows, **k: {"g": [["2026-09-30", "2026-10-20", 1, .1, None, None, None, 1, None, .1]], "v": {"cap": cap}, "peer": {"rows": rows, **k}})
