@@ -104,9 +104,9 @@ def _us(**kw):
 
 def test_us_key_points_sentences_and_numbers():
     t = re.sub(r"<[^>]+>", "", UCP.sum_html(_us()))
-    assert t.startswith("重點11/10 收盤 154.00，比 50 日線高 4.2%，離 52 週高點 −10.5%（11/5 創高）；近 1 個月 +5.5%。")
-    assert "最近一季（8/1 季底、9/4 公布）營收 12.7 億美元、年增 +4.8%；營益率 20.0%；近四季 ROE 40.5%。" in t
-    assert "本益比 13.2 倍，近 5 年有 55% 的時候比現在低（中間值 11.9 倍）；市值 65 億美元。" in t
+    assert t.startswith("重點股價154.00當天 +0.78%比 50 日線+4.2%50 日線 147.78離 52 週高點−10.5%11/5營收年增+4.8%8/1 季・13 億營益率20.0%ROE 40.5%本益比13.2 倍中間值 11.9 倍")
+    assert "11/10 收盤；近 1 個月 +5.5%；市值 65 億美元。" in t                 # 六格已經有的不再寫一次（2026-12-24）
+    assert "好的地方" in t and "要留意的地方" in t
     assert "下次財報 11/24；分析師評等：看好 9、中立 6、看淡 0。" in t
     assert t.count("<div") == 0 and UCP.sum_html(_us()).count('class="kp"') == 6
     assert "目標價" not in t and "165.8" not in t                             # 分析師的價位只在「分析師」那一段
@@ -115,6 +115,6 @@ def test_us_key_points_sentences_and_numbers():
     t3 = re.sub(r"<[^>]+>", "", UCP.sum_html(_us(an={"ed": ["2026-11-20", "2026-11-25"], "ede": True})))
     assert "下次財報 11/20～11/25（Yahoo 估的日期）" in t3
     t4 = re.sub(r"<[^>]+>", "", UCP.sum_html(_us(fin={"v": {"ttm": -1.2}}, hi=[None, None], c=[], m=[])))
-    assert "近四季賺的錢是負的，本益比不能比" in t4 and "比 50 日線" in t4    # 缺的寫「—」、不壞
+    assert "近四季合計還在虧損" in t4 and "比 50 日線—" in t4                # 缺的寫「—」、不壞
     for w in ("門檻", "判定", "研究", "樣本", "VER", "→"):
         assert w not in t + t2 + t3 + t4, w

@@ -611,7 +611,7 @@ def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) ->
         _carry(sec_of, lost, (load() or {}).get("s") or {})
     out = {}
     for c in codes:
-        x = sec_of(c)
+        x = sec_of(c) or ({"q": [], "sh": []} if c in GICS_X else None)      # 不在美國申報季報的（SPOT、ESLT）：只有同產業那張表，季報由財報分頁補（uscardpage.align）
         if x:
             x = dict(x)
             if c in ADS:
@@ -624,7 +624,8 @@ def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) ->
             mc = (scr.get(c) or [None] * 6)[5] if len(scr.get(c) or []) > 5 else None
             if mc and day and mc == raw[c][5]:                 # 沒有換成「股數 × 收盤」的那幾家
                 x["cap"] = [round(mc / 1e8, 1), day]
-            out[c] = x
+            if x["q"] or x.get("peer"):
+                out[c] = x
     if made is None:
         from ..clock import today_tw
         made = today_tw().isoformat()

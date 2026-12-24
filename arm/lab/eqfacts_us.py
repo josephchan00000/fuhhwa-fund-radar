@@ -298,7 +298,7 @@ def peer_rows(code: str, fq: dict, gics: dict, fwd: dict, asof: str) -> tuple[li
     """ussx_fin 的同業列（每週：市值、最新一季營收年增、近四季營益率、近四季 ROE、本益比＝市值 ÷ 近四季淨利、近一年漲跌）。"""
     rows = ((fq.get("peer") or {}).get("rows")) or []
     out, me = [], None
-    for c, cap, rq, om, roe, pe, r1y in rows:
+    for c, cap, rq, om, roe, pe, r1y, *_ in rows:                          # 後面還有稅前淨利率（個股卡用，usfin VER 4）
         px, fpe = _fwd_pe(fwd, c, asof)
         o = {"c": c, "n": ((gics.get(c) or [None] * 4)[3]) or c, "cap": cap, "px": px, "pe": pe, "fpe": fpe,
              "rq": _pct(rq), "om": _pct(om), "roe": _pct(roe), "r1y": _pct(r1y, 0), "pb": None, "gm": None, "yld": None, "ry3": None}
@@ -339,7 +339,7 @@ def us_pack(code: str, asof: str | None = None) -> dict:
     card_all = _read(LAB / "ussx_card.json", {}) or {}
     fq = (fin.get("s") or {}).get(code)
     card = (card_all.get("s") or {}).get(code)
-    if not fq or not card:
+    if not fq or not fq.get("q") or not card:
         raise FileNotFoundError(f"{code} 不在 ussx_fin.json／ussx_card.json（只有選股頁美股那幾檔有）")
     gics = (_read(LAB / "ussx_gics.json", {}) or {}).get("s") or {}
     fwd = _read(LAB / "fwd" / "us.json.gz", {}) or {}
