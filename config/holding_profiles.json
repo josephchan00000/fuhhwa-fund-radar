@@ -5790,6 +5790,18 @@
    "ticker": "MANE",
    "country": "美國",
    "verified": "2026-12-24"
+  },
+  "JABIL INC COM USD.0010": {
+   "intro": "美國 Jabil（捷普），電子代工（EMS）；替品牌廠設計與製造電路板、系統組裝並提供供應鏈服務，總部在佛羅里達州聖彼得堡。",
+   "ticker": "JBL",
+   "country": "美國",
+   "verified": "2026-12-25"
+  },
+  "CDW CORP/DE COM USD0.01": {
+   "intro": "美國 CDW，企業資訊設備與服務經銷；賣硬體、軟體、雲端與資安方案給企業、政府、學校與醫療機構，市場在美國、英國與加拿大。",
+   "ticker": "CDW",
+   "country": "美國",
+   "verified": "2026-12-25"
   }
  }
 }
