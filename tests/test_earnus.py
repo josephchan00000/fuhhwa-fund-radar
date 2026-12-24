@@ -246,6 +246,12 @@ def test_update_writes_once_per_close(tmp_path):
     assert doc["s"]["CROX"]["cik"] == 7 and doc["s"]["CROX"]["sec"]["ni"]["2026-09-30"] == 217 and doc["s"]["CROX"]["ts"] == {}
     st2 = D.update(["CROX"], now=now, Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-11-20")
     assert "skip" in st2 and calls == ["CROX"]                 # 同一個收盤不再抓
+    go = lambda *a: D.update(["CROX"], now=datetime(*a, tzinfo=timezone.utc), Y=object(), fetch=fetch, nq_fetch=nq, sec_fetch=sec, path=p, made="2026-12-25")   # noqa: E731
+    go(2026, 12, 24, 21, 13)                                   # 紐約 16:13（冬天清晨那班）：先用
+    assert json.loads(p.read_text())["at"] == "2026-12-24" and json.loads(p.read_text())["s"]["CROX"]["pre"] == 1 and len(calls) == 2
+    go(2026, 12, 25, 7, 40)                                    # 過了 17:00 再抓一次，之後不再抓
+    go(2026, 12, 25, 12, 0)
+    assert "pre" not in json.loads(p.read_text())["s"]["CROX"] and len(calls) == 3
 
 
 def test_quarter_mapping_and_season():

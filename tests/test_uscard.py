@@ -72,6 +72,10 @@ def test_last_close_new_york_time_and_nyse_holidays():
     assert UC.last_close(ny(2026, 10, 24, 5, 30)) == "2026-10-23"          # 週六 → 週五
     assert UC.last_close(ny(2026, 10, 23, 15, 0)) == "2026-10-22"          # 週五盤中 → 週四
     assert UC.last_close(ny(2026, 10, 23, 16, 30)) == "2026-10-23"         # 週五收盤以後
+    assert UC.last_close(ny(2026, 12, 24, 16, 13)) == "2026-12-24"         # 冬天 05:08 那班跑到這裡的時間：要算收盤了
+    assert UC.last_close(ny(2026, 10, 23, 16, 1)) == "2026-10-22"
+    assert not UC.settled("2026-12-24", ny(2026, 12, 24, 16, 13)) and UC.settled("2026-12-24", ny(2026, 12, 24, 17, 0))
+    assert UC.settled("2026-12-24", ny(2026, 12, 25, 2, 33))
     assert UC.last_close(ny(2026, 10, 26, 9, 0)) == "2026-10-23"           # 週一開盤前 → 上週五
     assert UC.last_close(ny(2026, 11, 27, 10, 0)) == "2026-11-25"          # 感恩節（11/26 休市）隔天盤中
     assert UC.last_close(ny(2026, 11, 26, 20, 0)) == "2026-11-25"          # 休市那天晚上
@@ -201,6 +205,30 @@ def test_update_once_per_close_keeps_old_on_failure_and_drops_others(tmp_path):
     st5 = UC.update(L2, fetch=UC.cached(fetch=fake, today=date(2026, 10, 27)), now=mon, Y=Y, path=p, made="2026-10-27")
     doc = json.loads(p.read_text(encoding="utf-8"))
     assert sorted(doc["s"]) == sorted(["VLO", "MPC", "PAYC", "QLYS", "HALO", "DOCU"]) and st5["chart"] == 1
+
+
+def test_early_close_is_used_at_once_and_fetched_again_later(tmp_path):
+    """冬天清晨那班（紐約 16:13）先用剛收盤的價；過了 17:00 的下一班再抓一次日線（收盤會小修），分析師資料不重抓；之後不再抓。"""
+    p = tmp_path / "card.json"
+    L = _live(hold=("VLO",), buy=(), lst=("VLO",))
+    px, seen = {"b": 50}, []
+
+    def fake(sym, st):
+        seen.append(sym)
+        return sym, _series(_cal(st, "2026-12-24"), base=px["b"]), "ok"
+    Y = _Y({"VLO": (200, _qs())})
+    run = lambda now: UC.update(L, fetch=UC.cached(fetch=fake, today=date(2026, 12, 25)), now=now, Y=Y, path=p, made="2026-12-25")   # noqa: E731
+    early = datetime(2026, 12, 24, 21, 13, tzinfo=UTC)
+    assert run(early)["want"] == "2026-12-24"
+    r = json.loads(p.read_text())["s"]["VLO"]
+    c0 = r["c"][-1]
+    assert r["at"] == "2026-12-24" and r["pre"] == 1
+    assert "skip" in run(early) and seen == ["VLO"]                         # 17:00 以前再跑：不重抓
+    px["b"], n = 51, len(Y.calls)
+    st = run(datetime(2026, 12, 25, 7, 40, tzinfo=UTC))                     # 台北 15:40
+    r = json.loads(p.read_text())["s"]["VLO"]
+    assert st["chart"] == 1 and len(Y.calls) == n and "pre" not in r and r["c"][-1] != c0
+    assert "skip" in run(datetime(2026, 12, 25, 12, 0, tzinfo=UTC)) and seen == ["VLO", "VLO"]
 
 
 def test_update_force_budget_and_no_live(tmp_path):
