@@ -1124,7 +1124,7 @@ def _short(n: str) -> str:
 def _peer_sync(S: dict) -> None:
     """同產業表裡的公司自己也有卡片的：用它卡片上的數字（市值、最新一季營收年增、近四季 ROE、本益比），同一家在不同卡片不會寫出兩個。
     沒有卡片的照每週那一份（市值 ÷ 近四季淨利）。近四季虧損的本益比空白。"""
-    me, nz = {}, {c: x["nm"] for c, x in S.items() if x.get("nm") and x["nm"] != c}
+    me, nz = {}, {c: _short(x["nm"]) for c, x in S.items() if x.get("nm") and x["nm"] != c}
     for c, x in S.items():
         f = x.get("fin") or {}
         if f.get("g") and f.get("v"):
@@ -1368,9 +1368,9 @@ function ucMs(g){const n=k=>g.filter(r=>r[k]!=null).length,op=n(5)>=n(10)/2&&n(5
 function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   if(F.g.length<2)return `<h3>獲利</h3><p class=st>只有最近一季的營收與淨利，算不出三率和近四季 ROE。</p>`;
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],lr=[...g].reverse().find(r=>r[9]!=null);
-  const ms=ucMs(g).map(x=>[x[0],x[2],x[1]]),V=F.v||{},pv=k=>{const r=g.length>4?g[g.length-5]:null;return r&&r[k]!=null&&l[k]!=null&&(Date.parse(l[0])-Date.parse(r[0]))/864e5<381?`去年同季 ${ucPc(r[k],r[k]<=-0.1?0:1)}`:'最新一季';};
+  const ms=ucMs(g).map(x=>[x[0],x[2],x[1]]),V=F.v||{},ne=V.eqn&&l[9]==null,pv=k=>{const r=g.length>4?g[g.length-5]:null;return r&&r[k]!=null&&l[k]!=null&&(Date.parse(l[0])-Date.parse(r[0]))/864e5<381?`去年同季 ${ucPc(r[k],r[k]<=-0.1?0:1)}`:'最新一季';};
   let h=`<h3>獲利<span class=sub>${ms.length?ms.map(m=>m[2]).join('、')+'、':''}近四季 ROE</span></h3><div class="kpis kps ${ms.length===3?'k4':ms.length===2?'k3':''}">`+
-    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),pv(k))).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—',lr&&lr!==l?`到 ${ucDt(lr[0])}`:!lr&&V.eqn?'股東權益是負的':'淨利 ÷ 股東權益')+`</div>`;
+    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),pv(k))).join('')+kp('近四季 ROE','',ne||!lr?'—':ucPc(lr[9]),ne?'股東權益是負的':lr&&lr!==l?`到 ${ucDt(lr[0])}`:'淨利 ÷ 股東權益')+`</div>`;
   h+=`<div class=cgrid style="margin-top:10px">`+(ms.length?`<div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`:'')+(g.filter(r=>r[9]!=null).length>1?
     `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div>`:'')+`</div>`;
   if(!ms.some(m=>m[0]===4)&&ms.length)h+=`<p class=note>${F.src.y?'資料來源沒有這家公司的毛利':'這家公司的季報沒有列毛利'}${ms.some(m=>m[0]===10)?'與營業利益（銀行、保險、藥廠常這樣），改看稅前淨利率':''}。</p>`;
@@ -1539,7 +1539,7 @@ CSS = r"""
 @media (max-width:560px){.qt.uchd td,.qt.uchd th{padding:6px 3px;font-size:12px}.qt.uchd td .st{font-size:11px}.qt.uchd td.l{white-space:normal}.qt.uchd td.l .st{max-width:10.5em}}
 @media (max-width:640px){.csec.uc .kps.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .qt.uctx .ucmb{display:none}
-@media (max-width:560px){.qt.ucpeer td,.qt.ucpeer th{padding:5px 4px;font-size:12px}.qt.ucpeer td.l .st{max-width:7.5em;font-size:11px;overflow-wrap:anywhere}
+@media (max-width:560px){.qt.ucpeer td,.qt.ucpeer th{padding:5px 3px;font-size:12px}.qt.ucpeer td.l .st{max-width:7em;font-size:11px;overflow-wrap:break-word}
 .qt.uctx .ucdk{display:none}.qt.uctx .ucmb{display:block;font-size:12px;white-space:normal;margin-top:2px}.qt.uctx td.l{white-space:normal}}
 .ucrg button{font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer}
 .ucrg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
