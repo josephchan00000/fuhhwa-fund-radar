@@ -153,7 +153,7 @@ NODE = shutil.which("node")
 def _run_an(S, last="2026-10-23"):
     js = UCP.JS
     i = js.index("function ucMd(")
-    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucDt", "ucCal", "ucCu")) + js[js.index("const UCUR="):js.index("\n", js.index("const UCUR="))]
+    fns = "".join(js[js.index(f"function {n}("):js.index("\n", js.index(f"function {n}("))] + "\n" for n in ("ucMd", "ucPx", "ucNg", "ucDt", "ucCal", "ucCu")) + js[js.index("const UCUR="):js.index("\n", js.index("const UCUR="))]
     k = js.index("function ucAn(")
     an = js[k:js.index("\n/*", k)]
     prog = r"""
@@ -188,7 +188,7 @@ def test_analyst_text_cases():
     b["y0"] = {"end": "2027-01-31", "e": [-0.5, 4, -1.2], "t90": -0.5, "r": [21.9, 20.0]}
     t = _run_an({"px": 55.0, "an": b})
     assert "下次財報 11/24～11/28（公司還沒公布，Yahoo 估的日期）" in t
-    assert "到 2027 年 1 月的年度 EPS 預估 -0.50（4 位；和 90 天前差不多；虧損縮小）" in t
+    assert "到 2027 年 1 月的年度 EPS 預估 −0.50（4 位；和 90 天前差不多；虧損縮小）" in t
     assert "目標價 50.00，比現價低 9.1%（19 位分析師的平均）" in t and "營收預估 21.9 億美元" in t
     assert "分析師資料還沒有" in _run_an({"px": 1.0, "an": None})
 
@@ -379,7 +379,7 @@ def test_sx_check_conditions_and_trend_template():
 def _run_fn(name, S, extra=""):
     """用 node 跑卡片的一段（ucSx／ucInd／ucCh），回純文字。"""
     js = UCP.JS
-    names = ("ucCal", "ucMd", "ucPx", "ucPc", "ucDt", "ucMark", name)
+    names = ("ucCal", "ucMd", "ucPx", "ucNg", "ucPc", "ucDt", "ucMark", name)
     fns = ""
     for n in names:
         i = js.index(f"function {n}(")
@@ -411,7 +411,7 @@ def test_sx_peer_chip_sections_text():
     cs = [50.0 + 0.2 * i for i in range(len(cal))]
     sx = UCP.sx_check(g, {"c": cs, "m": [None] * len(cal)}, cal, 92.0)
     t = _run_fn("ucSx", json.dumps({"sx": sx}))
-    assert "符合 8／8 項" in t and "趨勢樣板 8 項都符合（8／8）" in t and "飆股體質檢查" in t and "技術面" not in t
+    assert "8 項裡符合 8 項" in t and "趨勢樣板 8 項都符合（8／8）" in t and "飆股體質檢查" in t and "技術面" not in t
     ta = _run_fn("ucTa", json.dumps({"sx": sx}))                     # 技術面和台股個股卡一樣放在走勢後面（2026-11-11）
     assert ta.split()[0] == "技術面" and "均線多頭排列" in ta and "52 週低點" in ta and "強度 92" in ta
     assert "資料還沒有" in _run_fn("ucSx", "{}") and _run_fn("ucTa", "{}") == ""
@@ -420,7 +420,7 @@ def test_sx_peer_chip_sections_text():
             "rows": [["MPC", 1289.8, 0.5383, 0.092, 0.4792, 15.1, 1.3333], ["VLO", 1227.4, 0.488, 0.0718, 0.2939, 17.0, 1.4218],
                      ["PBF", 93.9, None, None, None, None, None]]}
     t = _run_fn("ucInd", "'VLO'," + json.dumps({"fin": {"peer": peer}}))
-    assert "GICS：Oil & Gas Refining & Marketing" in t and "這個細產業有 9 家，VLO 市值排第 2" in t
+    assert "Oil & Gas Refining & Marketing" in t and "這個產業有 9 家， VLO 市值排第 2" in t
     assert "MPC Marathon Petroleum 1,290 +54% 9.2% 48% 15.1 +133%" in t and "PBF 93.9 — — — — —" in t
     assert "不在 S&P 500／400／600 裡" in _run_fn("ucInd", "'CDNA',{fin:{g:[]}}") and "每週六更新" in _run_fn("ucInd", "'X',{}")
     ch = UCP.chips({"sh": [0.0206, 2.4, 1.5e7, 1.2e7, "2026-09-30"], "mh": [0.18, 1.138, 1432.0],
