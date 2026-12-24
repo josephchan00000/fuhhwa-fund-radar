@@ -239,7 +239,7 @@ def sum_html(x: dict) -> str:
     if m1 is not None:
         t.append(f'近 1 個月 <b class="{_ud(m1)}">{pc(m1)}</b>')
     if V.get("cap"):
-        t.append(f'市值 {V["cap"]:,.0f} 億美元' if V["cap"] < 1e4 else f'市值 {V["cap"] / 1e4:.2f} 兆美元')
+        t.append(f'市值 {V["cap"]:,.{0 if V["cap"] >= 100 else 1}f} 億美元' if V["cap"] < 1e4 else f'市值 {V["cap"] / 1e4:.2f} 兆美元')
     if t:
         L.append("；".join(t) + "。")
     nx = []
@@ -255,7 +255,7 @@ def sum_html(x: dict) -> str:
     k = [_kp("股價", _px(px), f'當天 {pc(x["ch"] / 100, 2)}' if x.get("ch") is not None else "", _ud(x.get("ch"))),
          _kp("比 50 日線", "—" if pma is None else pc(pma), f"50 日線 {_px(ma) if ma < 1000 else f'{ma:,.0f}'}" if ma else "", _ud(pma)),
          _kp("離 52 週高點", "—" if off is None else ("在高點" if off >= -0.0005 else pc(off)), _ymd(hi[0], d) if hi[0] else ""),
-         _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), (f"{CPG._md(q[0])} 季" + (f"・{q[2]:,.0f} 億" if q[2] is not None and q[2] >= 10 else f"・{q[2]:,.1f} 億" if q[2] is not None else "")) if q else "", _ud(q[3]) if q else ""),
+         _kp("營收年增", "—" if not q or q[3] is None else pc(q[3]), (CPG._md(q[0]) + (f"・{q[2]:,.0f} 億" if q[2] is not None and q[2] >= 10 else f"・{q[2]:,.1f} 億" if q[2] is not None else "")) if q else "", _ud(q[3]) if q else ""),
          _kp_margin(q, V), _kp_value(pe, peh, ps, psh, V)]
     good, warn = points(x)
     gb = (lambda t, c, xs: f'<div class="ucg {c}"><h4>{t}</h4>' + ("<ul>" + "".join(f"<li>{v}</li>" for v in xs) + "</ul>" if xs else '<p class="st">照下面這些數字，沒有特別突出的。</p>') + "</div>")
@@ -354,9 +354,11 @@ def points(x: dict) -> tuple[list[str], list[str]]:
         elif ey is not None and ey <= -0.1:
             sp = " " if en == "EPS" else ""
             W.append(f"最近一季{sp}{en}{sp}比去年同一季少 <b>{pct(ey)}</b>")
-        k, t = (4, "毛利率") if q[4] is not None and ly and ly[4] is not None else (5, "營益率") if q[5] is not None and ly and ly[5] is not None else (10, "稅前淨利率")
-        if ly and len(q) > k and len(ly) > k and q[k] is not None and ly[k] is not None and abs(d := q[k] - ly[k]) >= 0.02:
+        for k, t in ((4, "毛利率"), (5, "營益率"), (10, "稅前淨利率")):   # 第一個變動 2 個百分點以上的（禮來毛利率沒變、稅前淨利率少很多）
+            if not ly or len(q) <= k or len(ly) <= k or q[k] is None or ly[k] is None or abs(d := q[k] - ly[k]) < 0.02:
+                continue
             (G if d > 0 else W).append(f'{t} <b>{_p1(q[k])}</b>，比去年同一季的 {_p1(ly[k])} {"高" if d > 0 else "低"}')
+            break
         if q[9] is not None and 0.2 <= q[9] <= 1:
             G.append(f"近四季 ROE <b>{pct(q[9])}</b>")
     if V.get("eqn"):
@@ -1113,7 +1115,7 @@ def _rs(fin: dict | None, c: str) -> float | None:
 
 def _short(n: str) -> str:
     """英文公司名去掉「, Inc.」「Corporation」「(The)」這些，手機那張表才放得下。"""
-    s = re.sub(r"\s*\(The\)$", "", n or "")
+    s = re.sub(r"Pharmaceuticals?\b", "Pharma", re.sub(r"\s*\(The\)$", "", n or ""))
     for _ in range(3):
         s = re.sub(r",?\s+(Inc\.?|Corp\.?|Corporation|Company|Co\.|Ltd\.?|Limited|plc|PLC|N\.V\.|Holdings?|Group)$", "", s) or s
     return s.rstrip(" ,&") or n
@@ -1332,7 +1334,8 @@ function ucNi(g){if(g.some(r=>r[7]!=null)||!g.some(r=>r[6]!=null&&r[2]!=null))re
   const ni=g.map(r=>r[6]==null||r[2]==null?null:r[6]*r[2]);
   return g.map((r,i)=>{let p=null;for(let j=i-1;j>=0;j--){const n=(Date.parse(r[0])-Date.parse(g[j][0]))/864e5;if(n>=350&&n<=380){p=ni[j];break;}}return [ni[i],ni[i]!=null&&p>0?ni[i]/p-1:null];});}
 function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
-  const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],n2=k=>g.filter(r=>r[k]!=null).length>1;   /* 兩點以上才畫線 */
+  const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],n2=(k,m=2)=>g.filter(r=>r[k]!=null).length>=m,mx=Math.max(...g.map(r=>r[2]||0)),dg=v=>Math.abs(v)>=100?0:mx<10?2:1;   /* 兩點以上才畫線；小公司的營收寫兩位小數 */
+  const l0=g.find(r=>{const n=(Date.parse(l[0])-Date.parse(r[0]))/864e5;return n>=350&&n<=380;}),ln0=l0&&l0[7]!=null&&l0[7]<=0?'去年同季虧損':'';
   /* 近四季合計；去年那四季用每一季財報自己寫的去年同季（重編過、賣掉業務的公司兩邊才是同一個口徑：APP 是 +58%，不是 +38%） */
   const q4=g.slice(-4),c4=q4.length===4&&q4.every(r=>r[2]!=null)&&Date.parse(q4[3][0])-Date.parse(q4[0][0])<300*864e5;
   const r4=[c4?q4.reduce((t,r)=>t+r[2],0):null,c4&&q4.every(r=>r[3]!=null&&r[3]>-1)?q4.reduce((t,r)=>t+r[2]/(1+r[3]),0):null],cu=ucCu(S);
@@ -1340,15 +1343,15 @@ function ucGr(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('成長',S);
   const gp=g.filter((r,i)=>i&&Date.parse(r[0])-Date.parse(g[i-1][0])>120*864e5).map(r=>r[0]);   /* 和前一根隔超過一季的 */
   const N=ucNi(g),ln=N&&N[N.length-1];
   let h=`<h3>成長<span class=sub>${esc(ucFinSub(F))}</span></h3><div class="kpis kps k3">`+
-    kp('最新一季營收','',ucYi(l[2]),ucYoY(l[3]),cls(l[3]))+(ln?kp('最新一季淨利','',ln[0]==null?'—':ucYi(ln[0]),ln[0]!=null&&ln[0]<=0?'虧損':ucYoY(ln[1]),cls(ln[1])):kp('最新一季 EPS','',l[7]==null?'—':ucNg(l[7],2),l[7]!=null&&l[7]<=0?'虧損':ucYoY(l[8]),cls(l[8])))+
+    kp('最新一季營收','',ucYi(l[2]),ucYoY(l[3]),cls(l[3]))+(ln?kp('最新一季淨利','',ln[0]==null?'—':ucYi(ln[0]),ln[0]!=null&&ln[0]<=0?'虧損':ucYoY(ln[1]),cls(ln[1])):kp('最新一季 EPS','',l[7]==null?'—':ucNg(l[7],2),l[7]!=null&&l[7]<=0?'虧損':l[8]==null?ln0:ucYoY(l[8]),cls(l[8])))+
     kp('近四季營收','',ucYi(r4[0]),r4[0]!=null&&r4[1]?`比前四季 ${pctT((r4[0]/r4[1]-1)*100,0)}`:'',r4[0]!=null&&r4[1]?cls(r4[0]-r4[1]):'')+`</div>`;
   if(g.length<2)return h+`<p class=note>這家公司不在美國申報季報，只有最近一季。</p>`;
   h+=`<div class=cgrid style="margin-top:10px">`;
-  h+=`<div class=cbox><h4>季營收（億${cu}）${n2(3)?'・年增':''}</h4>${svgBars(g.map(r=>r[2]),L,{W:w2,H:120,col:()=>'#8fa6c8',fmt:v=>ucNg(v,v>=100?0:1),al:'季營收'})}`+
+  h+=`<div class=cbox><h4>季營收（億${cu}）${n2(3)?'・年增':''}</h4>${svgBars(g.map(r=>r[2]),L,{W:w2,H:120,col:()=>'#8fa6c8',fmt:v=>ucNg(v,dg(v)),al:'季營收'})}`+
     (n2(3)?`${svgLines([{v:g.map(r=>r[3]==null?null:Math.min(300,r[3]*100)),c:'#2563c9',n:'營收年增'}],L,{W:w2,H:100,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#2563c9',`營收年增（比去年同一季${g.some(r=>r[3]>3)?'；上限 300%':''}）`]])}`:'')+`</div>`;
-  if(g.some(r=>r[7]!=null))h+=`<div class=cbox><h4>單季 EPS（${cu}）${n2(8)?'・年增':''}</h4>${svgBars(g.map(r=>r[7]),L,{W:w2,H:120,fmt:v=>ucNg(v,2),al:'單季 EPS'})}`+
-    (!n2(8)?`<p class=st>${g.length>4&&g.slice(0,-4).some(r=>r[7]!=null&&r[7]<=0)?'去年同一季虧損的，年增不能算。':'能算年增的還不到兩季。'}</p></div>`:`${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div>`);
-  if(N){const ny=N.filter(r=>r[1]!=null).length>1;h+=`<div class=cbox><h4>季淨利（億${cu}）${ny?'・年增':''}</h4>${svgBars(N.map(r=>r[0]),L,{W:w2,H:120,fmt:v=>ucNg(v,Math.abs(v)>=100?0:1),al:'季淨利'})}`+
+  if(g.some(r=>r[7]!=null))h+=`<div class=cbox><h4>單季 EPS（${cu}）${n2(8,4)?'・年增':''}</h4>${svgBars(g.map(r=>r[7]),L,{W:w2,H:120,fmt:v=>ucNg(v,2),al:'單季 EPS'})}`+
+    (!n2(8,4)?`<p class=st>${g.length>4&&g.slice(0,-4).some(r=>r[7]!=null&&r[7]<=0)?'去年同一季多半是虧損，年增不能算。':'能算年增的季還太少。'}</p></div>`:`${svgLines([{v:g.map(r=>r[8]==null?null:Math.max(-100,Math.min(300,r[8]*100))),c:'#d33a34',n:'EPS 年增'}],L,{W:w2,H:100,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#d33a34','EPS 年增（上限 300%；去年同一季虧損的不算）']])}</div>`);
+  if(N){const ny=N.filter(r=>r[1]!=null).length>1;h+=`<div class=cbox><h4>季淨利（億${cu}）${ny?'・年增':''}</h4>${svgBars(N.map(r=>r[0]),L,{W:w2,H:120,fmt:v=>ucNg(v,dg(v)),al:'季淨利'})}`+
     (ny?`${svgLines([{v:N.map(r=>r[1]==null?null:Math.max(-100,Math.min(300,r[1]*100))),c:'#d33a34',n:'淨利年增'}],L,{W:w2,H:100,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#d33a34',`淨利年增（比去年同一季${N.some(r=>r[1]>3)?'；上限 300%':''}）`]])}`:'')+`</div>`;}
   h+=`</div>`;
   const mc=ucMs(g);
@@ -1365,9 +1368,9 @@ function ucMs(g){const n=k=>g.filter(r=>r[k]!=null).length,op=n(5)>=n(10)/2&&n(5
 function ucPf(S){const F=S.fin;if(!F||!F.g.length)return ucFinNo('獲利',S);
   if(F.g.length<2)return `<h3>獲利</h3><p class=st>只有最近一季的營收與淨利，算不出三率和近四季 ROE。</p>`;
   const {w2}=ucWd(),g=F.g,L=g.map(r=>ucQ(r[0])),l=g[g.length-1],lr=[...g].reverse().find(r=>r[9]!=null);
-  const ms=ucMs(g).map(x=>[x[0],x[2],x[1]]),V=F.v||{},pv=k=>{const r=g.length>4?g[g.length-5]:null;return r&&r[k]!=null&&l[k]!=null&&(Date.parse(l[0])-Date.parse(r[0]))/864e5<381?`去年同季 ${ucPc(r[k])}`:'最新一季';};
+  const ms=ucMs(g).map(x=>[x[0],x[2],x[1]]),V=F.v||{},pv=k=>{const r=g.length>4?g[g.length-5]:null;return r&&r[k]!=null&&l[k]!=null&&(Date.parse(l[0])-Date.parse(r[0]))/864e5<381?`去年同季 ${ucPc(r[k],r[k]<=-0.1?0:1)}`:'最新一季';};
   let h=`<h3>獲利<span class=sub>${ms.length?ms.map(m=>m[2]).join('、')+'、':''}近四季 ROE</span></h3><div class="kpis kps ${ms.length===3?'k4':ms.length===2?'k3':''}">`+
-    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),pv(k))).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—',lr&&lr!==l?`到 ${ucDt(lr[0])} 那一季`:!lr&&V.eqn?'股東權益是負的':'淨利 ÷ 股東權益')+`</div>`;
+    ms.map(([k,,t])=>kp(t,'',ucPc(l[k]),pv(k))).join('')+kp('近四季 ROE','',lr?ucPc(lr[9]):'—',lr&&lr!==l?`到 ${ucDt(lr[0])}`:!lr&&V.eqn?'股東權益是負的':'淨利 ÷ 股東權益')+`</div>`;
   h+=`<div class=cgrid style="margin-top:10px">`+(ms.length?`<div class=cbox><h4>${ms.map(m=>m[2]).join('・')}（單季）</h4>${svgLines(ms.map(([k,c,n])=>({v:g.map(r=>r[k]==null?null:r[k]*100),c,n})),L,{W:w2,H:140,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg(ms.map(([,c,t])=>[c,t]))}</div>`:'')+(g.filter(r=>r[9]!=null).length>1?
     `<div class=cbox><h4>近四季 ROE</h4>${svgLines([{v:g.map(r=>r[9]==null?null:r[9]*100),c:'#d33a34',n:'ROE'}],L,{W:w2,H:140,zero:1,fmt:v=>ucNg(v,0)+'%'})}${lg([['#d33a34','近四季淨利 ÷ 期初期末股東權益的平均']])}</div>`:'')+`</div>`;
   if(!ms.some(m=>m[0]===4)&&ms.length)h+=`<p class=note>${F.src.y?'資料來源沒有這家公司的毛利':'這家公司的季報沒有列毛利'}${ms.some(m=>m[0]===10)?'與營業利益（銀行、保險、藥廠常這樣），改看稅前淨利率':''}。</p>`;
@@ -1435,7 +1438,7 @@ function ucTa(S){const T=((S.sx||{}).tech)||{};if(T.px==null)return '';let h='';
     h+=`<p class=st>${m.some(v=>v==null)?'上市還不到 200 個交易日，長一點的均線還沒有。':bull?'均線多頭排列：收盤高於 20 日線，20、50、150、200 日線由上到下排好。':'均線沒有完整的多頭排列（收盤、20、50、150、200 日線由上到下）。'}</p>`;}
   return h;}
 function ucInd(c,S){const P=(S.fin||{}).peer;if(!P)return `<h3>同產業</h3><p class=st>${S.fin?'這家公司不在 S&amp;P 500／400／600 裡，沒有同產業的分類可以比。':S.hd?'還沒有這家公司的季報，不能和同產業比。':'季報還沒有（每週六更新）。'}</p>`;
-  const pc=v=>v==null?'—':pctT(v*100,0),mk=P.pt?7:3,mg=P.rows.filter(r=>r[mk]!=null).length*2>=P.rows.length,near=P.nz||[];   /* 一半以上的公司沒有利潤率（房貸信託）：不列那一欄 */
+  const pc=v=>v==null?'—':Math.abs(v)<0.005?'0%':pctT(v*100,0),mk=P.pt?7:3,mg=P.rows.filter(r=>r[mk]!=null).length*2>=P.rows.length,near=P.nz||[];   /* 一半以上的公司沒有利潤率（房貸信託）：不列那一欄 */
   let h=`<h3>同產業<span class=sub>${esc(P.zh||P.ind)}</span></h3><p class=st>${P.x?`這家公司不在 S&amp;P 1500 裡，產業照它的業務歸。`:''}${near.length?`這個產業的公司很少，和鄰近的${near.map(esc).join('、')}放在一起，`:`S&amp;P 1500 裡這個產業`}${near.length?'一共':P.x?'加上它':''}有 ${P.n} 家，${esc(S.nm||c)}${/[\x20-\x7e]$/.test(S.nm||c)?' ':''}市值排第 ${P.rk}；下面是市值最接近的幾家。</p>`;
   h+=`<div class=tw><table class="qt ucpeer"><thead><tr><th class=l>公司</th><th>市值<span>億美元</span></th><th>營收年增</th>${mg?`<th>${P.pt?'稅前<span>淨利率</span>':'營益率'}</th>`:''}<th>ROE</th><th>本益比</th><th>近一年<span>股價</span></th></tr></thead><tbody>`+
     P.rows.map(r=>`<tr${r[0]===c?' class=ucme':''}><td class=l><b>${esc(r[0])}</b>${P.nm&&P.nm[r[0]]?`<span class=st>${esc(P.nm[r[0]])}</span>`:''}</td><td>${r[1]==null?'—':f(r[1],r[1]>=100?0:1)}</td><td>${pc(r[2])}</td>${mg?`<td>${ucPc(r[mk])}</td>`:''}<td>${ucPc(r[4],0)}</td><td>${r[5]==null?'—':f(r[5],1)}</td><td>${pc(r[6])}</td></tr>`).join('')+`</tbody></table></div>`;
@@ -1536,7 +1539,7 @@ CSS = r"""
 @media (max-width:560px){.qt.uchd td,.qt.uchd th{padding:6px 3px;font-size:12px}.qt.uchd td .st{font-size:11px}.qt.uchd td.l{white-space:normal}.qt.uchd td.l .st{max-width:10.5em}}
 @media (max-width:640px){.csec.uc .kps.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .qt.uctx .ucmb{display:none}
-@media (max-width:560px){.qt.ucpeer td,.qt.ucpeer th{padding:5px 4px;font-size:12px}.qt.ucpeer td.l .st{max-width:9em}
+@media (max-width:560px){.qt.ucpeer td,.qt.ucpeer th{padding:5px 4px;font-size:12px}.qt.ucpeer td.l .st{max-width:7.5em;font-size:11px;overflow-wrap:anywhere}
 .qt.uctx .ucdk{display:none}.qt.uctx .ucmb{display:block;font-size:12px;white-space:normal;margin-top:2px}.qt.uctx td.l{white-space:normal}}
 .ucrg button{font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer}
 .ucrg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
