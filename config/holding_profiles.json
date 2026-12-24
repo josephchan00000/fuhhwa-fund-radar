@@ -3353,7 +3353,7 @@
    "verified": true
   },
   "WALMART INC": {
-   "intro": "美國零售龍頭沃爾瑪，經營量販店、會員制倉儲（Sam's Club）與電商通路，業務遍及全球 19 個國家；普通股 2025 年 12 月由紐約證交所轉至 Nasdaq 掛牌。",
+   "intro": "美國沃爾瑪（Walmart），量販店與電商零售；經營量販店、會員制倉儲（Sam's Club）與電商通路，業務遍及全球 19 個國家；普通股 2025 年 12 月由紐約證交所轉至 Nasdaq 掛牌。",
    "ticker": "WMT",
    "country": "美國",
    "verified": true
@@ -5760,6 +5760,36 @@
    "ticker": "KMAR",
    "country": "挪威",
    "verified": "2026-12-23"
+  },
+  "iShares TLT Premium Income+": {
+   "intro": "美國 iShares TLT Premium Income+ ETF（TLTW），美國長天期公債掩護性買權 ETF；持有 iShares 20 年期以上美國公債 ETF（TLT）並賣出買權收取權利金，2026 年改用現在的名稱",
+   "ticker": "TLTW",
+   "country": "美國",
+   "verified": "2026-12-24"
+  },
+  "階梯資本公司": {
+   "intro": "美國 階梯資本（Ladder Capital），商用不動產貸款的不動產投資信託（REIT）；承作商用不動產第一順位抵押貸款，也持有淨租賃商用不動產與投資等級抵押證券",
+   "ticker": "LADR",
+   "country": "美國",
+   "verified": "2026-12-24"
+  },
+  "百仕通抵押信託公司": {
+   "intro": "美國 百仕通抵押信託（Blackstone Mortgage Trust），商用不動產貸款的不動產投資信託（REIT）；在北美、歐洲與澳洲承作商用不動產優先貸款，由 Blackstone 旗下公司管理",
+   "ticker": "BXMT",
+   "country": "美國",
+   "verified": "2026-12-24"
+  },
+  "系微": {
+   "intro": "台灣 系微（Insyde Software），電腦 BIOS／UEFI 韌體廠；收入以韌體授權金與設計服務為主，產品用在筆電與伺服器，另有伺服器遠端管理韌體",
+   "ticker": "6231",
+   "country": "台灣",
+   "verified": "2026-12-24"
+  },
+  "VeraDermics公司": {
+   "intro": "美國 Veradermics，皮膚科新藥公司；主力是治療雄性禿的口服長效 minoxidil（VDPHL01），在後期臨床試驗階段，2026 年 2 月在紐約證交所上市",
+   "ticker": "MANE",
+   "country": "美國",
+   "verified": "2026-12-24"
   }
  }
 }

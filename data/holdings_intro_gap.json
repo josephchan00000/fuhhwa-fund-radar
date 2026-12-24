@@ -1,59 +1,8 @@
 {
- "as_of": "2026-12-24 11:17",
- "count": 5,
+ "as_of": "2026-12-24 15:35",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 5,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "iShares TLT Premium Income+",
-   "ticker": "TLTW",
-   "count": 1,
-   "etfs": [
-    "00986D"
-   ],
-   "weight": 5.8
-  },
-  {
-   "src": "etf",
-   "name": "階梯資本公司",
-   "ticker": "LADR",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 1.97
-  },
-  {
-   "src": "etf",
-   "name": "百仕通抵押信託公司",
-   "ticker": "BXMT",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 1.19
-  },
-  {
-   "src": "etf",
-   "name": "系微",
-   "ticker": "6231",
-   "count": 1,
-   "etfs": [
-    "00416A"
-   ],
-   "weight": 0.91
-  },
-  {
-   "src": "etf",
-   "name": "VeraDermics公司",
-   "ticker": "MANE",
-   "count": 1,
-   "etfs": [
-    "00409A"
-   ],
-   "weight": 0.24
-  }
- ]
+ "items": []
 }
