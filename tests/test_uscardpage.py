@@ -420,7 +420,7 @@ def test_sx_peer_chip_sections_text():
             "rows": [["MPC", 1289.8, 0.5383, 0.092, 0.4792, 15.1, 1.3333], ["VLO", 1227.4, 0.488, 0.0718, 0.2939, 17.0, 1.4218],
                      ["PBF", 93.9, None, None, None, None, None]]}
     t = _run_fn("ucInd", "'VLO'," + json.dumps({"fin": {"peer": peer}}))
-    assert "Oil & Gas Refining & Marketing" in t and "這個產業有 9 家， VLO 市值排第 2" in t
+    assert "Oil & Gas Refining & Marketing" in t and "這個產業有 9 家，VLO 市值排第 2" in t
     assert "MPC Marathon Petroleum 1,290 +54% 9.2% 48% 15.1 +133%" in t and "PBF 93.9 — — — — —" in t
     assert "不在 S&P 500／400／600 裡" in _run_fn("ucInd", "'CDNA',{fin:{g:[]}}") and "每週六更新" in _run_fn("ucInd", "'X',{}")
     ch = UCP.chips({"sh": [0.0206, 2.4, 1.5e7, 1.2e7, "2026-09-30"], "mh": [0.18, 1.138, 1432.0],
@@ -737,3 +737,74 @@ def test_peer_table_switches_to_pretax_margin():
             "rows": [["JPM", 8206.0, .08, None, .18, 13.0, -.03, .381], ["BAC", 3236.0, .03, None, .11, 11.2, -.14, None]]}
     t = _run_fn("ucInd", "'JPM'," + json.dumps({"nm": "摩根大通", "fin": {"peer": peer}}))
     assert "稅前淨利率" in t and "38.1%" in t and "摩根大通市值排第 1" in t and "鄰近的區域銀行" in t and "大型綜合銀行" in t
+
+
+def _g_noeps():
+    """9 季、沒有單季 EPS（Visa、Spotify 這種）：營收 100 → 每季 +10，淨利率 20%，最後一季 40%。"""
+    ends = ["2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+    out = []
+    for i, e in enumerate(ends):
+        r = [None] * UCP.NC
+        r[0], r[1], r[2], r[6] = e, e, 100.0 + 10 * i, 0.4 if i == len(ends) - 1 else 0.2
+        out.append(r)
+    return out
+
+
+def test_net_income_stands_in_when_no_quarterly_eps():
+    g = _g_noeps()
+    n = UCP.ni_rows(g)
+    assert UCP.no_eps(g) and [round(x[0], 1) for x in n[-2:]] == [34.0, 72.0]
+    assert n[3][1] is None and round(n[-1][1], 3) == round(72 / 28 - 1, 3)          # 去年同一季＝140×20%
+    G, W = UCP.points({"fin": {"g": g, "v": {}, "src": {}}})
+    assert any("最近一季淨利比去年同一季多 <b>157%</b>" in t for t in G) and not any("EPS" in t for t in G + W)
+    ck = UCP.sx_check(g, {"c": [], "m": []}, [], None)["ck"]
+    assert ck[0][1].startswith("最新一季淨利") and ck[0][2] is True and ck[1][2] is True
+    g[-1][7] = 1.0                                                                  # 有任何一季 EPS 就照 EPS
+    assert not UCP.no_eps(g)
+
+
+@pytest.mark.skipif(not NODE, reason="沒有 node")
+def test_net_income_js_matches_python():
+    g = _g_noeps()
+    js = json.loads(_run_js_ni(g))
+    assert [[round(a, 6), None if b is None else round(b, 6)] for a, b in js] == [[round(a, 6), None if b is None else round(b, 6)] for a, b in UCP.ni_rows(g)]
+
+
+def _run_js_ni(g):
+    i = UCP.JS.index("function ucNi(")
+    fn = UCP.JS[i:UCP.JS.index("\nfunction ", i + 1)]
+    r = subprocess.run([NODE, "-e", fn + f"\nprocess.stdout.write(JSON.stringify(ucNi({json.dumps(g)})));"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def test_short_company_names():
+    for a, b in (("Block, Inc.", "Block"), ("Walt Disney Company (The)", "Walt Disney"), ("TKO Group Holdings", "TKO"), ("CorVel Corporation", "CorVel"),
+                 ("Dorian LPG Ltd.", "Dorian LPG"), ("Truist Financial", "Truist Financial"), ("Gap", "Gap"), ("Holdings", "Holdings")):
+        assert UCP._short(a) == b
+
+
+@pytest.mark.skipif(not NODE, reason="沒有 node")
+def test_technicals_for_newly_listed_company():
+    t = _run_fn("ucTa", json.dumps({"sx": {"tech": {"px": 150.0, "m20": 120.0, "m50": None, "m150": None, "m200": None, "hi": 156.0, "lo": 80.0, "rs": None}}}))
+    assert "20 日線" in t and "50 日線" not in t.split("上市還不到")[0].replace("150 日線", "") and "上市還不到 200 個交易日" in t and "多頭排列" not in t
+
+
+def test_real_data_builds_every_card_without_errors(capsys):
+    """用 repo 裡現在的資料組一次：fin_view 出錯時頁面只少三段、不會停，測試要看得到。"""
+    from arm.lab import earnus as EU, uscard as UC, usfin as UF
+    C, H, F = UC.load(), UC.load(UC.HELD), UF.load()
+    if not C or not H or not F:
+        pytest.skip("沒有資料檔")
+    er = EU.build((H.get("cal") or C["cal"])[-1])["rows"]
+    bad, n = [], 0
+    for D in (C, H):
+        for c, s in (D.get("s") or {}).items():
+            cl = [v for v in s.get("c") or [] if v is not None]
+            try:
+                x = UCP.fin_view((F.get("s") or {}).get(c), s, D["cal"], cl[-1] if cl else None, s.get("an"), F, er.get(c) if isinstance(er, dict) else None, c, D.get("fx"))
+            except Exception as e:                                                  # noqa: BLE001
+                bad.append(f"{c} {type(e).__name__}: {e}")
+                continue
+            n += 1 if x and x.get("g") else 0
+    assert not bad and n >= 60, (bad[:5], n)
