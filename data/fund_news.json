@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/24 06:50",
+  "as_of": "2026/12/24 11:16",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -28,7 +28,29 @@
       "short_names": [
         "00991A"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "00985A比00991A多賺27.67％！同樣主動50 差在集中度與0.45％低費率| 存股族愛ETF | 股市",
+          "url": "https://udn.com/news/story/123006/9959430",
+          "source": "UDN",
+          "date": "2026-12-24 09:50",
+          "datetime": "2026-12-24T09:50:41+08:00"
+        },
+        {
+          "title": "00985A省錢資優生！經理費僅0.45％ 今年賺31.58％贏00991A達27.67％ | 存股族愛ETF | 股市",
+          "url": "https://udn.com/news/story/123006/9959360",
+          "source": "UDN",
+          "date": "2026-12-24 09:12",
+          "datetime": "2026-12-24T09:12:27+08:00"
+        },
+        {
+          "title": "00991A暴利50％變虧20％！比00981A多跌8％ 棒棒揭3主因：PCB載板押太滿| 存股族愛ETF | 股市",
+          "url": "https://udn.com/news/story/123006/9959292",
+          "source": "UDN",
+          "date": "2026-12-24 08:06",
+          "datetime": "2026-12-24T08:06:34+08:00"
+        }
+      ]
     },
     {
       "base": "主動復華金融股息",
@@ -403,6 +425,13 @@
   "social": [
     {
       "platform": "fundhot",
+      "board": "天使",
+      "title": "2027年美股最危險的「這段時間」，就是全年最佳買點",
+      "url": "https://fundhot.com/forum/%E5%A4%A9%E4%BD%BF/2027%E5%B9%B4%E7%BE%8E%E8%82%A1%E6%9C%80%E5%8D%B1%E9%9A%AA%E7%9A%84%E3%80%8C%E9%80%99%E6%AE%B5%E6%99%82%E9%96%93%E3%80%8D%EF%BC%8C%E5%B0%B1%E6%98%AF%E5%85%A8%E5%B9%B4%E6%9C%80%E4%BD%B3%E8%B2%B7%E9%BB%9E/14136",
+      "date": "2026-12-24"
+    },
+    {
+      "platform": "fundhot",
       "board": "ETF",
       "title": "7次股災都比大盤抗跌，這檔美股ETF近15年年化賺逾11％",
       "url": "https://fundhot.com/forum/ETF/7%E6%AC%A1%E8%82%A1%E7%81%BD%E9%83%BD%E6%AF%94%E5%A4%A7%E7%9B%A4%E6%8A%97%E8%B7%8C%EF%BC%8C%E9%80%99%E6%AA%94%E7%BE%8E%E8%82%A1ETF%E8%BF%9115%E5%B9%B4%E5%B9%B4%E5%8C%96%E8%B3%BA%E9%80%BE11%EF%BC%85/14135",
@@ -451,29 +480,13 @@
       "first_seen": "2026-12-21"
     },
     {
-      "platform": "fundhot",
-      "board": "其他",
-      "title": "台幣計價的美元貨幣市場基金",
-      "url": "https://fundhot.com/forum/%E5%85%B6%E4%BB%96/%E5%8F%B0%E5%B9%A3%E8%A8%88%E5%83%B9%E7%9A%84%E7%BE%8E%E5%85%83%E8%B2%A8%E5%B9%A3%E5%B8%82%E5%A0%B4%E5%9F%BA%E9%87%91/14124",
-      "first_seen": "2026-12-21"
-    },
-    {
       "platform": "youtube",
       "title": "想提升收益策略，快加入股債息新游牧一族🐑🌿",
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/OOJyhcEIzaU",
       "date": "2026-12-21",
-      "views": 97,
+      "views": 99,
       "official": true,
-      "short": true
-    },
-    {
-      "platform": "youtube",
-      "title": "00406A、00929配息這麼高！投入100萬，一年有機會領20萬，為什麼你卻可能賺得比別人少？#shorts",
-      "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
-      "url": "https://www.youtube.com/shorts/4FCgOpSWXUI",
-      "date": "2026-12-19",
-      "views": 33518,
       "short": true
     },
     {
@@ -482,7 +495,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6553
+      "views": 6556
     },
     {
       "platform": "youtube",
@@ -490,18 +503,16 @@
       "channel": "鐵蛋存錢日記",
       "url": "https://www.youtube.com/shorts/oWo_77x-4O0",
       "date": "2026-12-20",
-      "views": 4088,
+      "views": 4136,
       "short": true
     },
     {
       "platform": "youtube",
-      "title": "不是世界變小，是我決定走出去！｜凱基00430A《Go to AI World》",
-      "channel": "凱基投信",
-      "url": "https://www.youtube.com/watch?v=XCqLSKrwaN4",
-      "date": "2026-12-19",
-      "views": 370449,
-      "peer": true,
-      "cat": "主動式"
+      "title": "7 檔高股息大對決！00918 殖利率 18.43% 是真的嗎？0056/00878/00919/00929/00713/00915 配息報酬成分股全比較",
+      "channel": "米果講財經",
+      "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
+      "date": "2026-12-22",
+      "views": 2517
     },
     {
       "platform": "youtube",
@@ -509,7 +520,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=jHUYE4wAvfc",
       "date": "2026-12-19",
-      "views": 197266,
+      "views": 197884,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -519,7 +530,7 @@
       "channel": "G MONEY",
       "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
       "date": "2026-12-22",
-      "views": 148727,
+      "views": 150203,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -529,7 +540,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/watch?v=cGAbxQASMo4",
       "date": "2026-12-19",
-      "views": 143304,
+      "views": 144267,
       "peer": true,
       "cat": "高股息"
     },
@@ -539,19 +550,9 @@
       "channel": "郭哲榮分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=WSuBcMaLrSk",
       "date": "2026-12-22",
-      "views": 107969,
+      "views": 108043,
       "peer": true,
       "cat": "主動式"
-    },
-    {
-      "platform": "youtube",
-      "title": "台股補漲! 但美三大禁令參院過關 將成台積電/老AI伺服器利空!? 廣達/緯創/鴻海/技嘉/仁寶/華碩/群聯/0050 張貽程分析師 主持人 葉蕙菱 有字幕 2026.12.21",
-      "channel": "張貽程分析師-摩爾證券投顧-外資超錢線",
-      "url": "https://www.youtube.com/watch?v=oce0zdWJKCQ",
-      "date": "2026-12-21",
-      "views": 81613,
-      "peer": true,
-      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -559,30 +560,9 @@
       "channel": "非凡 股市現場",
       "url": "https://www.youtube.com/watch?v=ugQ3IlQQfaE",
       "date": "2026-12-23",
-      "views": 65803,
+      "views": 66241,
       "peer": true,
       "cat": "基金"
-    },
-    {
-      "platform": "youtube",
-      "title": "【來都來了，聊點錢】ETF分割前買還是分割後買？從0050分割經驗看懂最佳進場時機！#shorts @財經主持人_蔡侑達",
-      "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
-      "url": "https://www.youtube.com/shorts/aE2hHRWmfOQ",
-      "date": "2026-12-19",
-      "views": 59152,
-      "peer": true,
-      "short": true,
-      "cat": "市值型"
-    },
-    {
-      "platform": "youtube",
-      "title": "【台股反彈結束？】美債破5%＋晶片禁令！4萬點夢碎？",
-      "channel": "江國中分析師-摩爾證券投顧",
-      "url": "https://www.youtube.com/watch?v=-5CXMfo0Osw",
-      "date": "2026-12-22",
-      "views": 55504,
-      "peer": true,
-      "cat": "債券"
     },
     {
       "platform": "youtube",
@@ -590,15 +570,57 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 55439,
+      "views": 63727,
       "peer": true,
       "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "00406A不是保守收息工具｜楚狂人｜玩股網20261222",
+      "channel": "玩股網楚狂人",
+      "url": "https://www.youtube.com/shorts/11sKEVbQ0-k",
+      "date": "2026-12-22",
+      "views": 61506,
+      "peer": true,
+      "short": true,
+      "cat": "主動式"
+    },
+    {
+      "platform": "youtube",
+      "title": "【來都來了，聊點錢】ETF分割前買還是分割後買？從0050分割經驗看懂最佳進場時機！#shorts @財經主持人_蔡侑達",
+      "channel": "投資明明很簡單 紀緯明分析師-永誠國際投顧",
+      "url": "https://www.youtube.com/shorts/aE2hHRWmfOQ",
+      "date": "2026-12-19",
+      "views": 59232,
+      "peer": true,
+      "short": true,
+      "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "存股族縮手 台股ETF定期定額人數下滑 23家投信僅4家逆增 前5大扣款月減7萬人次｜非凡財經新聞｜20261220",
+      "channel": "USTV 非凡電視",
+      "url": "https://www.youtube.com/watch?v=p2GhOsoGyB4",
+      "date": "2026-12-20",
+      "views": 52814,
+      "peer": true,
+      "cat": "綜合"
+    },
+    {
+      "platform": "youtube",
+      "title": "【週末鈔能力】台股反攻行情漲到封關？0050+這2檔ETF報酬率20%！ft.超馬芭樂、黃柏仁｜應佳臻 #財經鈔能力",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=dAyXMTrpBDU",
+      "date": "2026-12-19",
+      "views": 52270,
+      "peer": true,
+      "cat": "市值型"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00998A、00983T（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00991A、00998A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
-    "社群聲量最高：7次股災都比大盤抗跌，這檔美股ETF近15年年化賺逾11％（0 推）",
-    "YouTube 熱片：不是世界變小，是我決定走出去！｜凱基00430A《Go to AI World》（凱基投信・370,449 次觀看）"
+    "社群聲量最高：2027年美股最危險的「這段時間」，就是全年最佳買點（0 推）",
+    "YouTube 熱片：美股崩 法人卻逆勢加碼　谷底還沒到 要繼續避險？｜#黃斐瑜｜#游庭皓｜#金臨天下 20261219 美股金週報  @TVBSFinanceLive #美股 #台股 #AI股（TVBS財經・197,884 次觀看）"
   ]
 }
