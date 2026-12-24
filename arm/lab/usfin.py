@@ -16,14 +16,16 @@ data/lab/ussx_gics.json：{"d": 抓的日期, "s": {代號: [指數（500／400�
 
 data/lab/ussx_fin.json：
   {"ver", "made": 台北日期, "sec": 資料分支 SEC 財報抓的日期, "scr": 市值算到哪天（篩選器推到最近收盤）, "gics": GICS 的日期, "codes": [這一批], "names": {代號: 公司名},
-   "s": {代號: {"q": [[季底, 公布日, 營收, 毛利, 營業利益, 淨利, EPS, 股東權益, 去年同季營收, 去年同季淨利, 去年同季 EPS]]
-                     （金額單位百萬美元；沒有＝null；依季底排；去年同季＝那一季自己的財報裡寫的，VER 3）,
+   "rs": {"d": 哪一週, "s": {代號: 強度 1～99（勝過幾 % 的美股；和選股名單同一個算法，strength）}}（VER 4）,
+   "s": {代號: {"q": [[季底, 公布日, 營收, 毛利, 營業利益, 淨利, EPS, 股東權益, 去年同季營收, 去年同季淨利, 去年同季 EPS, 稅前淨利, 特別股]]
+                     （金額單位百萬美元；沒有＝null；依季底排；去年同季＝那一季自己的財報裡寫的，VER 3；稅前淨利、特別股 VER 4）,
                "sd": EPS 換算到哪一天的股數（分割）,
                "cap": [市值（億美元，篩選器）, 哪天]（只有申報封面沒有合計股數的公司：Alphabet、波克夏這種好幾種股票的）,
                "ads": 一股存託憑證等於幾股（ADS 表；q 的 EPS 已經換算成一股存託憑證的）,
                "sh": [[日期, 公布日, 流通股數（百萬股）]],
                "peer": {"ind": GICS 細產業, "sec": GICS 大類, "n": 同細產業的家數（S&P 1500 裡）, "rk": 這一檔的市值名次,
-                        "rows": [[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌]]}}}}
+                        "near": [併在一起比的鄰近細產業], "x": 1＝產業是這裡歸的（GICS_X；兩個都有才放）,
+                        "rows": [[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌, 近四季稅前淨利率]]}}}}
 """
 from __future__ import annotations
 
@@ -37,7 +39,7 @@ from . import ussxspec as X
 ROOT = Path(__file__).resolve().parents[2]
 FIN = ROOT / "data" / "lab" / "ussx_fin.json"
 GICS = ROOT / "data" / "lab" / "ussx_gics.json"
-VER = 3
+VER = 4
 EPS = "EarningsPerShareDiluted"
 ADS = {"ONC": 13}      # 美國掛牌的一股（存託憑證）等於幾股普通股；申報的每股獲利、股數是普通股的
 CAP_TOL = 1.3          # 股數 × 收盤和篩選器的市值差幾倍以上＝股數不能用（好幾種股票、存託憑證）
@@ -85,18 +87,30 @@ def split_after(spl: list | None, fd: str, to: str = "9999") -> float:
     return f
 
 
-def _q4_eps(q: list, derived: set, cov=None) -> None:
+def _q4_eps(q: list, derived: set, cov=None, avg=None) -> None:
     """減出來的第四季 EPS（全年 − 前三季）在股數大變的那一年不對（CHYM 2025 年上市：那一季虧錢、減出來卻是 +0.83）：
     和「(淨利 − 特別股股利) ÷ 申報封面的股數」差太多（0.05 元、25%）才改用後者。特別股股利＝前後三季「淨利 − EPS × 股數」的中位數
     （COHR、RITM、NLY 有特別股：不扣的話會把對的改成錯的）。cov(季底)＝封面股數（百萬股）；沒有封面股數、或用它算其他季也對不上的
-    （封面只列其中一種股票）才退回「淨利 ÷ 前後一季的股數」。q＝summary 的列，原地改；derived＝第四季是減出來的季底。"""
+    （封面只列其中一種股票）才退回「淨利 ÷ 前後一季的股數」。avg(季底)＝那一季的平均稀釋後股數（百萬股；全年 × 4 − 前三季）：
+    用它算出來和減出來的差不多就不改——季底之後才併購發新股的（AVAV 2025/4），封面股數已經是併購後的，會把對的 0.59 改成 0.45。
+    q＝summary 的列，原地改；derived＝第四季是減出來的季底。"""
     import statistics as st
-    cov = cov or (lambda e: None)
+    cov, avg = cov or (lambda e: None), avg or (lambda e: None)
+    pfd = (lambda i: [a - b * n for x in q[max(0, i - 3):i] if (a := x[5]) is not None and (b := x[6]) is not None and (n := avg(x[0]))])
     for i, r in enumerate(q):
+        if r[6] is None and r[5] is not None and (a4 := avg(r[0])):      # 沒有那一季的 EPS（FCX 年報沒有申報稀釋後 EPS）：淨利 ÷ 平均稀釋後股數
+            pf = pfd(i)
+            r[6] = round((r[5] - (st.median(pf) if len(pf) == 3 else 0.0)) / a4, 4)
+            continue
         if r[0] not in derived or r[6] is None or r[5] is None:
             continue
         est, s1 = None, cov(r[0])
         nb = [(x[5], x[6], n) for x in q[max(0, i - 3):i] + q[i + 1:i + 4] if x[5] is not None and x[6] is not None and (n := cov(x[0]))]
+        if a4 := avg(r[0]):
+            pf = pfd(i)
+            e4 = (r[5] - (st.median(pf) if len(pf) == 3 else 0.0)) / a4
+            if abs(r[6] - e4) <= max(0.05, 0.25 * abs(e4)):
+                continue
         if s1 and len(nb) >= 3:
             p = st.median(a - e * n for a, e, n in nb)
             if st.median(abs((a - p) / n - e) for a, e, n in nb) <= max(0.05, 0.15 * st.median(abs(e) for _, e, _ in nb)):
@@ -111,11 +125,96 @@ def _q4_eps(q: list, derived: set, cov=None) -> None:
             r[6] = round(est, 4)
 
 
-def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict | None:
+def _fy_left(rows: list | None, q: dict) -> None:
+    """有全年、沒有單季也沒有前三季合計的（FCX、ETON 的第四季 EPS）：第四季＝全年 − 前三季各自的合計；q＝{季底: (數值, 公布日)}，原地補。"""
+    for s, e, v, fd, *_ in rows or []:
+        if not s or e in q or not X.SEC_FY_DAYS[0] <= (_d(e) - _d(s)).days <= X.SEC_FY_DAYS[1]:
+            continue
+        a = sorted(k for k in q if s < k < e and 60 <= (_d(e) - _d(k)).days <= 300)
+        if len(a) == 3 and 60 <= (_d(e) - _d(a[-1])).days <= 120 and (_d(a[-1]) - _d(a[0])).days <= 200:
+            q[e] = (v - sum(q[k][0] for k in a), max(fd, *(q[k][1] for k in a)))
+
+
+def _single(rows: list | None) -> dict:
+    """只取三個月的那幾列（平均股數、每股獲利不能用全年減前三季）→ {季底: (數值, 最早公布日)}。"""
+    out: dict = {}
+    for s, e, v, fd, *_ in rows or []:
+        if s and X.SEC_Q_DAYS[0] <= (_d(e) - _d(s)).days <= X.SEC_Q_DAYS[1] and (e not in out or fd < out[e][1]):
+            out[e] = (v, fd)
+    return out
+
+
+PT_TAGS = ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+           "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments")
+PREF_TAGS = ("PreferredStockValue", "PreferredStockValueOutstanding", "PreferredStockIncludingAdditionalPaidInCapital")
+DSH = "WeightedAverageNumberOfDilutedSharesOutstanding"
+EQ_ALL, EQ_NCI = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "MinorityInterest"
+
+
+def _avg_sh(x: dict, spl: list | None, day: str | None):
+    """→ avg(季底)：那一季的平均稀釋後股數（百萬股，換算成 day 那天的）；第四季＝全年 × 4 − 前三季（減出來離前一季差一倍以上的不用）。"""
+    rows = [[r[0], r[1], r[2] * split_after(spl, r[3], day or "9999"), *r[3:]] for r in x.get(DSH) or []]
+    one = {e: v for e, (v, _) in _single(rows).items()}
+    for s, e, v, *_ in rows:
+        if s and e not in one and X.SEC_FY_DAYS[0] <= (_d(e) - _d(s)).days <= X.SEC_FY_DAYS[1]:
+            a = sorted(k for k in one if s < k < e)
+            if len(a) == 3 and 0.5 < (n := 4 * v - sum(one[k] for k in a)) / one[a[-1]] < 2:
+                one[e] = n
+    return lambda e: (lambda v: v / 1e6 if v else None)(one.get(e))
+
+
+def _extra(Q: dict, f: dict, x: dict, spl: list | None, day: str | None) -> dict:
+    """secfin.CARD_TAGS 的項目 → 補進 Q（選股用的那幾個項目沒有的季才補）；回 {"pt": 稅前淨利}（docs/lab_uscard80_plan.md 第 8 節）。
+    股東權益＝含少數股權的合計 − 少數股權；淨利＝歸屬普通股東的、再來是含少數股權的；稅前淨利＝申報的，沒有就淨利 ＋ 所得稅。"""
+    from . import ussxfeat as F
+    XQ = F.sec_quarters(x)
+    for t, rows in x.items():
+        if t in XQ:
+            _fy_left(rows, XQ[t])
+    fill = (lambda tag, d: Q.setdefault(tag, {}).update({e: v for e, v in d.items() if F._near_o(F._ko(Q.get(tag) or {}), _d(e).toordinal(), X.SEC_TOL_D) is None}))
+    nci = XQ.get(EQ_NCI) or {}
+    eq = {}
+    for e, (v, fd) in (XQ.get(EQ_ALL) or {}).items():
+        k = max((d for d in nci if d <= e), default=None)      # 那一季沒有列少數股權：照最近一次的（0 或很小才用）
+        m = 0.0 if k is None else nci[k][0]
+        if k is None or k == e or abs(m) <= 0.02 * abs(v):
+            eq[e] = (v - m, fd)
+    fill("StockholdersEquity", eq)
+    for t in ("NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"):
+        if t == "ProfitLoss" and any(abs(v[0]) > 0.02 * abs((XQ.get(EQ_ALL) or {}).get(d, (0,))[0]) for d, v in nci.items() if d >= "2023"):
+            continue                                           # 少數股權占 2% 以上的：含少數股權的淨利不是股東的
+        fill("NetIncomeLoss", XQ.get(t) or {})
+    ep: dict = {}
+    for t in ("EarningsPerShareBasicAndDiluted", "EarningsPerShareBasic"):
+        rows = x.get(t) or []
+        rows = [[r[0], r[1], r[2] / split_after(spl, r[3], day or "9999"), *r[3:]] for r in rows]
+        one = _single(rows)
+        _fy_left(rows, one)
+        for e, v in one.items():
+            ep.setdefault(e, v)
+    fill(EPS, ep)
+    pt: dict = {}
+    for t in PT_TAGS:
+        for e, v in (XQ.get(t) or {}).items():
+            pt.setdefault(e, v)
+    tax, pl = XQ.get("IncomeTaxExpenseBenefit") or {}, XQ.get("ProfitLoss") or {}
+    for e, (v, fd) in tax.items():
+        n = pl.get(e) or (Q.get("NetIncomeLoss") or {}).get(e)
+        if e not in pt and n:
+            pt[e] = (n[0] + v, max(fd, n[1]))
+    pref: dict = {}
+    for t in PREF_TAGS:                                        # 特別股（銀行、不動產投資信託）：每股淨值要扣掉
+        for e, v in (XQ.get(t) or {}).items():
+            pref.setdefault(e, v)
+    return {"pt": pt, "pref": pref}
+
+
+def summary(doc: dict, spl: list | None = None, day: str | None = None, x: dict | None = None) -> dict | None:
     """一家公司的 secfin 存檔 → {"q": [...], "sh": [...], "sd"}（見檔頭）；營收、淨利、EPS 都沒有＝None。
     spl＝這家的分割（日線的）、day＝日線最後一天：EPS 先換算成 day 那天的股數再算單季——分割那一年的第四季＝全年（分割後）− 前三季（分割前），
     不換算會是錯的（ANET 2024 第四季算成 −4.18）。day 存在 "sd"，之後再有分割頁面自己接著換算。
-    公司申報時把 EPS 寫成一千倍的（BE 2025 第三季寫 −100，應為 −0.10；和自己其他季差一百倍以上）改回來。"""
+    公司申報時把 EPS 寫成一千倍的（BE 2025 第三季寫 −100，應為 −0.10；和自己其他季差一百倍以上）改回來。
+    x＝secfin.CARD_TAGS 的項目（card_facts）：補股東權益、稅前淨利…（_extra）。"""
     from . import earnusdata as ED
     from . import ussxfeat as F
     f = dict((doc or {}).get("f") or {})
@@ -126,6 +225,10 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict 
         md = (lambda v: v[len(v) // 2] if len(v) >= 8 else None)
         f[EPS] = [[*r[:2], r[2] / 1000, *r[3:]] if abs(r[2]) >= 20 and (m := md(near(r))) and abs(r[2]) > 100 * m else r for r in f[EPS]]
     Q = F.sec_quarters(f)
+    for t in ("NetIncomeLoss", EPS, "OperatingIncomeLoss", *X.REV_TAGS, *X.COST_TAGS, "GrossProfit"):
+        if t in Q:
+            _fy_left(f[t], Q[t])
+    E = _extra(Q, f, x, spl, day) if x else {"pt": {}, "pref": {}}
     rev = F.first_filed(Q, X.REV_TAGS, X.REV_EXTRA)
     base = {"rev": rev, "ni": Q.get("NetIncomeLoss") or {}, "eps": Q.get(EPS) or {}}
     ends: dict[str, str] = {}                                  # 季底 → 第一次公布的日子；營收的項目換了名字，淨利、EPS 還有的那幾季也要列
@@ -140,7 +243,7 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict 
     for e, (r, fd) in rev.items():
         if e not in gp and e in cost:
             gp[e] = (r - cost[e][0], max(fd, cost[e][1]))
-    M = {"rev": rev, "gp": gp, "oi": Q.get("OperatingIncomeLoss") or {}, "ni": base["ni"], "eps": base["eps"], "eq": Q.get("StockholdersEquity") or {}}
+    M = {"rev": rev, "gp": gp, "oi": Q.get("OperatingIncomeLoss") or {}, "ni": base["ni"], "eps": base["eps"], "eq": Q.get("StockholdersEquity") or {}, "pt": E["pt"], "pref": E["pref"]}
     K = {k: F._ko(d) for k, d in M.items()}
     own = {t: ED._own(f[t]) for t in (*X.REV_TAGS, "NetIncomeLoss", EPS) if f.get(t)}
 
@@ -164,7 +267,7 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict 
         r, n, eps = val("rev", e), val("ni", e), val("eps", e)
         p = ly((EPS,), e, eps)
         q.append([e, ends[e], _m(r), _m(val("gp", e)), _m(val("oi", e)), _m(n), None if eps is None else round(float(eps), 4), _m(val("eq", e)),
-                  _m(ly(X.REV_TAGS, e, r)), _m(ly(("NetIncomeLoss",), e, n)), None if p is None else round(float(p), 4)])
+                  _m(ly(X.REV_TAGS, e, r)), _m(ly(("NetIncomeLoss",), e, n)), None if p is None else round(float(p), 4), _m(val("pt", e)), _m(val("pref", e))])
     one = {r[1] for r in f.get(EPS) or [] if r[0] and X.SEC_Q_DAYS[0] <= (_d(r[1]) - _d(r[0])).days <= X.SEC_Q_DAYS[1]}
     sh = sorted([e, fd, _m(v)] for e, (v, fd) in (Q.get("EntityCommonStockSharesOutstanding") or {}).items() if v)
 
@@ -172,7 +275,7 @@ def summary(doc: dict, spl: list | None = None, day: str | None = None) -> dict 
         s = min((x for x in sh if abs((_d(x[0]) - _d(e)).days) <= 75), key=lambda x: abs((_d(x[0]) - _d(e)).days), default=None)
         return s[2] * split_after(spl, s[1], day or "9999") if s else None
 
-    _q4_eps(q, {r[0] for r in q} - one, cov)
+    _q4_eps(q, {r[0] for r in q} - one, cov, _avg_sh(x, spl, day) if x else None)
     return {"q": q, "sh": sh[-NQ:], "sd": day or ""}
 
 
@@ -188,6 +291,7 @@ def _d(x: str):
     return date.fromisoformat(x)
 
 
+PT, PREF = 11, 12                                              # 稅前淨利、特別股在第幾欄（VER 4）
 LY = {2: 8, 5: 9, 6: 10}                                       # 營收、淨利、EPS → 去年同季在第幾欄（VER 3）
 
 
@@ -222,7 +326,7 @@ def ttm(q: list, i: int, k: int) -> float | None:
     ix = four(q, i)
     if not ix:
         return None
-    xs = [q[j][k] for j in ix]
+    xs = [q[j][k] if k < len(q[j]) else None for j in ix]
     return None if None in xs else sum(xs)
 
 
@@ -238,17 +342,18 @@ def roe(q: list, i: int) -> float | None:
 
 
 def peer_row(code: str, F: dict | None, cap: float | None, px: dict | None) -> list:
-    """同產業比較的一列：[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌]。
+    """同產業比較的一列：[代號, 市值（億美元）, 最新一季營收年增, 近四季營益率, 近四季 ROE, 本益比, 近一年股價漲跌, 近四季稅前淨利率]。
     最近一季停在很久以前的（公司換了申報項目）＝財報那幾欄空白，不拿舊的充數。"""
     q = (F or {}).get("q") or []
     if q and (px or {}).get("d") and not fresh(q, px["d"][-1]):
         q = []
     i = len(q) - 1
-    g = om = r = pe = None
+    g = om = r = pe = pm = None
     if q:
         g = yoy(q, 2, i)
-        rv, oi, ni = ttm(q, i, 2), ttm(q, i, 4), ttm(q, i, 5)
+        rv, oi, ni, pt = ttm(q, i, 2), ttm(q, i, 4), ttm(q, i, 5), ttm(q, i, PT)
         om = oi / rv if rv and oi is not None and rv > 0 else None
+        pm = pt / rv if rv and pt is not None and rv > 0 else None
         r = roe(q, i)
         pe = cap / (ni * 1e6) if cap and ni and ni > 0 else None
     r1 = None
@@ -260,7 +365,7 @@ def peer_row(code: str, F: dict | None, cap: float | None, px: dict | None) -> l
         if k is not None and cs[k] > 0:
             r1 = cs[-1] / cs[k] - 1
     rd = (lambda x, n=4: None if x is None else round(x, n))
-    return [code, None if cap is None else round(cap / 1e8, 1), rd(g), rd(om), rd(r), rd(pe, 1), rd(r1)]
+    return [code, None if cap is None else round(cap / 1e8, 1), rd(g), rd(om), rd(r), rd(pe, 1), rd(r1), rd(pm)]
 
 
 def fresh_caps(scr: dict, day: str | None, keys, px_of) -> tuple[dict, str | None]:
@@ -336,7 +441,11 @@ def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
         return None
     sub = g[2]
     subs = (sub, *GICS_NEAR.get(sub, ()))
-    grp = [(k, cap_of(k)) for k, v in gics.items() if v[2] in subs]
+    import re
+    base = (lambda k: re.sub(r"\s*\(Class.*\)$", "", str((gics.get(k) or [""] * 4)[3] or k)))
+    grp = [(k, cap_of(k)) for k, v in gics.items() if v[2] in subs and (k == code or base(k) != base(code))]      # GOOGL 的同業不列 GOOG
+    seen = {base(code)}
+    grp = [x for x in sorted(grp, key=lambda x: (x[0] != code, -(x[1] or 0))) if x[0] == code or not (base(x[0]) in seen or seen.add(base(x[0])))]
     grp = [(k, c) for k, c in grp if c]
     grp.sort(key=lambda x: -x[1])
     rk = next((i + 1 for i, (k, _) in enumerate(grp) if k == code), None)
@@ -346,9 +455,9 @@ def peers(code: str, gics: dict, scr: dict, sec_of, px_of) -> dict | None:
     for k, cap in cand:
         if len(rows) >= PEER_N:
             break
-        F = sec_of(k)
-        if F:
-            rows.append(peer_row(k, F, cap, px_of(k)))
+        F, p = sec_of(k), px_of(k) or {}
+        if F and F.get("q") and (not p.get("d") or fresh(F["q"], p["d"][-1])):      # 財報停在很久以前的（花旗 2026 年起 SEC 沒有它的季報）不列
+            rows.append(peer_row(k, F, cap, p))
     if len(rows) < PEER_MIN:
         return None
     rows.sort(key=lambda x: -(x[1] or 0))
@@ -447,13 +556,15 @@ def codes_for(L: dict, held: list[str] | None = None) -> list[str]:
     return list(dict.fromkeys(c for c in a + b + held if c))
 
 
-def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
+def build(L: dict, made: str | None = None, name_fetch=None, card_fetch=None) -> dict:
     """每週紀錄 L → 存檔內容（讀 ussxdata.data_dir() 的 sec/、screen、px/，USSX_DIR 指到資料分支）。
+    card_fetch(代號們, {代號: CIK}) → secfin.card_facts 的結果（不給＝不補；同產業的公司先用選股那一份挑出來，再補這幾百家）。
     name_fetch＝ussxdata.names_for 的 fetch（本容器擋那斯達克：傳 lambda: {}）。"""
     from . import secfin as SF
     from . import ussxdata as UD
     memo: dict = {}
     pxm: dict = {}
+    raw_, xs = {}, {}
 
     def px_of(k):
         if k not in pxm:
@@ -467,7 +578,8 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
         if k not in memo:
             try:
                 p = px_of(k) or {}
-                memo[k] = summary(SF.load(k), p.get("spl"), (p.get("d") or [None])[-1])
+                raw_[k] = SF.load(k) or {}
+                memo[k] = summary(raw_[k], p.get("spl"), (p.get("d") or [None])[-1], xs.get(k))
             except Exception:                                # noqa: BLE001 —— 一家讀不到只少那一家
                 memo[k] = None
         return memo[k]
@@ -488,6 +600,15 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
     day = scr_day(scr, (UD.load_meta() or {}).get("screen"), codes, sec_of, px_of)
     scr, day = fresh_caps(scr, day, keys, px_of)
     raw, scr = scr, share_caps(scr, day, keys, sec_of, px_of)
+    if card_fetch:
+        want = set(codes) | {r[0] for c in codes if gics for r in (peers(c, gics, scr, sec_of, px_of) or {}).get("rows") or []}
+        xs.update(card_fetch(sorted(want), {k: int(raw_[k]["cik"]) for k in want if (raw_.get(k) or {}).get("cik")}) or {})
+        for k in xs:
+            memo.pop(k, None)
+        lost = [k for k in want if k not in xs and (raw_.get(k) or {}).get("cik")]
+        if lost:
+            print(f"[美股季報] 稅前淨利、股東權益的補充 {len(xs)}／{len(want)} 家，{len(lost)} 家沒抓到：{'、'.join(sorted(lost)[:12])}")
+        _carry(sec_of, lost, (load() or {}).get("s") or {})
     out = {}
     for c in codes:
         x = sec_of(c)
@@ -514,6 +635,45 @@ def build(L: dict, made: str | None = None, name_fetch=None) -> dict:
         names.update(UD.names_for(miss, old=(load() or {}).get("names") or {}, fetch=name_fetch))
     return {"ver": VER, "made": made, "sec": (SF.load_meta() or {}).get("asof"), "scr": day,
             "gics": G.get("d"), "codes": codes, "names": names, "s": out}
+
+
+def _carry(sec_of, lost: list[str], old: dict) -> None:
+    """這一輪沒抓到補充項目的公司：同一季的稅前淨利、股東權益沿用上一份存檔的（只補空的）。"""
+    for k in lost:
+        F, o = sec_of(k), {r[0]: r for r in (old.get(k) or {}).get("q") or []}
+        for r in (F or {}).get("q") or []:
+            p = o.get(r[0]) or []
+            for j in (7, PT, PREF):
+                if r[j] is None and j < len(p):
+                    r[j] = p[j]
+
+
+def strength(codes: list[str]) -> dict:
+    """這幾檔最近一週的強度（1～99＝勝過幾 % 的美股；選股名單同一個算法：近 63、126、189、252 日漲幅加權，和選股範圍裡的股票一起排）→
+    {"d": 那週最後一個交易日, "s": {代號: 強度}}。不在選股範圍裡（成交太少）但股價滿一年的，照它的漲幅排在哪裡就寫幾；不滿一年的沒有。要 numpy。"""
+    from datetime import timedelta
+
+    import numpy as np
+
+    from . import ussxfeat as F
+    from . import ussxpanel as UP
+    from ..clock import today_tw
+    P = UP.load(start=max(X.PX_START, (today_tw() - timedelta(days=1100)).isoformat()))
+    wk = np.asarray(F.week_ends(P["cal"])[-1:])
+    pb = F.price_block(P, wk)
+    el = UP.eligible(P, liq=X.LIQ_MIN, rep=UP.report_days(P["cal"], P["sym"], UP.earnings()), D20=UP.dv20(P))
+    use = pb["valid"] & el[wk]
+    rs, sc = F.rs_rank(pb["score"], use)[0], pb["score"][0]
+    base = np.sort(sc[use[0]])
+    ix = {s: j for j, s in enumerate(P["sym"])}
+    out = {}
+    for c in codes:
+        j = ix.get(c)
+        if j is None or not pb["valid"][0][j]:
+            continue
+        v = rs[j] if np.isfinite(rs[j]) else np.clip(round(100 * np.searchsorted(base, sc[j]) / (len(base) + 1)), 1, 99)
+        out[c] = int(v)
+    return {"d": P["cal"][int(wk[0])], "s": out}
 
 
 def load(path: Path | None = None) -> dict:

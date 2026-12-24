@@ -10,8 +10,7 @@ SEC_CONTACT_EMAIL（GitHub secret）讀——程式、日誌、存檔都不出�
 公布日以後的數字，之後才修正的不算。
 
 存檔（資料根目錄同 ussxdata.data_dir()）：
-  sec/{代號}.json.gz：{"cik": CIK, "f": {項目: [[起日, 迄日, 數值, 公布日, 表單], ...]}, "x": 同格式}（起日空字串＝時點數字，例如股東權益、流通股數；
-    x＝只給個股卡用的項目 CARD_TAGS，2026-12-24 起，選股與回測不讀）
+  sec/{代號}.json.gz：{"cik": CIK, "f": {項目: [[起日, 迄日, 數值, 公布日, 表單], ...]}}（起日空字串＝時點數字，例如股東權益、流通股數）
   sec_meta.json.gz  ：{"asof": 抓的日期, "n": 有資料的家數, "miss": 代號在 SEC 找不到 CIK 的家數}
 """
 from __future__ import annotations
@@ -54,11 +53,14 @@ TAGS = {
     ("us-gaap", "EarningsPerShareDiluted"): "USD/shares",
     ("dei", "EntityCommonStockSharesOutstanding"): "shares",
 }
-# 只給美股個股卡用的項目（docs/lab_uscard80_plan.md 第 8 節）：存在另一個鍵 "x"，選股與回測只讀 "f"，不會跟著變。
+# 只給美股個股卡用的項目（docs/lab_uscard80_plan.md 第 8 節）：每週六 run_usfin 直接向 SEC 要（card_facts），不進資料分支，選股與回測讀不到。
 CARD_START = "2018-07-01"
 CARD_TAGS = {
     ("us-gaap", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"): "USD",
     ("us-gaap", "MinorityInterest"): "USD",
+    ("us-gaap", "PreferredStockValue"): "USD",
+    ("us-gaap", "PreferredStockValueOutstanding"): "USD",
+    ("us-gaap", "PreferredStockIncludingAdditionalPaidInCapital"): "USD",
     ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"): "USD",
     ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"): "USD",
     ("us-gaap", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"): "USD",
@@ -163,6 +165,36 @@ def fetch_facts(cik: int, email: str, timeout: int = 60) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
+def card_facts(codes: list[str], ciks: dict[str, int], email: str | None = None, fetch=None, budget_s: float = 420.0) -> dict[str, dict]:
+    """個股卡與同產業那幾百家的 CARD_TAGS → {代號: {項目: 列}}；抓不到的不在裡面（呼叫的人沿用上一次）。fetch(cik) → companyfacts（測試用）。"""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    email = email if email is not None else contact()
+    if fetch is None:
+        if not email:
+            return {}
+        fetch = lambda k: fetch_facts(k, email)              # noqa: E731
+        gap = 0.35
+    else:
+        gap = 0.0
+    t0 = time.time()
+
+    def one(c):
+        for k in range(3):
+            if time.time() - t0 > budget_s:
+                return c, None
+            try:
+                time.sleep(gap)
+                return c, extract(fetch(ciks[c]), start=CARD_START, tags=CARD_TAGS)
+            except Exception:                                # noqa: BLE001
+                time.sleep(gap * 5 * (k + 1))
+        return c, None
+
+    with ThreadPoolExecutor(max_workers=3) as ex:            # 每秒不到 9 個請求（SEC 上限 10）
+        return {c: x for c, x in ex.map(one, [c for c in codes if ciks.get(c)]) if x is not None}
+
+
+
 def download_bulk(email: str, path: Path, chunk: int = 1 << 20) -> int:
     n = 0
     with _open(BULK_URL, email, timeout=300) as r, open(path, "wb") as f:
@@ -219,8 +251,7 @@ def run(syms: list[str] | None = None) -> dict:
                 if cik not in want:
                     continue
                 try:
-                    doc = json.loads(z.read(name).decode("utf-8"))
-                    f, x = extract(doc), extract(doc, start=CARD_START, tags=CARD_TAGS)
+                    f = extract(json.loads(z.read(name).decode("utf-8")))
                 except Exception as e:                        # noqa: BLE001
                     _log(f"CIK {cik} 解析失敗：{type(e).__name__}: {str(e)[:120]}")
                     continue
@@ -228,7 +259,7 @@ def run(syms: list[str] | None = None) -> dict:
                     n_empty += 1
                     continue
                 for s in want[cik]:
-                    UD._write(sec_path(s), {"cik": cik, "f": f, "x": x})
+                    UD._write(sec_path(s), {"cik": cik, "f": f})
                 n_ok += 1
     st = {"asof": today, "n": n_ok, "empty": n_empty, "miss": miss}
     UD._write(UD.data_dir() / "sec_meta.json.gz", st)

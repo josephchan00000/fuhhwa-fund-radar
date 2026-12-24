@@ -14,8 +14,7 @@ data/lab/earn_us_raw.json：
                "ev": {期末日: [[日期, 收盤], ...]}（公布日前後各 EV_N 個交易日；後面湊齊就不再改）,
                "p1m": [[最近收盤日, 收盤], [PX1M 個交易日前, 收盤]], "err": 這一輪沒抓到的原因,
                "ts": {期末日: {"rev", "op", "ni"}}（Yahoo 財報口徑：總營收、營業收入、淨利，和 q 的分析師口徑分開放；規格 VER 2；
-                     2026-12-24 起另有個股卡用的 eps 稀釋後 EPS、dsh 稀釋後股數、eq 股東權益、pt 稅前淨利、oi 營業利益）,
-               "ty": {年度結束日: {"dsh", "eps", "ni"}}（同上，年資料：更早的股數）,
+                     2026-12-24 起另有個股卡用的 eq 股東權益、pt 稅前淨利、oi 營業利益）,
                "cik": 證監會編號（0＝查不到）, "sec_at": 上次看證監會的日期（美東）,
                "sec": {"rev": {項目: {期末日: 營收}}, "ni": {期末日: 淨利}, "ly": {項目或 "ni": {期末日: 去年同季}}}（最多 KEEP_SEC 季；每一季用自己那份財報的版本）}},
    "nq": {日期: {代號: [實際 EPS, 預估 EPS, 家數, 會計季]}}（只留清單內）, "nq_done": [抓過的日期]}
@@ -40,18 +39,16 @@ QS_URL = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}?module
 TS_URL = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{sym}"
           "?type={types}&period1={p1}&period2={p2}")
 TS_KEYS = {"quarterlyTotalRevenue": "rev", "quarterlyOperatingRevenue": "op", "quarterlyNetIncome": "ni",
-           # 個股卡用（docs/lab_uscard80_plan.md 第 8 節）：稀釋後 EPS、稀釋後股數、股東權益、稅前淨利、營業利益
-           "quarterlyDilutedEPS": "eps", "quarterlyDilutedAverageShares": "dsh", "quarterlyStockholdersEquity": "eq",
-           "quarterlyPretaxIncome": "pt", "quarterlyOperatingIncome": "oi"}
-TY_KEYS = {"annualDilutedAverageShares": "dsh", "annualDilutedEPS": "eps", "annualNetIncome": "ni"}     # 年資料：更早的股數
-TS_TYPES = ",".join([*TS_KEYS, *TY_KEYS])
+           # 個股卡用（docs/lab_uscard80_plan.md 第 8 節）：股東權益、稅前淨利、營業利益（EPS、股數 Yahoo 這裡整批是空的，不要）
+           "quarterlyStockholdersEquity": "eq", "quarterlyPretaxIncome": "pt", "quarterlyOperatingIncome": "oi"}
+TS_TYPES = ",".join(TS_KEYS)
 KEEP_Q = 12            # 每家留幾季
 KEEP_SEC = 14          # 證監會季報留幾季（營收年增 8 季要 12 季，多留兩季）
 SEC_BUDGET_S = 90.0    # 證監會這一段最多跑多久（第一次 80 家；沒跑完的下一班接著）
 SEC_WAIT = 0.15        # 每個請求隔多久（證監會上限每秒 10 次）
 SEC_OLD_D = 1300       # 比最新一季早這麼多天以上的舊季不要（KEEP_SEC 季約 1,280 天）
 SEC_NO_DAYS = 7        # 查不到編號、或沒有季報的（外國公司）隔幾天再看一次
-TS_DAYS = 2000         # 季資料、年資料往回抓幾個日曆天（季資料 Yahoo 只給近 5 季；年資料要 4～5 年）
+TS_DAYS = 800          # 季資料往回抓幾個日曆天（含去年同季）
 PX_DAYS = 150          # 日線往回抓幾個日曆天
 EV_N = 3               # 公布日前後各留幾個交易日的收盤
 NQ_BACK = 120          # 那斯達克只補這幾天內公布的
@@ -161,18 +158,6 @@ def parse_ts(o: dict) -> dict:
             d = str(x.get("asOfDate") or "")[:10]
             if v is not None and len(d) == 10:
                 out.setdefault(d, {})[key] = v
-    return out
-
-
-def parse_ty(o: dict) -> dict:
-    """年資料 → {年度結束日: {"dsh": 稀釋後股數, "eps", "ni"}}（個股卡：好幾種股票的公司封面沒有合計股數，過去的股數用這個）。"""
-    out: dict[str, dict] = {}
-    for r in ((o.get("timeseries") or {}).get("result")) or []:
-        k = ((r.get("meta") or {}).get("type") or [None])[0]
-        for x in r.get(k) or [] if k in TY_KEYS else []:
-            v, d = _rv(((x or {}).get("reportedValue") or {})), str((x or {}).get("asOfDate") or "")[:10]
-            if v is not None and len(d) == 10:
-                out.setdefault(d, {})[TY_KEYS[k]] = v
     return out
 
 
@@ -468,15 +453,14 @@ def fetch_one(Y, c: str, at: str, now: datetime) -> tuple[str, dict | None, str]
     p2 = int(now.timestamp())
     st2, b2 = _yget(Y, TS_URL.format(sym=urllib.parse.quote(sym), types=TS_TYPES, p1=p2 - TS_DAYS * 86400, p2=p2))
     try:
-        o2 = json.loads(b2.decode("utf-8")) if st2 == 200 else {}
-        ts, ty = parse_ts(o2), parse_ty(o2)
+        ts = parse_ts(json.loads(b2.decode("utf-8"))) if st2 == 200 else {}
     except Exception:                                        # noqa: BLE001
-        ts, ty = {}, {}
+        ts = {}
     start = (now.astimezone(_ny()).date() - timedelta(days=PX_DAYS)).isoformat()
     _, s, msg = fetch_since(sym, start, timeout=20)
     ds, cs = (s or {}).get("d") or [], (s or {}).get("c") or []
     ok = [(d, x) for d, x in zip(ds, cs) if d <= at and x]
-    return c, {"qs": qs, "ts": ts, "ty": ty, "ds": [d for d, _ in ok], "cs": [x for _, x in ok]}, "ok" if ok else f"日線：{msg}"
+    return c, {"qs": qs, "ts": ts, "ds": [d for d, _ in ok], "cs": [x for _, x in ok]}, "ok" if ok else f"日線：{msg}"
 
 
 def update(codes: list[str] | None = None, *, now: datetime | None = None, force: bool = False, budget_s: float = BUDGET_S,
@@ -493,7 +477,7 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
     old = load(path)
     stat = {"want": want, "codes": len(codes), "ok": 0, "nq": 0, "skip_n": 0, "err": []}
     S_ = {c: dict((old.get("s") or {}).get(c) or {}) for c in codes}
-    need = [c for c in codes if force or S_[c].get("at") != want or "ts" not in S_[c] or "ty" not in S_[c]]      # 沒有 ts、ty＝以前的版本抓的，重抓一次
+    need = [c for c in codes if force or S_[c].get("at") != want or "ts" not in S_[c]]      # 沒有 ts＝VER 1 抓的，重抓一次
     sec_todo = [c for c in codes if sec_need(S_[c], now_et)]
     if not need and not sec_todo and old.get("at") == want and sorted(old.get("s") or {}) == sorted(codes) and not force:
         stat["skip"] = f"已經有 {want} 收盤的資料"
@@ -528,7 +512,6 @@ def update(codes: list[str] | None = None, *, now: datetime | None = None, force
             qs = x["qs"]
             r["q"] = merge_q(chart_q(r.get("q")), qs.get("q"))
             r["ts"] = merge_ts(r.get("ts"), x.get("ts"))
-            r["ty"] = merge_ts(r.get("ty"), x.get("ty"))
             if qs.get("q0"):
                 r["q0"] = qs["q0"]
             r["snap"] = snapshot(r.get("snap"), r["q"], qs.get("q0"), want, now_et)

@@ -166,7 +166,7 @@ def test_peer_row_metrics():
     assert r[5] == round(5e9 / (ni4 * 1e6), 1)
     k = max(j for j, d in enumerate(ds) if d <= (date.fromisoformat(ds[-1]) - timedelta(days=365)).isoformat())
     assert r[6] == round(px["c"][-1] / px["c"][k] - 1, 4)
-    assert UF.peer_row("X", None, None, None) == ["X", None, None, None, None, None, None]
+    assert UF.peer_row("X", None, None, None) == ["X", None, None, None, None, None, None, None]
     old = {**px, "d": [(date.fromisoformat(d) + timedelta(days=400)).isoformat() for d in ds]}
     assert UF.peer_row("OLD", _F(), 5e9, old)[2:6] == [None, None, None, None]                  # 最近一季停在一年多以前：不拿舊的充數
     f = _F(ni=-0.1)
