@@ -91,6 +91,32 @@ def test_old_url_lands(labsite, old, page, query, cond, what):
         pg.close()
 
 
+def test_research_data_downloads_only_when_opened(labsite):
+    """研究紀錄才用的資料（x9d.json；docs/lab_pick_light_plan.md）：打開選股頁不抓、第一次進研究紀錄抓一次；抓不到寫原因、可以重試。"""
+    b, base, _ = labsite
+    pg = b.new_page(viewport={"width": 390, "height": 844})
+    errs, got = [], []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("request", lambda r: got.append(r.url) if "x9d.json" in r.url else None)
+    try:
+        pg.goto(f"{base}/x9.html", wait_until="load")
+        pg.evaluate("() => { go('us'); go('stk'); go('chip'); go('idx'); go('tw'); }")
+        pg.wait_for_timeout(300)
+        assert not got
+        pg.route("**/x9d.json*", lambda r: r.abort())
+        pg.evaluate("() => go('plan')")
+        pg.wait_for_selector("#lterr", timeout=5000)
+        pg.unroute("**/x9d.json*")
+        pg.click("#lterr")
+        pg.wait_for_selector("#main .sec", timeout=5000)
+        n = len(got)
+        pg.evaluate("() => { go('strat'); go('bo'); go('mac'); }")
+        pg.wait_for_timeout(300)
+        assert n == 2 and len(got) == 2 and not errs, (n, got, errs)
+    finally:
+        pg.close()
+
+
 def test_candidate_link_opens_card(labsite):
     """全部策略表（研究紀錄）的候選列連到 x9r.html#cand-c###：研究紀錄頁打開那張卡（research_page.OPEN_JS）並捲到那裡。"""
     import re

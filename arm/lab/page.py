@@ -4,6 +4,7 @@
 不寫入任何牆鐘時間，資料沒變時位元組相同 → git 無 diff、不產生空 commit。
 個股走勢序列（約占九成體積）另存 dashboard/x9s-{0..f}.json 十六份（照代號分），開個股卡只下載那一檔所在的那一份；
 美股個股卡的資料照代號分成十六份 dashboard/x9uc-{0..f}.json，開哪一檔才下載那一份（docs/lab_uscard80_plan.md；2026-12-24 以前是一整份 x9uc.json，建頁時刪掉）。
+只有研究紀錄身分用得到的資料另存 dashboard/x9d.json，打開那幾頁才下載（LATE；docs/lab_pick_light_plan.md）；哪些 ETF 持有放在走勢那十六份的 hd。
 
 版面（2026-10-14 改版，規劃與定案見 docs/lab_ui_plan.md）：
 今日｜個股｜投信｜訊號｜策略｜指數 六個分頁，一打開是「今日」重點；每頁頂端先給白話結論，
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dashboard" / "x9.html"
 OUT_SER = ROOT / "dashboard" / "x9s.json"      # 個股走勢序列的基準檔名：實際寫成同目錄的 x9s-0.json～x9s-f.json（ser_path）；三支 workflow 的 git add 要跟 x9.html 一起帶
 SER_N = 16                                     # 走勢序列分成幾份（改了 JS 的 serK 也要一起改；tests/test_lab.py 鎖）
+LATE_FILE = "x9d.json"                         # 只有研究紀錄身分（個股策略、總經策略、交易計畫、全部策略、後台）用得到的資料：打開那幾頁才下載（late_split；2026-12-25）
 UC_FILE = "x9uc.json"                          # 美股個股卡資料的基準檔名：實際寫成同目錄的 x9uc-0.json～x9uc-f.json（uc_split）
 _LAST: dict = {}                               # build() 建好的資料，給 finish() 用今天的警訊讀數重建配置頁
 
@@ -113,6 +115,7 @@ def build(out: Path = OUT, out_ser: Path = OUT_SER) -> bool:
     _LAST.update(data=data, out=out, ser_v=sv)
     outs = [(ser_path(out_ser, k), t) for k, t in sf.items()]
     outs += _uc_out(data, out)
+    outs.append((out.parent / LATE_FILE, late_file(data)))
     outs.append((out, render(data, ser_v=sv)))
     for path, text in outs:
         changed |= _write(path, text)
@@ -176,7 +179,7 @@ def finish(out: Path | None = None) -> bool:
         return False
     path = out or _LAST["out"]
     changed = False
-    for p2, t2 in _uc_out(data, path):       # 選股頁重算了，美股個股卡資料跟著重寫（內容沒變就不動）
+    for p2, t2 in [*_uc_out(data, path), (path.parent / LATE_FILE, late_file(data))]:       # 選股頁、交易計畫重算了，另存的檔跟著重寫（內容沒變就不動）
         changed |= _write(p2, t2)
     return _write(path, render(data, ser_v=_LAST.get("ser_v"))) or changed
 
@@ -213,9 +216,13 @@ def ser_files(data: dict) -> dict:
     圖照樣畫到它自己的日期並標註，不會錯位）；沒有股票的那一份也寫（頁面抓得到、不會 404）。"""
     dates = data.get("dates") or []
     bk = {format(i, "x"): {} for i in range(SER_N)}
+    hd = {k: {} for k in bk}                 # 哪些 ETF 持有（只有個股卡用；2026-12-25 從頁面搬來，壓縮後約 48 KB）
     for c, v in (data.get("ser") or {}).items():
         bk[ser_key(c)][c] = v
-    return {k: _dump({"dates": dates, "ser": bk[k]}) for k in sorted(bk)}
+    for r in data.get("rows") or []:
+        if r.get("hd"):
+            hd[ser_key(r["c"])][r["c"]] = r["hd"]
+    return {k: _dump({"dates": dates, "ser": bk[k], "hd": hd[k]}) for k in sorted(bk)}
 
 
 def ser_ver(files: dict) -> str:
@@ -239,6 +246,39 @@ def uc_split(data: dict) -> tuple:
         bk[ser_key(c)][c] = v
     files = {k: _dump({"s": v}) for k, v in bk.items()}
     return {**{k: v for k, v in uc.items() if k != "s"}, "v": ser_ver(files)}, files
+
+
+# 只有研究紀錄身分用得到的資料（docs/lab_pick_light_plan.md）：頁面留同型別的空殼（或 LATE_STUB 的簡版），內容在 x9d.json，
+# 頁面 JS 的 loadLate 原地合併回 D（頂層 const 拿的是同一個物件，不必重建）。選股頁、個股卡要用到這裡的欄位時：從這張表拿掉。
+LATE = (("adv", "trades"), ("adv", "v3", "basket"), ("adv", "v3", "live"), ("adv", "grades"), ("adv", "grades3"), ("adv", "exits"),
+        ("adv", "opp"), ("adv", "pack"), ("adv", "rule_old"), ("adv", "tnames"), ("strat", "list"),
+        ("cfg", "board"), ("cfg", "tw"), ("cfg", "us"), ("mac", "m"), ("mac", "spec"),
+        ("opt",), ("grow",), ("vlog",), ("hl",), ("sigj",), ("idx", "study"),
+        ("idx", "hd", "study"), ("idx", "hd", "flow"), ("idx", "hd", "pre"))
+LATE_STUB = {("adv", "v3", "live"): lambda v: {k: {"src": (x or {}).get("src")} for k, x in v.items()},   # 個股卡的策略段看 src
+             ("mac", "m"): lambda v: {k: {} for k in v}}                                                   # 網址的 m＝要認得有哪些市場
+
+
+def late_split(main: dict) -> tuple:
+    """頁面資料 → (留在頁面的, 另存的)；main 不動（沿著路徑複製）。沒有值的路徑跳過；cfg.us 還帶著美股個股卡資料時（選股頁沒算出來的備援）整份留在頁面。"""
+    main, late = dict(main), {}
+    for path in LATE:
+        v = main
+        for k in path:
+            v = v.get(k) if isinstance(v, dict) else None
+        if not v or not isinstance(v, (dict, list)) or (path == ("cfg", "us") and v.get("uc")):
+            continue
+        a, b = main, late
+        for k in path[:-1]:
+            a[k] = dict(a[k])
+            a, b = a[k], b.setdefault(k, {})
+        b[path[-1]] = v
+        a[path[-1]] = LATE_STUB[path](v) if path in LATE_STUB else type(v)()
+    return main, late
+
+
+def late_file(data: dict) -> str:
+    return _dump(late_split(data)[1])
 
 
 def _md(d) -> str:
@@ -286,7 +326,12 @@ def theme_css() -> str:
 
 
 def render(data: dict, ser_v: str | None = None) -> str:
-    main = {k: v for k, v in data.items() if k not in ("ser", "mtab", "ytd", "ytd_day", "sx_pos", "lead")}   # ytd、sx_pos＝配置頁已組成 HTML；lead＝選股頁已組成 HTML
+    main = {k: v for k, v in data.items()                                 # ytd、sx_pos＝配置頁已組成 HTML；lead、n8＝選股頁已組成 HTML 或整理成 D.pick
+            if k not in ("ser", "mtab", "ytd", "ytd_day", "sx_pos", "lead", "n8")}
+    main, late = late_split(main)
+    main["late"] = _ver(_dump(late)) if late else ""                      # 有值＝研究紀錄那幾頁要先抓 x9d.json（?v= 用）
+    if main.get("rows"):                     # 哪些 ETF 持有在 x9s-*.json（ser_files），開個股卡才下載
+        main["rows"] = [{k: v for k, v in r.items() if k != "hd"} for r in main["rows"]]
     main["serv"] = ser_v or ser_ver(ser_files(data))
     ucm, _ = uc_split(data)
     if ucm is not None:                      # 美股個股卡資料另存 x9uc-*.json（不改 data：finish() 還要用）
@@ -1932,12 +1977,14 @@ function valSecs(){const done=new Set();let h='';
   return h;}
 
 /* ---------- 個股走勢序列（x9s-0.json～x9s-f.json 十六份：開個股卡只下載那一檔所在的那一份；page.ser_key 同一個算法） ---------- */
-let SER={},SERD=[],SERS={},SERP={};
+let SER={},SERD=[],SERS={},SERP={},SERH={};
+/* 哪些 ETF 持有：在走勢那一份裡（page.ser_files 的 hd）；還沒抓到＝null */
+function hdOf(r){return r.hd||SERH[r.c]||(serSt(r.c)==='ok'?[]:null);}
 function serK(c){let h=0;c=String(c);for(let i=0;i<c.length;i++)h=(h*31+c.charCodeAt(i))>>>0;return (h%16).toString(16);}
 function serSt(c){return SERS[serK(c)]||'idle';}
 function loadSer(c){const k=serK(c);if(SERP[k])return SERP[k];SERS[k]='loading';
   SERP[k]=fetch('x9s-'+k+'.json?v='+encodeURIComponent(D.serv||'')).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-    .then(j=>{Object.assign(SER,j.ser||{});if((j.dates||[]).length)SERD=j.dates;SERS[k]='ok';return SER;},e=>{SERS[k]='err';SERP[k]=null;throw e;});
+    .then(j=>{Object.assign(SER,j.ser||{});Object.assign(SERH,j.hd||{});if((j.dates||[]).length)SERD=j.dates;SERS[k]='ok';return SER;},e=>{SERS[k]='err';SERP[k]=null;throw e;});
   return SERP[k];}
 function reStock(c){if(!$('#dv').hidden&&decodeURIComponent((location.hash.match(/^#s=(.+)$/)||[])[1]||'')===c)renderStock(c,true);}
 
@@ -2062,9 +2109,10 @@ function renderStock(c,keep){
   if(!s)h+=`<section class=csec id=c-chart><h3>走勢</h3><div class=ld>${serSt(c)==='err'?'走勢資料暫時無法載入　<a id=serr>重試</a>':'走勢載入中…'}</div></section>`;
   else if(s.c&&s.c.some(x=>x!=null))h+=`<section class=csec id=c-chart><h3>走勢<span class=sub>近 ${s.c.length} 個交易日・游標移到圖上看每日數字</span></h3>${serD&&lastD&&serD<lastD?`<div class=note>走勢資料到 ${md(serD)}（尚未更新到最新）</div>`:''}<div class=cw id=kc>${chart(s,r,W)}</div>`+
    `<div class=lg><span><i style="background:#2563c9"></i>20 日線</span><span><i style="background:#f59e0b"></i>60 日線</span><span><i class=dsh></i>主動 ETF 新建倉成本</span><span><b class=up>▲</b> 主動 ETF 新建倉</span><span><b class=dn>▼</b> 出清</span>${s.qa?'<span>下方長條＝主動 ETF 每日真加減碼（已扣申贖）</span>':''}</div></section>`;
-  const act=(r.hd||[]).filter(x=>(E[x[0]]||{}).k==='a').sort((a,b)=>(b[1]||0)-(a[1]||0));
-  const pas=(r.hd||[]).filter(x=>(E[x[0]]||{}).k!=='a').sort((a,b)=>(b[1]||0)-(a[1]||0));
-  const hHold=`<section class=csec id=c-hold><h3>ETF 持有<span class=sub>主動 ${act.length}・被動 ${pas.length}・合計 ${f(r.sh,0)} ${u}</span></h3>`+
+  const hv=hdOf(r),act=(hv||[]).filter(x=>(E[x[0]]||{}).k==='a').sort((a,b)=>(b[1]||0)-(a[1]||0));
+  const pas=(hv||[]).filter(x=>(E[x[0]]||{}).k!=='a').sort((a,b)=>(b[1]||0)-(a[1]||0));
+  const hHold=!hv?`<section class=csec id=c-hold><h3>ETF 持有</h3><div class=ld>${serSt(c)==='err'?'資料暫時無法載入':'載入中…'}</div></section>`:
+   `<section class=csec id=c-hold><h3>ETF 持有<span class=sub>主動 ${act.length}・被動 ${pas.length}・合計 ${f(r.sh,0)} ${u}</span></h3>`+
    (act.length?holdTbl(act.slice(0,10),tw)+(act.length>10?`<details class=mr><summary>其餘主動 ${act.length-10} 檔</summary>${holdTbl(act.slice(10),tw)}</details>`:''):'<div class=st>沒有主動 ETF 持有</div>')+
    (pas.length?`<div class=pasl><b>被動 ${pas.length} 檔：</b>${pas.slice(0,8).map(x=>`${esc(x[0])} <span class=mu>${f(x[1],2)}%</span>`).join('、')}${pas.length>8?' 等':''}</div><details class=mr><summary>被動明細</summary>${holdTbl(pas,tw)}</details>`:'')+
    ((r.ex||[]).length?`<div class=st style="margin-top:6px">近期出清：${r.ex.map(x=>`${esc(x[0])}（${md(x[1])}）`).join('、')}</div>`:'')+`</section>`;
@@ -2121,7 +2169,7 @@ function rng(arrs){let lo=Infinity,hi=-Infinity;arrs.forEach(a=>(a||[]).forEach(
 function sma(a,n){const o=[];let s=0,q=[];for(const v of a){if(v==null){o.push(null);continue;}q.push(v);s+=v;if(q.length>n)s-=q.shift();o.push(q.length===n?s/n:null);}return o;}
 function path(a,x,y){let d='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return;}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true;});return d;}
 function mkrs(r,n){const ds=SERD.slice(-n),ix={},M={};ds.forEach((d,i)=>ix[d]=i);
-  for(const x of (r.hd||[])){const m=E[x[0]]||{};if(m.k!=='a'||!x[4]||!x[3]||ix[x[3]]==null)continue;(M[ix[x[3]]]=M[ix[x[3]]]||{n:[],x:[]}).n.push(x[0]);}
+  for(const x of (hdOf(r)||[])){const m=E[x[0]]||{};if(m.k!=='a'||!x[4]||!x[3]||ix[x[3]]==null)continue;(M[ix[x[3]]]=M[ix[x[3]]]||{n:[],x:[]}).n.push(x[0]);}
   for(const x of (r.ex||[])){const m=E[x[0]]||{};if(m.k!=='a'||ix[x[1]]==null)continue;(M[ix[x[1]]]=M[ix[x[1]]]||{n:[],x:[]}).x.push(x[0]);}
   return M;}
 function qaOf(s){if(!s.qa||!s.c)return null;const n=s.c.length,off=n-s.qa.length;return Array.from({length:n},(_,i)=>i<off?null:s.qa[i-off]);}
@@ -2219,8 +2267,21 @@ function spy(){const secs=$$('#main .sec[data-nav]');const nav=$('#snav');if(sec
   nav.querySelectorAll('a').forEach(a=>{const on=a.dataset.to===cur;if(on===a.classList.contains('on'))return;a.classList.toggle('on',on);
     if(on){const l=a.offsetLeft-nav.offsetLeft;if(l<nav.scrollLeft||l+a.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=Math.max(0,l-24);}});}
 addEventListener('scroll',()=>{if(!spyRaf)spyRaf=requestAnimationFrame(()=>{spyRaf=0;spy();});},{passive:true});
+/* 只有研究紀錄身分用得到的資料另放 x9d.json（page.LATE）：打開那幾頁才下載一次，原地合併回 D（ADV、MAC、CFG… 這些頂層 const 拿的是同一個物件，不必重建） */
+let LTS=D.late?'idle':'ok',LTP=null;
+function lateMerge(a,b){for(const k in b){const x=a[k],y=b[k];
+  if(Array.isArray(x)&&Array.isArray(y)){x.length=0;for(const v of y)x.push(v);}
+  else if(x&&y&&typeof x==='object'&&typeof y==='object'&&!Array.isArray(x)&&!Array.isArray(y))lateMerge(x,y);
+  else a[k]=y;}}
+function loadLate(){if(LTS==='ok')return Promise.resolve();if(LTP)return LTP;LTS='loading';
+  LTP=fetch('x9d.json?v='+encodeURIComponent(D.late)).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(j=>{lateMerge(D,j);LTS='ok';},e=>{LTS='err';LTP=null;throw e;});
+  return LTP;}
+function lateWait(t,anchor){$('#main').innerHTML='<div class=ld>載入中…</div>';buildNav();urlSet();window.scrollTo(0,0);
+  loadLate().then(()=>{if(S.tab===t)go(t,anchor);},()=>{if(S.tab!==t)return;
+    $('#main').innerHTML='<div class=ld>資料暫時無法載入　<a id=lterr>重試</a></div>';$('#lterr').onclick=()=>go(t,anchor);});}
 function go(t,anchor){if(!VIEWS[t])t='tw';S.tab=t;const g=TABG[t];setPer(PERS[t]||'pick');LAST[PER]=t;if(g==='mac'||g==='stg'||g==='tool')LAST[g]=t;
-  $$('#tabs a[data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===g));VIEWS[t]();buildNav();urlSet();
+  $$('#tabs a[data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===g));if(PER==='r'&&LTS!=='ok'){lateWait(t,anchor);return;}VIEWS[t]();buildNav();urlSet();
   $$('#main [data-mmk]').forEach(a=>a.onclick=e=>{e.preventDefault();S.mmk=a.dataset.mmk;go(S.tab);});
   $$('#main [data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();const d=a.dataset;
     if(d.fsig!==undefined){S.sig=d.fsig;S.q='';S.n=60;S.stf=false;}if(d.fstf!==undefined){S.stf=true;S.sig='';S.q='';S.n=60;}if(d.sort){S.vw='etf';S.sort=d.sort;S.dir=+(d.dir||-1);}if(d.gm)S.mmk=d.gm;if(d.pm)S.pmk=d.pm;if(d.bmk)S.bmk=d.bmk;go(d.go,d.at);});
@@ -2234,8 +2295,11 @@ $$('.applk .glk').forEach(a=>a.onclick=e=>{e.preventDefault();openGl();});     /
   if(m&&MCM[m])S.mmk=m;if(m==='tw'||m==='us')S.pmk=m;
   if(at&&/^cf-(tw|us)/.test(at)&&(v==='tw'||v==='us'||!v)){S.pmk=at.slice(3,5);v='plan';}   /* 原本配置頁的段落（#cf-…）在研究紀錄・交易計畫 */
   if(!VIEWS[v])v=/^#((s|co)=|q$)/.test(location.hash)?'stk':/^#us=/.test(location.hash)?'us':'tw';   /* #q＝查公司（別頁頂欄的「查公司」連過來）；#us＝美股個股卡 */
-  if(x&&TABG[v]==='mac'){const M=MCM[S.mmk]||{};if((M.cards||[]).some(c=>c.k===x)){v='mac';at='m-'+x;}else{v='macst';at='ms-'+x;}}
-  go(v,at);if(gl)openGl();}
+  if(x&&TABG[v]==='mac'){                    /* 舊網址的 &x=策略：要看總經策略的資料才知道在哪一頁 */
+    const mx=()=>{const M=MCM[S.mmk]||{},on=(M.cards||[]).some(c=>c.k===x);go(on?'mac':'macst',(on?'m-':'ms-')+x);};
+    if(LTS==='ok')mx();else{go(v);loadLate().then(mx,()=>{});}}
+  else go(v,at);
+  if(gl)openGl();}
 /* 2026-11-11 起不再預先抓整份走勢序列（原本電腦開頁 1.5 秒後就下載 1.7 MB）：分成十六份，開哪一檔才抓那一份 */
 {const m=location.hash.match(/^#s=(.+)$/);if(m)renderStock(decodeURIComponent(m[1]));}
 {const m=location.hash.match(/^#us=(.+)$/);if(m)ucRender(decodeURIComponent(m[1]));}

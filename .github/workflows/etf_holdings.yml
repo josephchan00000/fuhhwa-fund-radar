@@ -116,6 +116,7 @@ jobs:
           git add -f dashboard/x9uc-*.json 2>/dev/null || true         # 美股個股卡資料十六份（開哪一檔只抓那一份；分開 add）
           git add -A dashboard/x9uc.json 2>/dev/null || true            # 拆成十六份以前的整份：建頁會刪掉，這行把刪除帶進同一筆 commit
           git add -A dashboard/x9s.json 2>/dev/null || true             # 拆成十六份以前的整份序列：建頁會刪掉，這行把刪除帶進同一筆 commit（檔案不在了就什麼都不做）
+          git add -f dashboard/x9d.json 2>/dev/null || true             # 研究紀錄身分才用得到的資料（打開那幾頁才下載；2026-12-25）
           git add -f dashboard/x9t.json 2>/dev/null || true             # 公司分析：全市場每日小表（docs/lab_company_plan.md；分開 add）
           git add -f dashboard/x9f.json 2>/dev/null || true             # 法人預估：每檔資料（docs/lab_forward_plan.md；分開 add）
           git add -f dashboard/x9m.html 2>/dev/null || true            # 景氣溫度頁（docs/lab_heat_plan.md；分開 add）
@@ -150,6 +151,7 @@ jobs:
             git add -f dashboard/x9uc-*.json 2>/dev/null || true         # 美股個股卡資料十六份（開哪一檔只抓那一份；分開 add）
             git add -A dashboard/x9uc.json 2>/dev/null || true            # 拆成十六份以前的整份：建頁會刪掉，這行把刪除帶進同一筆 commit
             git add -A dashboard/x9s.json 2>/dev/null || true             # 拆成十六份以前的整份序列：建頁會刪掉，這行把刪除帶進同一筆 commit（檔案不在了就什麼都不做）
+            git add -f dashboard/x9d.json 2>/dev/null || true             # 研究紀錄身分才用得到的資料（打開那幾頁才下載；2026-12-25）
             git add -f dashboard/x9t.json 2>/dev/null || true             # 公司分析：全市場每日小表（docs/lab_company_plan.md；分開 add）
             git add -f dashboard/x9f.json 2>/dev/null || true             # 法人預估：每檔資料（docs/lab_forward_plan.md；分開 add）
             git add -f dashboard/x9m.html 2>/dev/null || true            # 景氣溫度頁（docs/lab_heat_plan.md；分開 add）

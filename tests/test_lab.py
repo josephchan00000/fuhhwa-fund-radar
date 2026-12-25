@@ -850,6 +850,54 @@ def test_build_splits_series_into_side_file(tmp_path, monkeypatch):
     assert page.build(out=html_p, out_ser=ser_p) is False
 
 
+def test_page_leaves_research_only_data_and_holdings_out():
+    """選股頁變輕（docs/lab_pick_light_plan.md）：研究紀錄才用的資料在 x9d.json、哪些 ETF 持有在 x9s-*.json，頁面只留空殼；原本的資料不動。"""
+    import copy
+    import json as _json
+    data = {"dates": ["2026-12-24"], "ser": {"2330": {"c": [1.0]}}, "n8": {"pick": [1]},
+            "rows": [{"c": "2330", "n": "台積電", "hd": [["0050", 60.1]]}, {"c": "1101", "n": "台泥", "hd": []}],
+            "adv": {"book": [{"k": "s1"}], "trades": {"s1": [1, 2]}, "v3": {"live": {"v3l": {"src": "p7", "big": [1]}}, "basket": [1], "meta": {"a": 1}}},
+            "mac": {"rule": {"x": 1}, "m": {"tw": {"cards": [1]}, "spx": {"cards": [2]}}}, "cfg": {"tw": {"card": "x"}, "us": {}, "now": 1},
+            "idx": {"hd": {"live": {"a": 1}, "alert": {"rows": [1]}, "flow": {"n": 1}}}, "vlog": {"d": "2026-12-24"}}
+    keep = copy.deepcopy(data)
+    html = page.render(data)
+    m = _json.loads(html.split('id="labdata">', 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
+    late = _json.loads(page.late_file(data))
+    assert data == keep
+    assert "n8" not in m and all("hd" not in r for r in m["rows"]) and m["late"] == page._ver(page.late_file(data))
+    assert m["adv"]["trades"] == {} and m["adv"]["book"] == [{"k": "s1"}]
+    assert m["adv"]["v3"] == {"live": {"v3l": {"src": "p7"}}, "basket": [], "meta": {"a": 1}}
+    assert m["mac"] == {"rule": {"x": 1}, "m": {"tw": {}, "spx": {}}} and m["cfg"] == {"tw": {}, "us": {}, "now": 1}
+    assert m["idx"]["hd"] == {"live": {"a": 1}, "alert": {"rows": [1]}, "flow": {}} and m["vlog"] == {}
+    assert late["adv"]["trades"] == data["adv"]["trades"] and late["mac"]["m"] == data["mac"]["m"] and late["cfg"] == {"tw": {"card": "x"}}
+    f = {k: _json.loads(t) for k, t in page.ser_files(data).items()}
+    assert f[page.ser_key("2330")]["hd"]["2330"] == [["0050", 60.1]] and sum(len(x["hd"]) for x in f.values()) == 1
+    assert _json.loads(page.late_file({"rows": []})) == {} and '"late":""' in page.render({"rows": [], "dates": []})
+    fb = {"cfg": {"us": {"uc": {"s": {"AAA": {}}}, "card": "x"}}}         # 選股頁沒算出來：美股個股卡資料還在交易計畫那一份 → 留在頁面
+    assert page.late_split(fb) == (fb, {})
+
+
+def test_pick_side_never_reads_late_data():
+    """選股頁、個股卡走得到的程式不准用 page.LATE 的資料（那些要打開研究紀錄才下載）：用程式的呼叫關係檢查，寧可多報。"""
+    import re
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    acorn = next((p for p in (Path("/opt/node-tools/node_modules/acorn"),) if p.exists()), None)
+    if not node or not acorn:
+        pytest.skip("沒有 node 或 acorn")
+    js = re.findall(r"<script>(.*?)</script>", page.render({"rows": [], "dates": []}), re.S)[-1]
+    want = [x for x in page.LATE if len(x) <= 2 and x not in page.LATE_STUB and x != ("cfg", "us")]   # cfg.us：美股個股卡的備援（有才留在頁面）
+    r = subprocess.run([node, str(Path(__file__).with_name("late_reach.js")), str(acorn)], input=js, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-600:]
+    got = set(r.stdout.split())
+    assert {"pick", "rows", "adv"} <= got, "沒有分析到選股頁"
+    bad = [".".join(x) for x in want if ".".join(x) in got or (len(x) == 2 and f"{x[0]}.*" in got)]
+    assert not bad, f"選股頁或個股卡用到研究紀錄才下載的資料：{bad}"
+
+
 def test_ser_key_same_in_page_js():
     """走勢序列分在哪一份：Python ser_key 和頁面 JS 的 serK 必須一樣（不一樣＝個股卡抓錯份、走勢永遠載入中）。"""
     import json as _json
@@ -903,6 +951,7 @@ def test_workflows_commit_series_file_on_its_own_line():
             assert lines[i + 2].strip().startswith("git add -f dashboard/x9uc-*.json"), (name, i)
             assert lines[i + 3].strip().startswith("git add -A dashboard/x9uc.json"), (name, i)
             assert lines[i + 4].strip().startswith("git add -A dashboard/x9s.json"), (name, i)
+            assert lines[i + 5].strip().startswith("git add -f dashboard/x9d.json"), (name, i)
 
 
 def test_workflows_that_build_pages_install_numpy():
