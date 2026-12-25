@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/25 06:52",
+  "as_of": "2026/12/25 07:34",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -473,7 +473,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6590
+      "views": 6591
     },
     {
       "platform": "youtube",
@@ -481,7 +481,7 @@
       "channel": "米果講財經",
       "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
       "date": "2026-12-22",
-      "views": 4411
+      "views": 4434
     },
     {
       "platform": "youtube",
@@ -498,7 +498,7 @@
       "channel": "G MONEY",
       "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
       "date": "2026-12-22",
-      "views": 163135,
+      "views": 163061,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -508,9 +508,19 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=qk4ev7_3kuk",
       "date": "2026-12-24",
-      "views": 151449,
+      "views": 152683,
       "peer": true,
       "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "抱到翻倍秒砍國泰金！金融股只留這種配息最穩！【#財經鈔能力】｜20261221 趙慶翔 ft.安爸 #0050 #006208 #金融股",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=e3guLaHDM2c",
+      "date": "2026-12-21",
+      "views": 130755,
+      "peer": true,
+      "cat": "高股息"
     },
     {
       "platform": "youtube",
@@ -518,7 +528,7 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=GMKCqbU61FM",
       "date": "2026-12-21",
-      "views": 115735,
+      "views": 115739,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -528,7 +538,7 @@
       "channel": "郭哲榮分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=WSuBcMaLrSk",
       "date": "2026-12-22",
-      "views": 108634,
+      "views": 108633,
       "peer": true,
       "cat": "主動式"
     },
@@ -538,7 +548,7 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 87065,
+      "views": 87262,
       "peer": true,
       "cat": "高股息"
     },
@@ -579,25 +589,15 @@
       "channel": "江國中分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=-5CXMfo0Osw",
       "date": "2026-12-22",
-      "views": 55857,
+      "views": 55856,
       "peer": true,
       "cat": "債券"
-    },
-    {
-      "platform": "youtube",
-      "title": "殖利率衝21%！他是最會漲的高股息ETF「贏00878/0056」　買00918超快回本？｜懶錢包LazyWallet",
-      "channel": "懶錢包 Lazy Wallet",
-      "url": "https://www.youtube.com/watch?v=jQx5byP-aGc",
-      "date": "2026-12-21",
-      "views": 53584,
-      "peer": true,
-      "cat": "高股息"
     }
   ],
   "highlights": [
     "近 7 天有專屬報導的基金／ETF：00998A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
     "社群聲量最高：破解「美股跌10％再買」的人性迷思，獲利竟差5倍（0 推）",
-    "YouTube 熱片：【台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜游庭皓｜王兆立｜GMoney (CC字幕) ⁨@gmoneytv（G MONEY・163,135 次觀看）"
+    "YouTube 熱片：【台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜游庭皓｜王兆立｜GMoney (CC字幕) ⁨@gmoneytv（G MONEY・163,061 次觀看）"
   ]
 }
