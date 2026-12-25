@@ -265,6 +265,24 @@ def test_market_flags_and_anchor():
         assert usnews.market_anchor("us", date(2026, 8, 19)) == ""   # fail-open
 
 
+def test_since_extreme_uses_official_closes():
+    # 2026-12-25：晨報照媒體寫 VIX「10/13 以來最低」，官方收盤其實是 9/22 → 由提示包算好
+    from datetime import date, timedelta
+    from arm import usnews as U
+    d0 = date(2026, 9, 1)
+    days = [d for d in (d0 + timedelta(i) for i in range(115)) if d.weekday() < 5]
+    pts = {f"{d}": 16.0 for d in days}
+    pts["2026-09-22"], pts["2026-12-24"] = 14.21, 14.82
+    assert U.since_extreme(pts, "2026-12-24") == "2026/9/22 以來最低收盤"
+    pts["2026-12-24"] = 30.0
+    assert U.since_extreme(pts, "2026-12-24") == "2026 年有資料以來最高收盤"
+    pts["2026-12-10"] = 31.0
+    assert U.since_extreme(pts, "2026-12-24") == ""                    # 才隔 10 個交易日，不值得寫
+    hole = {k: v for k, v in pts.items() if not "2026-10-10" < k < "2026-10-30"}
+    hole["2026-12-10"], hole["2026-12-24"] = 16.0, 14.82
+    assert U.since_extreme(hole, "2026-12-24") == ""                   # 中間缺資料就不寫
+
+
 def test_factcheck_chip_counts_from_items_not_header(tmp_path, monkeypatch):
     """數字核對章以 items 為準，表頭去正規化計數只當後備。
 

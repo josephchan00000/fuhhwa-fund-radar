@@ -371,11 +371,47 @@ def market_flags(today: date | None = None, chips: dict | None = None) -> dict:
     return out
 
 
+# 「幾月幾日以來最低／最高收盤」可以自己算的序列：長歷史（data/lab/heat）和錨定數字同一個來源、逐日相同的才列。
+# 2026-12-25：晨報照媒體寫 VIX「10/13 以來最低」，官方序列其實是 9/22——這種話以後由提示包算好，不引媒體。
+_SINCE = {"vix": "vix", "sox": "us_px_sox"}
+_SINCE_MIN = 20                                       # 至少隔 20 個交易日才值得寫
+
+
+def since_extreme(pts: dict, day: str) -> str:
+    """{日期: 收盤}、哪一天 → 「2026/9/22 以來最低收盤」；不到 20 個交易日或中間缺資料（相鄰兩筆隔超過 10 天）→ 空字串。"""
+    ks = sorted(k for k, v in pts.items() if k <= day and isinstance(v, (int, float)))
+    if len(ks) < _SINCE_MIN + 2 or ks[-1] != day:
+        return ""
+    v = pts[day]
+    for word, beat in (("最低", lambda x: x <= v), ("最高", lambda x: x >= v)):
+        i = next((i for i in range(len(ks) - 2, -1, -1) if beat(pts[ks[i]])), -1)
+        if len(ks) - 1 - i <= _SINCE_MIN:
+            continue
+        seg = [date.fromisoformat(k) for k in ks[max(i, 0):]]
+        if any((b - a).days > 10 for a, b in zip(seg, seg[1:])):
+            return ""
+        d = date.fromisoformat(ks[max(i, 0)])
+        return f"{d.year}/{d.month}/{d.day} 以來{word}收盤" if i >= 0 else f"{d.year} 年有資料以來{word}收盤"
+    return ""
+
+
+def _since_note(key: str, day: str, chips: dict) -> str:
+    """錨定列後面那一句；讀不到長歷史就不寫（不影響產包）。"""
+    if key not in _SINCE:
+        return ""
+    try:
+        from .lab import heatdata
+        return since_extreme({**heatdata.load(_SINCE[key]), **(chips.get("series") or {}).get(key, {})}, day)
+    except Exception:
+        return ""
+
+
 def market_anchor(kind: str, today: date | None = None) -> str:
     """把官方序列的最新變動與大變動旗標寫進提示包（保底必答題）。
     讀不到落檔／該報無對應指標時回空字串（提示包自動略過）。"""
     keys = _ANCHOR_KEYS.get(kind) or ()
-    flags = market_flags(today) if keys else {}
+    chips = _load_chips() if keys else {}
+    flags = market_flags(today, chips) if keys else {}
     rows = [(k, flags[k]) for k in keys if k in flags]
     if not rows:
         return ""
@@ -386,7 +422,8 @@ def market_anchor(kind: str, today: date | None = None) -> str:
         mark = ("  ⚑ 大變動——其歸因必須出現在本報（成卡或總覽歸因擇一，不必硬湊卡）"
                 if r["flag"] else "")
         stale = "" if r["fresh"] else "（⚠ 未更新至最近交易日，僅供參考、數字請自行查證）"
-        lines.append(f"· {r['label']}：{r['disp']}（資料日 {r['date']}）{stale}{mark}")
+        since = _since_note(_k, r["date"], chips) if r["fresh"] else ""
+        lines.append(f"· {r['label']}：{r['disp']}（資料日 {r['date']}）{'，' + since if since else ''}{stale}{mark}")
         if r.get("roll"):
             lines.append("  ⚠ 換月中：近月合約快到期，這幾天的價格在近月與次月兩個合約之間跳，和前一天的差是兩個合約的價差、"
                          "不是漲跌。正文的當日收盤與漲跌幅一律寫主流媒體報的近月結算價（如路透「settled at」），"
@@ -396,6 +433,7 @@ def market_anchor(kind: str, today: date | None = None) -> str:
                          "（如路透「settled at」）；上面這個價和媒體結算價不同時，只能寫成結算後的走勢"
                          "（例「結算後續跌至約 90 美元」），不可寫成當日漲跌幅。")
     lines.append("⏱ 錨定是「收盤／落檔值」、本質落後：**報告產出當下的亞洲盤即時變動，以及週末與今晨才發生的突發事件，都不在上列數字裡**——這類「錨定看不到的變動」一律由掃描層自行查證，**不可因為錨定沒有旗標就當作沒事發生**。")
+    lines.append("上面這些指標要寫「某日以來最高／最低」時，只寫系統列出來的；沒列就不寫（媒體的說法常和官方收盤對不上）。")
     lines.append("錨定數字即官方口徑、可直接寫進正文（標「未結算」的除外，見該列說明）；"
                  "但正文不得出現「落檔／序列／檔名」等機制字樣（同查證過程不入正文規則）。")
     return "\n".join(lines)
