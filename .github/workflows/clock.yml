@@ -1,0 +1,47 @@
+name: 準時鐘
+# GitHub 的定時遲到 4～9 小時（2026-12 量的），用指令觸發只要幾秒——這支每 30 分鐘接力一棒，時間到就觸發該跑的流程。
+# 每一棒先在環境 clock 的「等待計時器」（Settings → Environments → clock → Wait timer＝30 分）等，等待不佔機器、不計費。
+# 班表與防呆在 scripts/ontime.py；說明 wiki/ops/schedule.md。要停：把這支 workflow 停用（Disable workflow）。
+on:
+  workflow_dispatch:
+    inputs:
+      last:
+        description: "上一棒看到哪個時間（自動帶，手動開始時留空）"
+        type: string
+        default: ""
+  schedule:
+    - cron: "11 3,9,15,21 * * *"     # 遲到也沒關係：只看接力有沒有斷，斷了就重新開始
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  tick:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: clock
+      deployment: false              # 不留部署紀錄；等待計時器照樣有效
+    concurrency:
+      group: clock-tick              # 同一時間只留一條接力
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LAST: ${{ inputs.last }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, sparse-checkout: scripts/ontime.py, sparse-checkout-cone-mode: false}
+      - run: python3 scripts/ontime.py tick --last "$LAST"
+
+  revive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main, sparse-checkout: scripts/ontime.py, sparse-checkout-cone-mode: false}
+      - run: python3 scripts/ontime.py revive
