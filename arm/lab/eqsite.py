@@ -100,13 +100,15 @@ def requests_map(path: Path | None = None) -> dict:
 def requests_block(path: Path | None = None) -> str:
     """研究紀錄頁「個股報告」段的「申請中」：公司、申請日、第幾位（排程照這個順序做）；沒有就空字串。"""
     from . import eqinbox as I
+    from . import eqqueue as Q
     items = I.pending(path or I.FILE)
     if not items:
         return ""
     e = P.escape
     li = "".join(f'<li><b>{i}</b> {e(x.get("name") or x["code"])} <span class="eqc">{e(x["code"])}</span>'
                  f'<span>{e(x["at"])} 申請</span></li>' for i, x in enumerate(items, 1))
-    return f'<div class="eqrq"><h4>申請中（排程照這個順序做，每天晚上最多 3 家）</h4><ol>{li}</ol></div>'
+    how = "目前暫停，恢復後照這個順序做" if Q.PAUSED else f"排程照這個順序做，每天晚上最多 {Q.EQ_RUN_MAX} 家"
+    return f'<div class="eqrq"><h4>申請中（{how}）</h4><ol>{li}</ol></div>'
 
 
 def research_body(src: Path = SRC, req: Path | None = None) -> str:

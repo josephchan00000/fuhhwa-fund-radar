@@ -776,15 +776,18 @@ def week_rows(evs: list[dict], d: str | None, main: list[str], n: int = WEEK_N, 
 
 def eq_mark(c: str, n: str, eq: dict | None) -> str:
     """「這週要做的事」每一檔旁邊的個股報告小標記（docs/lab_eq_request_plan.md 第 3.1 節）：報告（連結）／已申請／要報告（開申請單）。
-    eq＝{"rep": eqsite.links(), "req": eqsite.requests_map()}；沒給＝不放。"""
+    eq＝{"rep": eqsite.links(), "req": eqsite.requests_map()}；沒給＝不放；暫停中（eqqueue.PAUSED）不放「要報告」。"""
     if eq is None:
         return ""
     from . import eqinbox as I
+    from . import eqqueue as EQQ
     k = f"tw:{c}"
     if k in (eq.get("rep") or {}):
         return f'<a class="pkeq" href="rp/tw-{_e(c)}.html">報告</a>'
     if k in (eq.get("req") or {}):
         return '<span class="pkeq">已申請</span>'
+    if EQQ.PAUSED:
+        return ""
     return (f'<a class="pkeq eqreq" href="{_e(I.form_url(c, n))}" target="_blank" rel="noopener" data-eqk="{_e(k)}"'
             ' title="打開申請單，代號已填好，按送出就好">要報告</a>')
 

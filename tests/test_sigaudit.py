@@ -185,14 +185,20 @@ def test_research_rows_have_consistent_skip_lists():
     R = G.load_research()
     assert R and R["ver"] >= S.RES_VER
     rows = {r["id"]: r for r in R["rows"]}
-    r = rows["tw:heat:B7:hot_out"]                                  # 盤查的例子：台灣 CPI 過熱結束 18 次＝9 次算進去＋8 次重疊＋1 次還沒走完
+    r = rows["tw:heat:B7:hot_out"]                                  # 盤查的例子：台灣 CPI 過熱結束，到 2026-11-09 為止 18 次＝9 次算進去＋8 次重疊＋1 次還沒走完
+    end = "2026-11-09"                                              # 之後會再出現新的（11/20 就多一次），所以只數到這一天
     occ = [o[0] for o in r["occ"]]
-    sk = r.get("skip") or []
-    assert len(occ) + len(sk) == 18 and sum(1 for k in sk if k[1] == "d") == 8
-    assert all(k[2] in occ for k in sk if k[1] == "d")
-    for x in R["rows"]:
-        for k in x.get("skip") or []:
+    sk = [k for k in r.get("skip") or [] if k[0] <= end]
+    assert len([d for d in occ if d <= end]) + len(sk) == 18 and sum(1 for k in sk if k[1] == "d") == 8
+    n = 0
+    for x in R["rows"]:                                             # 全部的列：重疊的一定指到「算進去的」或「還沒走完的」那一次
+        skip = x.get("skip") or []
+        base = {o[0] for o in x["occ"]} | {k[0] for k in skip if k[1] == "i"}
+        for k in skip:
             assert k[1] in ("d", "i") and (k[2] is None) == (k[1] == "i")
+            assert k[1] == "i" or (k[2] in base and k[2] < k[0]), (x["id"], k)
+            n += 1
+    assert n > 3000
 
 
 # ── ⑤ 頁面的那一筆交易 ─────────────────────────────────────────────────────────

@@ -75,10 +75,11 @@ def build(out: Path = OUT, out_ser: Path = OUT_SER) -> bool:
         print(f"[配置] ⚠ 今年每個月的表沒有算出來：{type(e).__name__}: {e}")
         data["ytd"] = {}
     try:                                     # 個股報告（docs/lab_equity_report_plan.md 第 11 節）：個股卡、公司卡、美股個股卡最上面的連結
-        from . import eqinbox, eqsite
+        from . import eqinbox, eqqueue, eqsite
         data["eq"] = eqsite.links()
         data["eqreq"] = eqsite.requests_map()           # 已申請（docs/lab_eq_request_plan.md 第 3.1 節）
         data["equs"] = eqinbox.us_codes()               # 美股收得了的代號（其他美股不放「要個股報告」）
+        data["eqoff"] = 1 if eqqueue.PAUSED else 0      # 暫停中：不放申請按鈕，只寫「目前暫停」
     except Exception as e:                   # noqa: BLE001 —— 失敗只是卡片上少一行連結
         print(f"[籌碼雷達] ⚠ 個股報告連結沒有放進頁面：{type(e).__name__}: {e}")
         data["eq"], data["eqreq"], data["equs"] = {}, {}, []
@@ -2023,15 +2024,16 @@ function whySec(c,X){const P=PKU[c],Q=CPOS[c]||[],sx=X&&X.sx;
     (sx?`<h4 class=sh>飆股體質檢查<span class=sub>${X.sxs||''}</span></h4>${sx}`:'')+`</section>`;}
 /* 個股報告一行（docs/lab_equity_report_plan.md 第 11 節、docs/lab_eq_request_plan.md 第 3.1 節）：個股卡、公司卡、美股個股卡最上面。
    有報告＝連結（D.eq＝{"tw:代號":[報告日,評等]}）；已申請＝申請日（D.eqreq＝{"tw:代號":[單號,申請日]}）；都沒有＝「要個股報告」，
-   打開 GitHub 申請單、代號已填好（美股只有 D.equs 裡的才有）；按過的在這台裝置記 7 天，先寫「已送出，等排程」。 */
+   打開 GitHub 申請單、代號已填好（美股只有 D.equs 裡的才有）；暫停中（D.eqoff＝eqqueue.PAUSED）不放按鈕、寫「目前暫停」；按過的在這台裝置記 7 天，先寫「已送出，等排程」。 */
 const EQ_FORM='https://github.com/josephchan00000/fuhhwa-fund-radar/issues/new?template=eq-report.yml';
 function eqReqUrl(c,nm){return EQ_FORM+'&title='+encodeURIComponent('個股報告：'+(nm&&nm!==c?nm+'（'+c+'）':c))+'&code='+encodeURIComponent(c);}
 function eqSent(k){try{const t=JSON.parse(localStorage.getItem('eq.sent')||'{}')[k];return !!t&&Date.now()-t<7*864e5;}catch(e){return false;}}
 function eqRepLine(k,nm){const e=(D.eq||{})[k];const i=k.indexOf(':'),mk=k.slice(0,i),c=k.slice(i+1);
   if(e)return `<div class=eqrl><a href="rp/${esc(mk)}-${esc(c)}.html">個股報告</a><span>${md(e[0])}・${esc(e[1])}</span></div>`;
   const q=(D.eqreq||{})[k];
-  if(q)return `<div class=eqrl><b>個股報告</b><span>已申請（${md(q[1])}），排程照順序做</span></div>`;
+  if(q)return `<div class=eqrl><b>個股報告</b><span>已申請（${md(q[1])}），${D.eqoff?'目前暫停':'排程照順序做'}</span></div>`;
   if(mk==='us'&&(D.equs||[]).indexOf(c)<0)return '';
+  if(D.eqoff)return `<div class=eqrl><b>個股報告</b><span>目前暫停</span></div>`;
   if(eqSent(k))return `<div class=eqrl><b>個股報告</b><span>已送出，等排程</span></div>`;
   return `<div class=eqrl><a class=eqreq href="${esc(eqReqUrl(c,nm))}" target=_blank rel=noopener data-eqk="${esc(k)}">要個股報告</a><span>會打開申請單，代號已填好，按送出就好</span></div>`;}
 function eqMarkSent(root){(root||document).querySelectorAll('a.pkeq.eqreq[data-eqk]').forEach(a=>{if(eqSent(a.dataset.eqk))a.outerHTML='<span class=pkeq>已送出</span>';});}
