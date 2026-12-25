@@ -3174,7 +3174,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
 // 儀表板逾期未重建警告——CI 全停擺時 HTML 不會再重生、上面的 ⚠ 也不會更新，
 // 由瀏覽器端比對「產表時間 vs 現在」補上最後一道防線。
 // 2026-08-03 加「盤後時窗」細分：GitHub cron 實測遲 1~3 小時、偶爾整班消失——
-// 平日 16:40 後頁面仍是 15:40 前產的（或 22:50 後仍是 22:00 前產的）就直說
+// 平日 16:40 後頁面仍是 15:40 前產的（或 22:50 後仍是 21:47 晚間更新之前產的）就直說
 // 「盤後更新未生效」。伺服器端紅章要有新建表才進得了頁面，CI 整晚沒跑時只有這裡看得到。
 (function(){const g=document.querySelector('[data-gen]');if(!g)return;
   const warn=function(t){const b=document.createElement('div');b.className='stale-banner';
@@ -3192,7 +3192,7 @@ document.querySelectorAll('.mdtogbtn').forEach(b=>b.addEventListener('click',e=>
   const ghm=sameDay?gtw.getUTCHours()*60+gtw.getUTCMinutes():-1;  // 非今日產表＝早於任何時窗
   if(hm>=1000&&ghm<940)                                           // 16:40 後 vs 產表早於 15:40
     warn('⚠ 今日 15:40 盤後數據（三大法人・ETF 當日漲跌）尚未上線——本頁產表於 '+g.dataset.gen+'，GitHub CI 可能延遲，稍後重新整理；若今日台股休市請忽略');
-  else if(hm>=1370&&ghm<1320)                                     // 22:50 後 vs 產表早於 22:00
+  else if(hm>=1370&&ghm<1307)                                     // 22:50 後 vs 產表早於 21:47（那班 21:55～22:06 產表，門檻放 22:00 會誤報）
     warn('⚠ 今晚夜間數據（融資融券・基金NAV）尚未上線——本頁產表於 '+g.dataset.gen+'，GitHub CI 可能延遲；若今日台股休市請忽略');
 })();
 // 長開分頁提示（2026-08-14 多人化 Phase 1-⑤）：上面各種逾期橫幅只在「載入當下」算一次，

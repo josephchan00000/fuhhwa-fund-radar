@@ -2,13 +2,14 @@
 
 > 每週一 08:05（或使用者打「ETF 募集週掃」）WebSearch 盤點新 ETF 與指數審核時程，只改 `data/etf_upcoming.json`（＋`config/index_reviews.json`），push 即自動上線。
 > 原始資料：CLAUDE.md「指令：ETF 募集週掃」段（含週掃步驟 2.5）；Routine prompt 原文⑤ 在 [排程與「排程搬家」](routines.md)；相關：[即將登場與新 ETF 自動發現](../main/etf-upcoming.md)、[指數調整](../lab/index-changes.md)。
-> 最後更新：2026-10-29
+> 最後更新：2026-12-25
 > CLAUDE.md 仍留著對應的指令段落（排程照它執行）：那一段改了，這一頁也要跟著改（`python3 scripts/wiki_facts.py` 會檢查）；其他內容以這一頁為準。
 
 ## 現在怎麼運作
 
 每週 Routine（台北週一 08:05）火進綁定會話執行；使用者手動打「ETF 募集週掃」也照跑。
 **全程不跑資料抓取腳本、不動 reports/**、只改 `data/etf_upcoming.json`（＋審核相關時 `config/index_reviews.json`）。
+當月第一個週一收尾前另外排 09:47 的[策略探勘](strategy-scouting.md)（2026-12-25 起；避開 08:45～09:00 盤前估計推 main）。
 
 **與每日 SOP 步驟 9⑧ 的分工（2026-08-10 使用者釐清後定調，勿混淆）**：「一週一次」講的是**主動出去掃描**的頻率；
 **已被發現層列名的缺口不等週一、當天就補**（見 [全部更新](daily-update.md) 步驟 9⑧）。所以週掃的價值在**每日流程做不到的那些事**：

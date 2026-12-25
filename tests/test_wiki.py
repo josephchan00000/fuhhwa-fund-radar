@@ -215,13 +215,17 @@ def test_routine_prompts_targets_still_in_claude_md():
     """排程 prompt 指名引用的指令與步驟（排程搬家照抄原文，改不了 prompt）。①～⑦ 原文在 CLAUDE.md；
     ⑧ 盤前重估觸發（2026-11-13）CLAUDE.md 放不下（字數上限），原文只在 wiki/ops/routines.md、CLAUDE.md 那一行指過去。"""
     prompts = [s for s in TEXT.split("\n") if s.startswith("> （排程自動觸發）")]
-    assert len(prompts) == 7
+    assert len(prompts) == 6                          # 2026-12-25：③ 併進 ⑨，只留一行說明
     for n in "①②③④⑤⑥⑦":
         assert f"Routine prompt 原文{n}" in TEXT
     rt = (ROOT / "wiki" / "ops" / "routines.md").read_text(encoding="utf-8")
     p8 = rt.split("### Routine prompt 原文⑧", 1)[1]
     assert "prompt＝wiki/ops/routines.md 原文⑧" in TEXT and "workflow_id=fut_preopen.yml" in p8
     assert (ROOT / ".github" / "workflows" / "fut_preopen.yml").exists()
+    p9 = rt.split("### Routine prompt 原文⑨", 1)[1]
+    assert "prompt＝wiki/ops/routines.md 原文⑨" in TEXT and "afterhours_refresh.yml、etf_holdings.yml" in p9
+    p5 = next(s for s in prompts if "ETF 募集週掃——" in s)
+    assert "當月第一個週一" in p5 and "原文⑥" in p5 and p5 in rt        # 策略探勘沒有自己的 Routine，由 ⑤ 排
     for f in (".claude/skills/equity-report/SKILL.md", "scripts/eq_queue.py", "scripts/eq_facts.py", "scripts/check_eq.py"):
         assert f in "\n".join(prompts) and (ROOT / f).exists(), f"⑦ 引用的 {f} 不見了"
     need = {
