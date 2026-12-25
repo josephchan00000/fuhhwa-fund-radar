@@ -32,6 +32,13 @@
    ＋ Routine 自驗 50~60 分後「失敗才推播」（使用者 2026-08-03 選）。交易日看**證交所官方休市表** `arm/twholidays`（2026-10-13 起，之前讀行事曆市況段，
    見 [行事曆](../main/calendar.md)「資料可信度盤查」）；官方表未涵蓋時退回市況段，**市況寫了日期就只認今天那一天**。
 
+### 準時鐘（2026-12-25 寫好、等使用者同意試跑）
+
+使用者 2026-12-25：「GitHub 自己的排程不花你的額度 這怎麼解決」「因為會延遲很久」。`.github/workflows/clock.yml`＋`scripts/ontime.py`：每 30 分鐘接力一棒，時間到就用指令觸發該跑的 workflow，再叫下一棒。
+等待用 GitHub 環境 `clock` 的等待計時器（Settings → Environments，30 分；容器的 proxy 擋這個 API，要使用者自己設一次），官方文件：公開 repo 可用、等待不計費。
+計時器沒設好時這一棒會停下來（不然會無限連跑）；接力斷了由它自己的 cron 重新開始。
+試跑時和 Routine 並行（重複觸發由 `--guard` 與 concurrency 擋），三個交易日都準時才停掉 05:08、07:52、21:47 三個 Routine；15:33 的補簡介改由 06:35 那班推完新聞後做。
+
 `afterhours_refresh.yml`（2026-07-31 建）：抓取（失敗沿用既有落檔）→ 看門狗寫警示 → check_numbers → 重建 → commit → Deploy Hook → 完整性斷言；
 **data/ 無任何變更（休市日）就早退**、不空 commit、不碰 `reports/**`。
 
