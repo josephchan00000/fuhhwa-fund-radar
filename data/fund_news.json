@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/25 12:23",
+  "as_of": "2026/12/25 15:47",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -37,7 +37,15 @@
       "short_names": [
         "00998A"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "502億ETF除息最新戰報！00918、00998A暫陷貼息「誰賺股息又賺價差？」科技型1日秒填、主動式多賺1.45元 - 基金",
+          "url": "https://wantrich.chinatimes.com/news/20261220900050-420401",
+          "source": "旺得富理財網",
+          "date": "2026-12-20 10:43",
+          "datetime": "2026-12-20T10:43:00+08:00"
+        }
+      ]
     },
     {
       "base": "主動復華金融債息",
@@ -398,7 +406,7 @@
       "board": "總經觀點",
       "title": "破解「美股跌10％再買」的人性迷思，獲利竟差5倍",
       "url": "https://fundhot.com/forum/%E7%B8%BD%E7%B6%93%E8%A7%80%E9%BB%9E/%E7%A0%B4%E8%A7%A3%E3%80%8C%E7%BE%8E%E8%82%A1%E8%B7%8C10%EF%BC%85%E5%86%8D%E8%B2%B7%E3%80%8D%E7%9A%84%E4%BA%BA%E6%80%A7%E8%BF%B7%E6%80%9D%EF%BC%8C%E7%8D%B2%E5%88%A9%E7%AB%9F%E5%B7%AE5%E5%80%8D/14137",
-      "date": "2026-12-24"
+      "first_seen": "2026-12-25"
     },
     {
       "platform": "fundhot",
@@ -465,7 +473,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6596
+      "views": 6603
     },
     {
       "platform": "youtube",
@@ -473,7 +481,7 @@
       "channel": "米果講財經",
       "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
       "date": "2026-12-22",
-      "views": 4670
+      "views": 4983
     },
     {
       "platform": "youtube",
@@ -481,7 +489,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/sR0EZoPxXQY",
       "date": "2026-12-23",
-      "views": 2518,
+      "views": 2564,
       "short": true
     },
     {
@@ -490,7 +498,7 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=qk4ev7_3kuk",
       "date": "2026-12-24",
-      "views": 165540,
+      "views": 181067,
       "peer": true,
       "cat": "市值型"
     },
@@ -500,7 +508,7 @@
       "channel": "G MONEY",
       "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
       "date": "2026-12-22",
-      "views": 163640,
+      "views": 163994,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -510,7 +518,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=e3guLaHDM2c",
       "date": "2026-12-21",
-      "views": 132359,
+      "views": 133580,
       "peer": true,
       "cat": "高股息"
     },
@@ -520,7 +528,7 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=GMKCqbU61FM",
       "date": "2026-12-21",
-      "views": 115761,
+      "views": 115789,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -530,7 +538,7 @@
       "channel": "郭哲榮分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=WSuBcMaLrSk",
       "date": "2026-12-22",
-      "views": 108652,
+      "views": 108698,
       "peer": true,
       "cat": "主動式"
     },
@@ -540,7 +548,7 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 93118,
+      "views": 97498,
       "peer": true,
       "cat": "高股息"
     },
@@ -550,10 +558,20 @@
       "channel": "安聯投信 Allianz Global Investors Taiwan",
       "url": "https://www.youtube.com/shorts/ruN8zAcG5u0",
       "date": "2026-12-22",
-      "views": 84384,
+      "views": 84385,
       "peer": true,
       "short": true,
       "cat": "主動式"
+    },
+    {
+      "platform": "youtube",
+      "title": "台股補漲! 但美三大禁令參院過關 將成台積電/老AI伺服器利空!? 廣達/緯創/鴻海/技嘉/仁寶/華碩/群聯/0050 張貽程分析師 主持人 葉蕙菱 有字幕 2026.12.21",
+      "channel": "張貽程分析師-摩爾證券投顧-外資超錢線",
+      "url": "https://www.youtube.com/watch?v=oce0zdWJKCQ",
+      "date": "2026-12-21",
+      "views": 81667,
+      "peer": true,
+      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -561,7 +579,7 @@
       "channel": "非凡 股市現場",
       "url": "https://www.youtube.com/watch?v=ugQ3IlQQfaE",
       "date": "2026-12-23",
-      "views": 66886,
+      "views": 66997,
       "peer": true,
       "cat": "基金"
     },
@@ -571,25 +589,15 @@
       "channel": "USTV 非凡電視",
       "url": "https://www.youtube.com/watch?v=p2GhOsoGyB4",
       "date": "2026-12-20",
-      "views": 52930,
+      "views": 52944,
       "peer": true,
       "cat": "綜合"
-    },
-    {
-      "platform": "youtube",
-      "title": "0050 會跌八成嗎？台股 1990 年真的跌過：如果這兩年是泡沫，高點要幾年才回得去",
-      "channel": "長線派 THE LONG GAME",
-      "url": "https://www.youtube.com/watch?v=oqU-QjH7Ndg",
-      "date": "2026-12-21",
-      "views": 36029,
-      "peer": true,
-      "cat": "市值型"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00983T（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00998A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
     "社群聲量最高：破解「美股跌10％再買」的人性迷思，獲利竟差5倍（0 推）",
-    "YouTube 熱片：最笨的買法，反而贏了！792 萬變 4,000 多萬｜0050（晨星 DayStar Brilliant・165,540 次觀看）"
+    "YouTube 熱片：最笨的買法，反而贏了！792 萬變 4,000 多萬｜0050（晨星 DayStar Brilliant・181,067 次觀看）"
   ]
 }
