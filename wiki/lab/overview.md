@@ -18,7 +18,7 @@
   ta（技術指標）／analyze（逐檔彙整＋訊號）／backtest（成績單）／page（獨立頁）。
 - **建頁**掛在 `scripts/gen_fund_dashboard.py` 尾端（fail-open），凡重建主頁的地方（含 push 重試迴圈）都一起重建。
   三支 workflow 的 `git add` 都有 `data/lab dashboard/x9.html`；下面三行各自分開（缺檔時 git 整行放棄，不可連累分片；tests 守）：走勢序列十六份 `dashboard/x9s-*.json`、
-  美股個股卡資料十六份 `dashboard/x9uc-*.json`、`git add -A` 舊的整份 `x9uc.json` 與 `x9s.json`（建頁時刪掉，這行把刪除帶進 commit）。
+  美股個股卡資料十六份 `dashboard/x9uc-*.json`、`git add -A` 舊的整份 `x9uc.json` 與 `x9s.json`（建頁時刪掉，這行把刪除帶進 commit）、研究紀錄才用的資料 `dashboard/x9d.json`。
 - **三支都要裝 numpy**（策略判定、景氣頁、訊號總覽要它；`tests/test_lab.py::test_workflows_that_build_pages_install_numpy` 守）。
 
 ## 不能改的規則

@@ -2,7 +2,7 @@
 
 > 選股頁（2026-11-12 起不在頂欄、放在盤前・選擇權頁的「個股」分頁）：台股、美股同一個骨架（成績單、這週要做的事、進場行事曆、同一個模板的策略卡）；買不買只看那條策略自己的規則；2026-10-28 起取代配置頁。
 > 原始資料：CLAUDE.md「選股頁」段；`docs/lab_pick_page_plan.md`、`docs/lab_pick_arch_plan.md`（推薦架構）；`arm/lab/pickpage.py`、`pickcal.py`
-> 最後更新：2026-11-21
+> 最後更新：2026-12-25
 > 正本就是這一頁（2026-10-29 CLAUDE.md 瘦身時搬來；瘦身前全文 `git show d6ed51029:CLAUDE.md`）。
 
 ## 現在怎麼運作
@@ -12,6 +12,9 @@
 - 美股最下面「基金與 ETF 拿著的美股」（`#pk-us-h`，`uscardpage.ucHeld`；2026-12-24）：公司、收盤、最近一季營收與獲利年增、幾檔拿著，先列 12 家；點公司開卡片。只是持股資料、不是要買的名單。查公司打美股代號或名稱也找得到，財報分頁的公司名連到同一張卡。
 - 主要／其他：`pickpage.tw_keys`＝新飆股＋advice tier good（依推薦順序）；tier ref＝其他；○／—、高股息不列。策略身分色 `--cfc1..4`，其他灰色。
 - **個股卡台美同一組頁籤**（2026-11-11，`docs/lab_stock_page_plan.md` 第 8 節）：策略 → 重點 → 走勢 → 為什麼選它 → 成長 → 獲利 → 估值 → 同產業 → 籌碼 → 分析師 → 公司；台股多「ETF 持有」「訊號」（籌碼後面）。
+- **選股頁只放自己要用的資料**（2026-12-25，`docs/lab_pick_light_plan.md`；壓縮後 612 → 335 KB）：只有研究紀錄身分用的（逐筆交易、評級、交易計畫、全部策略、總經策略、後台…，清單＝`page.LATE`）
+  另存 `x9d.json`，第一次打開那幾頁才抓（JS `loadLate`，原地合併回 `D`）；哪些 ETF 持有（原本 `rows[].hd`）放進走勢那十六份的 `hd`（JS `hdOf`）。
+  選股頁或個股卡要用到 `LATE` 裡的欄位時，先從那張表拿掉（`tests/test_lab.py::test_pick_side_never_reads_late_data` 會擋）；新增大塊、只有研究紀錄用的資料就加進去。
 - **個股卡點了才下載**（2026-11-11，同一份第 12 節）：台股走勢序列分十六份 `x9s-{0..f}.json`、只抓那一檔所在的那一份；美股個股卡資料同一個分法 `x9uc-{0..f}.json`（2026-12-24 起；頁面只留順序 `UCD.o`、日期、版本、持有的那張表 `UCD.h`；`page.uc_split`、`uscardpage.ucLoad`；怎麼算見 [美股個股卡](us-card.md)）。
   台股 `page.renderStock` 與公司卡 `copage.renderCo` 共用 `copage.coParts`（回傳各段）＋`page.whySec`（為什麼選它＋飆股體質檢查）；美股 `uscardpage.ucRender`。名字與順序由 `tests/test_cardtabs.py` 守。
   新飆股的「買進時／現在」：`sxlive.hold_cmp`（那週符合的那條規則，每個條件用 `superx.cond_head`／`cond_cell` 拆成要多少｜買進時｜現在）→ `pickpage.boom_pos` 的 `m` → `page.cmpTbl`。

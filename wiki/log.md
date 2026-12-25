@@ -114,3 +114,4 @@
 - 市場頁研究用到 12/24 的資料重跑換上（使用者回「好」；13 個研究檔）：五個市場的溫度計結論都沒變，列出來的訊號換幾條、台股 C10 開始算分、那斯達克 100 的 S10 不算分（`docs/lab_earnings_plan.md` 第 15.1 節）；改了[訊號](lab/signals.md)、[台股景氣頁](lab/heat-tw.md)、[美股景氣頁](lab/heat-us.md)。
 - 個股報告暫停時按鈕改寫「目前暫停」（`eqqueue.PAUSED`；[個股報告](lab/equity-report.md)）。
 - 寫新聞改派 `news-writer` 子代理（不載入 CLAUDE.md；開場 10.4 萬 → 1.2 萬 token，同題重寫比過品質相當）；CLAUDE.md 一個字沒動。比對時發現早上總經報 VIX「10/13 以來最低」寫錯（應為 9/22）→ 改正，提示包改成自己算（[新聞規則](ops/news-rules.md)）。
+- 選股頁變輕（使用者回「好」）：研究紀錄才用的資料另存 `x9d.json`、ETF 持有名單併進走勢十六份，壓縮後 612 → 335 KB；新舊兩版 698 個畫面逐一比對完全一樣（`docs/lab_pick_light_plan.md`、[選股頁](lab/pick-page.md)）。
