@@ -2296,10 +2296,9 @@ $$('.applk .glk').forEach(a=>a.onclick=e=>{e.preventDefault();openGl();});     /
   if(at&&/^cf-(tw|us)/.test(at)&&(v==='tw'||v==='us'||!v)){S.pmk=at.slice(3,5);v='plan';}   /* 原本配置頁的段落（#cf-…）在研究紀錄・交易計畫 */
   if(!VIEWS[v])v=/^#((s|co)=|q$)/.test(location.hash)?'stk':/^#us=/.test(location.hash)?'us':'tw';   /* #q＝查公司（別頁頂欄的「查公司」連過來）；#us＝美股個股卡 */
   if(x&&TABG[v]==='mac'){                    /* 舊網址的 &x=策略：要看總經策略的資料才知道在哪一頁 */
-    const mx=()=>{const M=MCM[S.mmk]||{},on=(M.cards||[]).some(c=>c.k===x);go(on?'mac':'macst',(on?'m-':'ms-')+x);};
+    const mx=()=>{const M=MCM[S.mmk]||{};if((M.cards||[]).some(c=>c.k===x)){v='mac';at='m-'+x;}else{v='macst';at='ms-'+x;}go(v,at);};
     if(LTS==='ok')mx();else{go(v);loadLate().then(mx,()=>{});}}
-  else go(v,at);
-  if(gl)openGl();}
+  else go(v,at);if(gl)openGl();}
 /* 2026-11-11 起不再預先抓整份走勢序列（原本電腦開頁 1.5 秒後就下載 1.7 MB）：分成十六份，開哪一檔才抓那一份 */
 {const m=location.hash.match(/^#s=(.+)$/);if(m)renderStock(decodeURIComponent(m[1]));}
 {const m=location.hash.match(/^#us=(.+)$/);if(m)ucRender(decodeURIComponent(m[1]));}
