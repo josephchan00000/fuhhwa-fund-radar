@@ -113,3 +113,4 @@
 - 使用者問「GitHub 自己的排程不花你的額度 這怎麼解決」「因為會延遲很久」→ 準時鐘（`clock.yml`＋`scripts/ontime.py`）併進 main、開始試跑（[時點地圖](ops/schedule.md)「準時鐘」）。
 - 市場頁研究用到 12/24 的資料重跑換上（使用者回「好」；13 個研究檔）：五個市場的溫度計結論都沒變，列出來的訊號換幾條、台股 C10 開始算分、那斯達克 100 的 S10 不算分（`docs/lab_earnings_plan.md` 第 15.1 節）；改了[訊號](lab/signals.md)、[台股景氣頁](lab/heat-tw.md)、[美股景氣頁](lab/heat-us.md)。
 - 個股報告暫停時按鈕改寫「目前暫停」（`eqqueue.PAUSED`；[個股報告](lab/equity-report.md)）。
+- 寫新聞改派 `news-writer` 子代理（不載入 CLAUDE.md；開場 10.4 萬 → 1.2 萬 token，同題重寫比過品質相當）；CLAUDE.md 一個字沒動。比對時發現早上總經報 VIX「10/13 以來最低」寫錯（應為 9/22）→ 改正，提示包改成自己算（[新聞規則](ops/news-rules.md)）。
