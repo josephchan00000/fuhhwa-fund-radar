@@ -452,13 +452,13 @@
 
 ## 指令：「策略探勘週報」（2026-10-24 建立；IA v5 第 5 段，docs/lab_ia_v5_plan.md 第 6、24 節）
 
-每週一台北 09:47 Routine 火進綁定會話執行；使用者手動打「策略探勘週報」也照跑。框架規格 `arm/lab/candspec.py`（VER 2），
+**每月第一個週一**台北 09:47 執行（2026-12-25 起；之前每週。沒有自己的 Routine，由週一 08:05 那班排）；使用者手動打「策略探勘週報」也照跑。框架規格 `arm/lab/candspec.py`（VER 2），
 程式 `arm/lab/candrun.py`、`scripts/run_cands.py`，合併通道 `.github/workflows/strategy_cands.yml`。**全程不跑資料抓取腳本、不動 reports/**：
 
 1. 先把 origin/main 合併進本會話分支（候選的程式與檢查要最新的）。讀 `config/strategy_candidates.json` 與
    `config/strategy_board.json` 的 `cand`：還沒決定的已有 10 條 → 不找，推播提醒使用者回「試用／納入／不納入」。
 2. **找**（WebSearch）：來源限學術（SSRN、arXiv q-fin、期刊）、大型資產管理公司與知名量化部落格（AQR、Alpha Architect、
-   Quantpedia、Research Affiliates…）、台灣投信券商研究報告。每週**最多 2 條**，四個條件都要：規則寫得清楚（參數有數字、
+   Quantpedia、Research Affiliates…）、台灣投信券商研究報告。每次**最多 2 條**，四個條件都要：規則寫得清楚（參數有數字、
    能直接寫成程式）、有公開成績、**現有資料做得到**（指數收盤、VIX、漲跌家數、融資維持率；台股長歷史價量、月營收、季財報、EPS；
    美股資料分支的價量與 SEC 財報）、和已有的候選與頁面上的策略不重複。找不到就不湊、安靜結束。
 3. **先寫規格再算**：規格一筆（`config/strategy_candidates.json` 的 `items`；欄位照 candspec：id 接續編號、found＝今天、name、
@@ -503,34 +503,32 @@
 路徑規則 `.claude/rules/*.md`＝讀到某些檔時自動載入的提醒（開頭 `paths:` 列檔案樣式，內容＝該先讀哪一頁＋幾條不能改的規則）；
 頁改名或拆頁時要一起改規則（體檢會擋）。
 
-## 指令：「排程搬家」（2026-07-24 建立，個數歷史見 wiki/ops/routines.md；2026-11-20 起**九個 Routine 一起搬**）
+## 指令：「排程搬家」（2026-07-24 建立，個數歷史見 wiki/ops/routines.md；2026-12-25 起**七個 Routine 一起搬**）
 
-使用者在**任何**對話窗打**「排程搬家」**（或「搬排程」）＝把**全部九個** Routine（每日：06:35 全部更新、07:52 盤前重估、
-15:33 盤後籌碼、18:58 晚間 NAV·PCF、週二～五 05:08 美股收盤序列、20:47 個股報告、21:47 晚間融資刷新；每週：週一 08:05 ETF 募集週掃、週一 09:47 策略探勘週報；週末不跑）改綁到**當前**
-對話窗。**不要詢問、不要查證其他東西、不改任何檔案、不 commit**——固定「list → 建九個 → 刪舊的」收工（最省 token）：
+使用者在**任何**對話窗打**「排程搬家」**（或「搬排程」）＝把**全部七個** Routine（每日：06:35 全部更新、07:52 盤前重估、
+15:33 盤後籌碼、週二～五 05:08 美股收盤序列、20:47 個股報告、21:47 晚間更新；每週：週一 08:05 ETF 募集週掃，每月第一個週一由它排 09:47 策略探勘；週末不跑）改綁到**當前**
+對話窗。**不要詢問、不要查證其他東西、不改任何檔案、不 commit**——固定「list → 建七個 → 刪舊的」收工（最省 token）：
 
 1. `list_triggers`（先用預設 limit；找不到再用 cursor 翻頁）→ 找**名稱以「復華基金雷達」開頭且
-   `enabled:true`** 的 Routine（正常應有 9 個；**2026-11-04 起 ⑦ 個股報告暫停＝8 個**；歷史上只有 1／3／4／5／6／7／8 個＝尚未擴編，照樣往下走）。
+   `enabled:true`** 的 Routine（正常應有 7 個；**2026-11-04 起 ⑦ 個股報告暫停＝6 個**；多出 18:58 或 09:47 那兩個＝還沒合併的舊版，刪掉、不重建）。
    全部的 `persistent_session_id` 都已是本會話 → 回一句「排程已綁本視窗」結束。
    · **⚠ 輸出會超過工具上限**（2026-08-07 實測 70KB／一行）：帳號裡累積數十個 `send_later` 一次性
      trigger，`list_triggers` 回應會被截斷並存成檔案。**別開子代理讀全文**——直接
      `python3 -c` 讀那支檔 `json.loads` 後只印 `id｜name｜cron_expression｜enabled｜persistent_session_id`
      一行一個，秒級收斂。要看某支的 prompt 原文則印
      `job_config.ccr.events[*].data.message.content`（**頂層沒有 `prompt` 欄位**，只有這裡有）。
-2. `create_trigger` ×9（預設自綁本會話，**不帶** `persistent_session_id`／`create_new_session_on_fire`；
+2. `create_trigger` ×7（預設自綁本會話，**不帶** `persistent_session_id`／`create_new_session_on_fire`；
    prompt 用下方各自的原文照抄、一字不改）：
    - `復華基金雷達 每日全部更新(台北週一～五 06:35・07:03 前完成)`｜cron `35 22 * * 0-4`
    - `復華基金雷達 盤後籌碼即時更新(台北 15:33)`｜cron `33 7 * * 1-5`
-   - `復華基金雷達 晚間NAV·PCF即時更新(台北 18:58)`｜cron `58 10 * * 1-5`
    - `復華基金雷達 美股收盤序列更新(台北週二～五 05:08)`｜cron `8 21 * * 1-4`
    - `復華基金雷達 ETF募集週掃(台北週一 08:05)`｜cron `5 0 * * 1`
    - `復華基金雷達 個股報告(台北每天 20:47)`｜cron `47 12 * * *`（**2026-11-04 起暫停**：使用者「先暫停，我不想吃太多 token」→ 搬家時**不建**這一個；使用者說恢復才照原文⑦建）
-   - `復華基金雷達 策略探勘週報(台北週一 09:47)`｜cron `47 1 * * 1`
    - `復華基金雷達 盤前重估觸發(台北 07:52)`｜cron `52 23 * * 0-4`（prompt＝wiki/ops/routines.md 原文⑧）
-   - `復華基金雷達 晚間融資刷新(台北 21:47)`｜cron `47 13 * * 1-5`（prompt＝wiki/ops/routines.md 原文⑨）
+   - `復華基金雷達 晚間更新(台北 21:47)`｜cron `47 13 * * 1-5`（prompt＝wiki/ops/routines.md 原文⑨；2026-12-25 起併入原本 18:58 那班）
 3. `delete_trigger` 逐一刪掉步驟 1 找到的舊 Routine（機制備忘：`update_trigger` 改不了綁定會話、跨會話
    update 也被組織政策擋，但**跨會話 delete 可行**——2026-07-24 實證；所以搬家＝建新＋刪舊，不是改舊）。
-4. 一句話回報：九個新 trigger id＋各自下次觸發時間。create_trigger 若警告「no MCP connectors」**可忽略**
+4. 一句話回報：七個（暫停 ⑦ 時六個）新 trigger id＋各自下次觸發時間。create_trigger 若警告「no MCP connectors」**可忽略**
    （SOP 第 7 步走 push 自動觸發、驗證用 git，不依賴 MCP）。
    · **步驟 1 若查到「本檔沒記載」的復華 Routine**（2026-08-07 就是這樣發現 05:08 那支）：照樣搬，
      prompt 從舊 trigger 的 `job_config` 原文照抄，並在回報時提一句「本檔要補記」。
@@ -554,9 +552,7 @@ Routine prompt 原文②——盤後籌碼即時更新（15:33）：
 
 > （排程自動觸發）盤後籌碼即時更新——GitHub cron 實測遲 1~3 小時，本 Routine 負責準時；全程只做三件事、不跑任何資料抓取腳本、不動 reports/**：① 用 mcp__github__actions_run_trigger（method=run_workflow、workflow_id=afterhours_refresh.yml、ref=main）觸發盤後刷新，成功觸發即收工、不等它跑完；MCP 不可用時備援＝在本會話指定分支寫 .ping/afterhours（內容任意）後 git add -f、commit、push——該路徑 push 會自動觸發同一 workflow。② 前十大簡介缺口順手補（使用者 2026-08-12：不佔早上、掛在本班——本班最輕且在晨間持股抓取之後）：git fetch origin main 讀 data/holdings_intro_gap.json，count=0 → 跳過；count>0 → 依 CLAUDE.md 步驟 9⑤ 極簡迴路：每檔 1 次 WebSearch 查證（公司本業／代號／國別）→ 補 config/holding_profiles.json（{原字串:{intro,ticker,country,verified}}，intro 純事實、避開禁用詞）→ python3 -m pytest -q tests/test_holdings_intro.py → commit「chore: 補持股簡介 N 檔」push 本會話指定分支——push 自動觸發 daily.yml 併檔＋重建上線，不需 PR、不需監看。③ send_later 排 60 分鐘後自驗：git fetch origin main 讀 data/macro_chips.json，若為交易日（以證交所官方休市表為準：python3 -c "from arm import twholidays,clock; print(twholidays.is_closed(clock.today_tw()))" 印 False 才是交易日）而 inst_total 仍缺今日 → 補 dispatch 一次、再 send_later 25 分鐘後檢查，仍缺才 PushNotification 一句話（缺什麼＋afterhours run 日誌看到的原因）；資料已到或休市 → 安靜結束、不推播、不留言（使用者 2026-08-03 指定「失敗才推播」）；若②有補簡介，同回合加驗 origin/main 的 data/holdings_intro_gap.json 已歸 0，仍 >0（分支 workflow 檔太舊、併檔通道沒生效）→ mcp__github__actions_run_trigger dispatch daily.yml（ref=main、news_ref=本會話指定分支）一次即可修復。send_later／create_trigger 若回 MCP error -32003（需審批、無人值守無法核准）：勿跳過自驗、也勿只推播「排程失敗」了事——改用 Bash run_in_background 背景 until 迴圈（每 5 分鐘 git fetch origin main 檢查一次直到自驗時點）等到時點喚醒後照樣自驗與後續處置，機制見 CLAUDE.md「已知環境限制與防呆」-32003 條。
 
-Routine prompt 原文③——晚間 NAV·PCF 即時更新（18:58）：
-
-> （排程自動觸發）晚間數據即時更新（基金 NAV＋主動式 ETF 當日 PCF）——不跑任何資料抓取腳本、不動 reports/**：① mcp__github__actions_run_trigger 連發兩個 dispatch（皆 ref=main）：afterhours_refresh.yml（18 時後場次會加抓基金 NAV）與 etf_holdings.yml；MCP 不可用時備援＝push .ping/afterhours 哨兵（只能觸發前者，後者靠其 17:40 cron 遲到自癒即可）。② send_later 排 45 分鐘後自驗：git fetch origin main，a) data/funds/_index.json 最新 nav_date ≥ 上一交易日、b) data/etf_holdings.json 本家主動式（00991A）揭露日已推進（休市日無新 PCF 屬正常、勿誤報）；異常 → 補 dispatch 一次、25 分鐘後仍異常才 PushNotification 一句話。③ 自驗回合結束前再 send_later 一個台北 23:20 的夜檢：讀 origin/main 的 data/macro_chips.json 與 data/afterhours_alert.json，交易日而 margin_bal 缺今日或 alert missing 非空 → PushNotification 一句話（22:05 cron 整班消失時這是唯一的主動警報）；正常 → 安靜結束。皆「失敗才推播、成功安靜」。send_later／create_trigger 若回 MCP error -32003（需審批、無人值守無法核准）：勿跳過自驗、也勿只推播「排程失敗」了事——改用 Bash run_in_background 背景 until 迴圈（每 5 分鐘 git fetch origin main 檢查一次直到自驗時點）等到時點喚醒後照樣自驗與後續處置，機制見 CLAUDE.md「已知環境限制與防呆」-32003 條。
+Routine prompt 原文③——（2026-12-25 併入原文⑨：基金淨值、ETF 當日持股和融資融券改在 21:47 一次做完）
 
 Routine prompt 原文④——美股收盤序列更新（05:08，2026-08-05 建立、2026-08-07 補記本檔）：
 
@@ -564,9 +560,9 @@ Routine prompt 原文④——美股收盤序列更新（05:08，2026-08-05 建�
 
 Routine prompt 原文⑤——ETF 募集週掃（週一 08:05，2026-08-10 建立）：
 
-> （排程自動觸發）ETF 募集週掃——找到新 ETF 募集資訊、主動更新「即將登場」（使用者 2026-08-10 指示：主動更新、一週一次）。依 repo CLAUDE.md「指令：ETF 募集週掃」SOP 執行：全程不跑資料抓取腳本、不動 reports/**、只改 data/etf_upcoming.json。① git fetch origin main 讀 origin/main 的 data/etf_upcoming_gap.json（CI 自動發現的漏網檔）與 data/etf_upcoming.json 現況，pytest tests/test_etfwatch.py 看 stale guard 有無紅；② WebSearch 盤點（鉅亨 IPO 頁 fund.cnyes.com/IPO/index.htm＋MoneyDJ 新基金頁＋工商時報／經濟日報「投信新基金」稿，容器擋原頁就用搜尋摘要），逐檔兩來源核對：新核准檔補登（時程未定 raise_hint＋asof、未派碼 code:null）、hint 檔補正式日期、募集期間／掛牌日／配息頻率異動修正、掛牌逾期條目清理；海外被動指數檔 track:false；本家復華新檔最優先、絕不可漏；③ 更新頂層 as_of＝今日 → pytest 全綠 → commit「chore: ETF 募集週掃 {日期}」push 本會話指定分支（push 動到該檔自動觸發 daily.yml 併入 main 重建上線，不需人工 merge）；③-b 依 CLAUDE.md 週掃步驟 2.5 維護 config/index_reviews.json（被動指數審核時程與官方結果：只改查得到官方公告的日期與名單、不猜，as_of＝今日，pytest tests/test_lab.py 須綠，與 etf_upcoming 同一個 commit push）；④ 有異動 → PushNotification 一句話列出異動檔；無異動 → 安靜結束不推播；失敗 → 推播卡在哪一步。
+> （排程自動觸發）ETF 募集週掃——找到新 ETF 募集資訊、主動更新「即將登場」（使用者 2026-08-10 指示：主動更新、一週一次）。依 repo CLAUDE.md「指令：ETF 募集週掃」SOP 執行：全程不跑資料抓取腳本、不動 reports/**、只改 data/etf_upcoming.json。① git fetch origin main 讀 origin/main 的 data/etf_upcoming_gap.json（CI 自動發現的漏網檔）與 data/etf_upcoming.json 現況，pytest tests/test_etfwatch.py 看 stale guard 有無紅；② WebSearch 盤點（鉅亨 IPO 頁 fund.cnyes.com/IPO/index.htm＋MoneyDJ 新基金頁＋工商時報／經濟日報「投信新基金」稿，容器擋原頁就用搜尋摘要），逐檔兩來源核對：新核准檔補登（時程未定 raise_hint＋asof、未派碼 code:null）、hint 檔補正式日期、募集期間／掛牌日／配息頻率異動修正、掛牌逾期條目清理；海外被動指數檔 track:false；本家復華新檔最優先、絕不可漏；③ 更新頂層 as_of＝今日 → pytest 全綠 → commit「chore: ETF 募集週掃 {日期}」push 本會話指定分支（push 動到該檔自動觸發 daily.yml 併入 main 重建上線，不需人工 merge）；③-b 依 CLAUDE.md 週掃步驟 2.5 維護 config/index_reviews.json（被動指數審核時程與官方結果：只改查得到官方公告的日期與名單、不猜，as_of＝今日，pytest tests/test_lab.py 須綠，與 etf_upcoming 同一個 commit push）；④ 有異動 → PushNotification 一句話列出異動檔；無異動 → 安靜結束不推播；失敗 → 推播卡在哪一步；⑤ 今天是當月第一個週一（台北日期 1～7 日）→ 收尾前 send_later 排到今天台北 09:47，訊息寫「策略探勘（每月一次）：照 repo CLAUDE.md 的 Routine prompt 原文⑥執行」；不是第一個週一就不排、也不提。
 
-Routine prompt 原文⑥——策略探勘週報（週一 09:47）：
+Routine prompt 原文⑥——策略探勘（每月第一個週一 09:47，由原文⑤那班用 send_later 排；2026-12-25 前是每週一的 Routine）：
 
 > （排程自動觸發）策略探勘週報——依 repo CLAUDE.md「指令：策略探勘週報」SOP 執行；全程不跑資料抓取腳本、不動 reports/**。① git fetch origin main 後把 origin/main 合併進本會話指定分支（候選的程式與檢查要是最新的）；讀 config/strategy_candidates.json 與 config/strategy_board.json 的 cand：還沒決定的已有 10 條 → 不找，PushNotification 一句「策略候選已有 N 條還沒決定，請回試用／納入／不納入」後結束。② WebSearch 找新策略：來源限學術（SSRN、arXiv q-fin、期刊）、AQR／Alpha Architect／Quantpedia／Research Affiliates 等量化研究、台灣投信券商研究報告；挑最多 2 條「規則寫得清楚、有公開成績、現有資料做得出來」、和已有的候選與頁面上的策略不重複的；找不到就安靜結束、不推播。③ 每條寫規格一筆（config/strategy_candidates.json 的 items；欄位照 arm/lab/candspec.py：id 接續編號、found＝今天、name、mk、engine、kind、how 一句白話規則、src 至少一條 https 原文連結、why、p、grid、各型態要的 H／b／pick／ex、sha）＋程式一支 arm/lab/cands/{編號}.py（照 arm/lab/cands/__init__.py 的範本；參數從 p 讀、只用那一天收盤以前的資料、台股財報與月營收一律經過 cands.Fin）；sha 用 python3 -c "from arm.lab import candrun as R; print(R.sha_file(R.PROG/'c00X.py'))" 填；資料不夠的只寫規格、need＝「需要資料：…」、不寫程式。④ TZ=Asia/Taipei python3 scripts/run_cands.py --check 與 python3 -m pytest -q tests/test_cands.py tests/test_candspec.py 全綠 → git add config/strategy_candidates.json arm/lab/cands → commit「chore: 策略候選 {編號} {名稱}」→ push 本會話指定分支（push 自動觸發 strategy_cands.yml：用 main 的檢查、回測、乾淨算完才併進 main、重建頁面）。⑤ 等結果：Bash run_in_background 的 until 迴圈（每 2 分鐘 git fetch origin main，最多 45 分鐘）等 origin/main 的 data/lab/cands_research.json 出現這幾個編號：出現＝安靜結束（星期一 06:35 推播會帶「策略候選」一行）；45 分鐘沒出現＝讀 strategy_cands.yml 那一輪的日誌（mcp__github__actions_list／get_job_logs）：程式出錯或用到未來的資料就修程式（還沒進 main 的候選可以改；修的是程式錯誤，不是看了成績調參數）、重填 sha、再推一次；第二次還是不行 → PushNotification 一句卡在哪裡。⑥ 不論①～⑤結果，最後照策略探勘步驟 6 做盤前估計檢討（沒贏現行不推播）。
 
