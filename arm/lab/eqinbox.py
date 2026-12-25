@@ -158,7 +158,8 @@ def reconcile(issues: list[dict], state: dict | None, today: str, now: str, root
     for i, x in enumerate(items, 1):
         if x["issue"] not in prev:
             acts.append(("comment", x["issue"], f"收到，{x['name']}（{x['code']}）已排進個股報告佇列，現在第 {i} 位。"
-                                                 "排程照順序做，做好會在這張單回報告連結並關單。"))
+                                                 + ("個股報告目前暫停，恢復後照順序做，做好會在這張單回報告連結並關單。" if Q.PAUSED
+                                                    else "排程照順序做，做好會在這張單回報告連結並關單。")))
     done.sort(key=lambda x: (x["made"], x["issue"]))
     return {"as_of": now, "items": items, "done": done}, acts
 

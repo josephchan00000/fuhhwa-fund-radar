@@ -17,6 +17,8 @@ SRC = ROOT / "reports" / "eq"
 EQ_RUN_MAX = 3                                     # 每天晚上一班最多幾家
 AHEAD = 2                                          # 接下來幾個交易日要買的
 FRESH_DAYS = 90
+# 每天晚上那班暫停的起始日（使用者 2026-11-04「先暫停，我不想吃太多 token」）；恢復＝改成 None（頁面的按鈕、收件匣的回覆、申請單的說明都看它）
+PAUSED: str | None = "2026-11-04"
 
 
 def _read(p: Path, default=None):

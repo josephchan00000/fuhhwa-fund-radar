@@ -102,13 +102,14 @@ def test_queue_file_is_not_git_ignored():
     assert r.returncode == 1                                                   # 1＝沒有被忽略
 
 
-def test_page_marks_card_url_and_requests_block(tmp_path):
+def test_page_marks_card_url_and_requests_block(tmp_path, monkeypatch):
     """第二段：選股頁「這週要做的事」的小標記、個股卡的申請網址（JS 與 Python 同一個格式）、研究紀錄頁「申請中」。"""
     import shutil
     import subprocess
     from arm.lab import eqsite
     from arm.lab import page as lab_page
     from arm.lab import pickpage as PP
+    monkeypatch.setattr(I.Q, "PAUSED", None)                                           # 照沒有暫停的樣子測；暫停在下一支
     eq = {"rep": {"tw:4958": ["2026-10-30", "減碼"]}, "req": {"tw:6669": [12, "2026-10-30"]}}
     assert PP.eq_mark("4958", "臻鼎-KY", eq) == '<a class="pkeq" href="rp/tw-4958.html">報告</a>'
     assert PP.eq_mark("6669", "緯穎", eq) == '<span class="pkeq">已申請</span>'
@@ -137,3 +138,20 @@ def test_page_marks_card_url_and_requests_block(tmp_path):
     assert "申請中" in b and b.index("緯穎") < b.index("Paycom") and "2026-10-31 申請" in b
     assert eqsite.requests_block(tmp_path / "none.json") == ""
 
+
+def test_paused_reports_do_not_offer_the_button(tmp_path, monkeypatch):
+    """每天晚上那班暫停時（eqqueue.PAUSED）：不放「要報告」按鈕、申請中與回覆都寫目前暫停；申請單的說明跟著同一個開關。"""
+    from arm.lab import eqsite
+    from arm.lab import page as lab_page
+    from arm.lab import pickpage as PP
+    eq = {"rep": {"tw:4958": ["2026-10-30", "減碼"]}, "req": {"tw:6669": [12, "2026-10-30"]}}
+    form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "eq-report.yml").read_text(encoding="utf-8")
+    assert ("目前暫停" in form) == bool(I.Q.PAUSED)                                    # 恢復時申請單的說明要一起改
+    monkeypatch.setattr(I.Q, "PAUSED", "2026-11-04")
+    assert PP.eq_mark("6870", "騰雲", eq) == "" and "報告</a>" in PP.eq_mark("4958", "臻鼎-KY", eq) and "已申請" in PP.eq_mark("6669", "緯穎", eq)
+    f = tmp_path / "eq_requests.json"
+    f.write_text(json.dumps({"items": [{"mk": "tw", "code": "6669", "name": "緯穎", "issue": 12, "at": "2026-10-30", "owner": False}]}), encoding="utf-8")
+    assert "目前暫停" in eqsite.requests_block(f) and "每天晚上" not in eqsite.requests_block(f)
+    J = lab_page._JS
+    fn = J[J.index("function eqRepLine("):J.index("function eqMarkSent(")]
+    assert fn.index("if(D.eqoff)") < fn.index("要個股報告") and 'data["eqoff"]' in (ROOT / "arm" / "lab" / "page.py").read_text(encoding="utf-8")
