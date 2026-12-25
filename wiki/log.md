@@ -111,3 +111,5 @@
 - 使用者問「所有排程都是必要的嗎？」，量過近三週再改（使用者回「好」）：18:58 併進 21:47、策略探勘改每月第一個週一（由週一 08:05 那班排）、`afterhours_refresh.yml` 的 cron 只留 22:05；改了 [排程](ops/routines.md)、[時點地圖](ops/schedule.md)、[策略探勘](ops/strategy-scouting.md)、[募集週掃](ops/etf-weekly-scan.md)、[行事曆](main/calendar.md)。
 - 順手修：22:50 後的「夜間數據尚未上線」橫幅門檻 22:00 → 21:47（那班常在 21:55 產表，會誤報）。
 - 使用者問「GitHub 自己的排程不花你的額度 這怎麼解決」「因為會延遲很久」→ 準時鐘（`clock.yml`＋`scripts/ontime.py`）併進 main、開始試跑（[時點地圖](ops/schedule.md)「準時鐘」）。
+- 市場頁研究用到 12/24 的資料重跑換上（使用者回「好」；13 個研究檔）：五個市場的溫度計結論都沒變，列出來的訊號換幾條、台股 C10 開始算分、那斯達克 100 的 S10 不算分（`docs/lab_earnings_plan.md` 第 15.1 節）；改了[訊號](lab/signals.md)、[台股景氣頁](lab/heat-tw.md)、[美股景氣頁](lab/heat-us.md)。
+- 個股報告暫停時按鈕改寫「目前暫停」（`eqqueue.PAUSED`；[個股報告](lab/equity-report.md)）。
