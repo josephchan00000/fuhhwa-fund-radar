@@ -1778,12 +1778,11 @@ function boFwd(){const S=(VL.today||{}).st||{},GH=VL.gh||{},G=(ADV.grades3||[]).
 function boHist(){const H=VL.hist||[];if(!H.length)return '';
   return sec('bo-hist','事件紀錄','驗證事件紀錄','最近 60 個資料日，新的在上',`<div class=klines>${H.map(([d,ev])=>(ev||[]).map(e=>`<div class=kline><b>${mdw(d)}</b><span><span class=pill>${esc(VTY[e.ty]||e.ty)}</span> ${esc(e.txt)}</span></div>`).join('')).join('')}</div>`);}
 function boSched(){const R=[['06:35','每日全部更新','補官方價量、籌碼缺的日子，月營收、財報彙總、加權報酬指數；重算全部策略、名單與評級；寫當天的驗證紀錄，推播帶當天要做的事'],
-    ['15:40','盤後','當天收盤價量、三大法人：共識加碼候選、持有中報酬、臺灣50 排名更新到當天'],
-    ['17:40、19:10','ETF 持股','主動 ETF 每日持股（真加減碼、新建倉、共識加碼訊號）；擴充 ETF'],
-    ['22:05','晚間','融資融券、借券；補當天缺的資料'],
+    ['15:33','盤後','當天收盤價量、三大法人：共識加碼候選、持有中報酬、臺灣50 排名更新到當天'],
+    ['21:47','晚間','主動 ETF 每日持股（真加減碼、新建倉、共識加碼訊號）、擴充 ETF；融資融券、借券；補當天缺的資料'],
     ['週一 08:05','ETF 週掃','指數審核時程與官方換股名單（臺灣50、高股息）']];
   return sec('bo-sched','更新時程','每日更新時程','台北時間',`<div class=tw><table><thead><tr><th class=l>時間</th><th class=l>班次</th><th class=l>這頁更新什麼</th></tr></thead><tbody>${R.map(r=>`<tr><td class=l>${r[0]}</td><td class=l>${r[1]}</td><td class="l wr2">${r[2]}</td></tr>`).join('')}</tbody></table></div>`+
-    `<div class=note>每一班重建頁面時都會重算策略與評級、重寫當天的驗證紀錄。排程有時會晚 1～3 小時；06:35、15:33、18:58 由排程主動觸發，比較準時。</div>`);}
+    `<div class=note>每一班重建頁面時都會重算策略與評級、重寫當天的驗證紀錄。這幾班都準時觸發；萬一哪一班沒跑成，備援會在半夜到清晨補上。</div>`);}
 /* 策略健檢與改良（docs/lab_selfopt_plan.md）：前瞻對回測的燈號、持有中百分位、依進場條件拆解、改良候選、影子版本 */
 const HL=D.hl||{},OPT=D.opt||{};
 const HLN={v3l:'財報驚喜（大型股）',v7m:'月營收驚喜（中型股）',v7l:'月營收驚喜（大型股）',s3:'臺灣50 提前卡位',s5:'長線：投信動能成長股',s1:'共識加碼・開低進場'};
