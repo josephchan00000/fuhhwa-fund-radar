@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/25 11:07",
+  "as_of": "2026/12/25 12:23",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -465,7 +465,7 @@
       "channel": "存股翊點通",
       "url": "https://www.youtube.com/watch?v=5dZfVMtxHeE",
       "date": "2026-12-19",
-      "views": 6595
+      "views": 6596
     },
     {
       "platform": "youtube",
@@ -473,7 +473,7 @@
       "channel": "米果講財經",
       "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
       "date": "2026-12-22",
-      "views": 4573
+      "views": 4670
     },
     {
       "platform": "youtube",
@@ -481,18 +481,8 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/sR0EZoPxXQY",
       "date": "2026-12-23",
-      "views": 2475,
+      "views": 2518,
       "short": true
-    },
-    {
-      "platform": "youtube",
-      "title": "【台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜游庭皓｜王兆立｜GMoney (CC字幕) ⁨@gmoneytv",
-      "channel": "G MONEY",
-      "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
-      "date": "2026-12-22",
-      "views": 163464,
-      "peer": true,
-      "cat": "市場趨勢"
     },
     {
       "platform": "youtube",
@@ -500,9 +490,19 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=qk4ev7_3kuk",
       "date": "2026-12-24",
-      "views": 161721,
+      "views": 165540,
       "peer": true,
       "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "【台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜游庭皓｜王兆立｜GMoney (CC字幕) ⁨@gmoneytv",
+      "channel": "G MONEY",
+      "url": "https://www.youtube.com/watch?v=b3E6YP9qlXY",
+      "date": "2026-12-22",
+      "views": 163640,
+      "peer": true,
+      "cat": "市場趨勢"
     },
     {
       "platform": "youtube",
@@ -510,7 +510,7 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=e3guLaHDM2c",
       "date": "2026-12-21",
-      "views": 131848,
+      "views": 132359,
       "peer": true,
       "cat": "高股息"
     },
@@ -520,7 +520,7 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=GMKCqbU61FM",
       "date": "2026-12-21",
-      "views": 115753,
+      "views": 115761,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -530,7 +530,7 @@
       "channel": "郭哲榮分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/watch?v=WSuBcMaLrSk",
       "date": "2026-12-22",
-      "views": 108653,
+      "views": 108652,
       "peer": true,
       "cat": "主動式"
     },
@@ -540,7 +540,7 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 91238,
+      "views": 93118,
       "peer": true,
       "cat": "高股息"
     },
@@ -561,7 +561,7 @@
       "channel": "非凡 股市現場",
       "url": "https://www.youtube.com/watch?v=ugQ3IlQQfaE",
       "date": "2026-12-23",
-      "views": 66889,
+      "views": 66886,
       "peer": true,
       "cat": "基金"
     },
@@ -581,7 +581,7 @@
       "channel": "長線派 THE LONG GAME",
       "url": "https://www.youtube.com/watch?v=oqU-QjH7Ndg",
       "date": "2026-12-21",
-      "views": 35678,
+      "views": 36029,
       "peer": true,
       "cat": "市值型"
     }
@@ -590,6 +590,6 @@
     "近 7 天有專屬報導的基金／ETF：00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
     "社群聲量最高：破解「美股跌10％再買」的人性迷思，獲利竟差5倍（0 推）",
-    "YouTube 熱片：【台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜游庭皓｜王兆立｜GMoney (CC字幕) ⁨@gmoneytv（G MONEY・163,464 次觀看）"
+    "YouTube 熱片：最笨的買法，反而贏了！792 萬變 4,000 多萬｜0050（晨星 DayStar Brilliant・165,540 次觀看）"
   ]
 }
