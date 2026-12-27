@@ -113,3 +113,25 @@ def test_backfill_marks_stuck_when_a_round_makes_no_progress(tmp_path, monkeypat
     assert "還剩 14 天" in (tmp_path / "stuck.txt").read_text(encoding="utf-8")
     B.main()                                    # 有進展就不算卡住
     assert not (tmp_path / "stuck.txt").exists()
+
+
+def test_backfill_earn_probe_gives_up_fast_when_site_is_down(tmp_path, monkeypatch):
+    """那斯達克網站連不上（2026-12-17 起）：試 2 天、每天等 30 秒就停；連得上就照常查，試的那一天不會漏。"""
+    monkeypatch.setattr(U, "DIR", tmp_path)
+    monkeypatch.setattr(U, "earn_pending", lambda until: [d for d in ("2016-06-06", "2026-12-22", "2026-12-23") if d not in U.load_earn(d[:4])["done"]])
+    calls = []
+
+    def down(d, *, timeout=60, retries=2):
+        calls.append((d, timeout, retries))
+        return d, None, "TimeoutError"
+    monkeypatch.setattr(U, "fetch_earn_day", down)
+    st = U.backfill_earn(until="2026-12-24", newest=True, stop=8, probe=2, pause=0)
+    assert calls == [("2026-12-23", 30, 1), ("2026-12-22", 30, 1)] and st["stuck"] and st["ok"] == 0 and st["left"] == 3
+    assert not (tmp_path / "earn").exists()                                    # 沒查到就什麼都不寫
+
+    def up(d, *, timeout=60, retries=2):
+        return (d, None, "HTTP 500") if d[:4] == "2016" else (d, [["AAPL", 1.0, 0.9, 5, "Sep/2026"]], "ok")
+    monkeypatch.setattr(U, "fetch_earn_day", up)
+    st = U.backfill_earn(until="2026-12-24", newest=True, stop=8, probe=2, pause=0)
+    assert st["ok"] == 2 and st["left"] == 1 and not st["stuck"]
+    assert U.load_earn(2026)["done"] == ["2026-12-22", "2026-12-23"]

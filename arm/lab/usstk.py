@@ -314,9 +314,10 @@ def backfill_px(*, workers: int = 4, refresh: bool = False) -> dict:
 
 
 def backfill_earn(*, until: str | None = None, budget_s: float = 2700, workers: int = 2, pause: float = 0.4,
-                  newest: bool = False, stop: int = 25) -> dict:
+                  newest: bool = False, stop: int = 25, probe: int = 0) -> dict:
     """財報行事曆逐日回補（已查過的日子跳過）。時間到就存檔結束；連續失敗 stop 次＝停（STUCK）。
-    newest＝從最近的日子查起（每週更新用：網站連不上的那一週，不要把時間花在一直補不到的老日子上）。"""
+    newest＝從最近的日子查起（每週更新用：網站連不上的那一週，不要把時間花在一直補不到的老日子上）。
+    probe＝先單獨試前幾天、每天只等 30 秒，全部失敗就當網站連不上、這一輪不查（一批 8 天各重試 2 次要等 8 分鐘以上）。"""
     from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
     until = until or default_until()
@@ -325,6 +326,17 @@ def backfill_earn(*, until: str | None = None, budget_s: float = 2700, workers: 
         todo = todo[::-1]
     st = {"todo": len(todo), "ok": 0, "err": 0, "rows": 0, "stuck": False}
     by_year: dict[str, dict] = {}
+    if probe and todo:
+        why: list[str] = []
+        for d in todo[:probe]:
+            _, rows, msg = fetch_earn_day(d, timeout=30, retries=1)
+            if rows is not None:
+                break
+            why.append(f"{d} {msg}")
+        else:
+            st.update(err=len(why), stuck=True, left=len(todo))
+            _log(f"財報：先試 {len(why)} 天都連不上，這一輪不查（還剩 {len(todo)} 天）：{why[-1]}")
+            return st
 
     def doc_for(d: str) -> dict:
         y = d[:4]

@@ -4,6 +4,7 @@ name: 美股飆股資料每週更新（資料分支）
 # 每週六台北 10:05（UTC 02:05，美股週五收盤以後），在資料分支 claude/ussx-data 上更新：
 #   那斯達克篩選器、財報行事曆（新的日子）、新代號的股價、全部代號最近兩週的股價、SEC 財報（有 secret SEC_CONTACT_EMAIL 才抓）。
 # 資料兩三百 MB，只 commit 回資料分支，不進 main。排程只在 main 上跑，所以這支檔放 main、checkout 資料分支。
+# 程式一律用 main 的（mainrepo/），USSX_DIR 指到資料分支的資料（2026-12-27 起；之前「更新」跑的是資料分支上的舊程式，main 修好的都沒生效）。
 # 第 13.3 節（ussxspec VER 3）：更新完以後，用 main 的程式與資料（另外 checkout 到 mainrepo/）、資料分支的美股資料，
 #   從 2010 年重跑美股三成規則 QM，把每週紀錄 data/lab/ussx_qm_live.json 寫回 main（只有這一支小檔）。
 
@@ -14,6 +15,10 @@ on:
     inputs:
       live_only:
         description: "只重跑美股三成每週紀錄（資料分支的資料這一次不更新）"
+        type: boolean
+        default: false
+      dry:
+        description: "試跑：照跑一遍但什麼都不存（資料分支、main 都不動）"
         type: boolean
         default: false
 
@@ -36,6 +41,13 @@ jobs:
           ref: claude/ussx-data
           fetch-depth: 1
 
+      - name: checkout main（程式都用 main 的；每週紀錄也寫回這裡）
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: mainrepo
+          fetch-depth: 1
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -47,10 +59,10 @@ jobs:
         if: ${{ !inputs.live_only }}
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 SEC 那一段讀（arm/lab/secfin.py），不印、不存
-        run: timeout 6000 python3 scripts/backfill_ussx.py --weekly --budget-min 90
+        run: USSX_DIR="$GITHUB_WORKSPACE/data/lab/ussx" timeout 6000 python3 mainrepo/scripts/backfill_ussx.py --weekly --budget-min 90
 
       - name: commit 回資料分支
-        if: ${{ !inputs.live_only }}
+        if: ${{ !inputs.live_only && !inputs.dry }}
         run: |
           git config user.name "josephchan00000"
           git config user.email "51159474+josephchan00000@users.noreply.github.com"
@@ -63,23 +75,18 @@ jobs:
           done
           echo "::error::push 失敗"; exit 1
 
-      - name: checkout main（美股三成每週紀錄用 main 的程式與資料）
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: mainrepo
-          fetch-depth: 1
-
       - name: 美股三成每週紀錄 → main（docs/lab_us_sleeve_plan.md 第 13.3 節；失敗不影響上面的資料更新）
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}   # 只有 run_usfin 補個股卡的項目時讀（secfin.card_facts），不印、不存
         run: |
           cd mainrepo
+          git pull -q --ff-only origin main || echo "::warning::main 沒有更新到最新"       # 上面的更新跑了十幾分鐘
           USSX_DIR="$GITHUB_WORKSPACE/data/lab/ussx" timeout 1800 python3 scripts/run_ussx.py --qm-live
           # 配置頁「今年」美股不偷看那一欄（ytdspec；docs/lab_review_plan.md 第 9.2 節）：只重跑今年挑到的做法；失敗只少這張表的更新
           USSX_DIR="$GITHUB_WORKSPACE/data/lab/ussx" TZ=Asia/Taipei timeout 1500 python3 scripts/run_ytd.py --us-week || echo "::warning::今年美股的表沒有更新"
           # 美股個股卡的季報（成長、三率、ROE、估值；arm/lab/usfin.py，docs/lab_review_plan.md 第 4 節）：失敗只少這幾段的更新
           USSX_DIR="$GITHUB_WORKSPACE/data/lab/ussx" TZ=Asia/Taipei timeout 900 python3 scripts/run_usfin.py || echo "::warning::美股季報沒有更新"
+          [ "${{ inputs.dry }}" = true ] && { echo "試跑：不存"; git status --short; git -C .. status --short | wc -l; exit 0; }
           git config user.name "josephchan00000"
           git config user.email "51159474+josephchan00000@users.noreply.github.com"
           git add -f data/lab/ussx_qm_live.json
