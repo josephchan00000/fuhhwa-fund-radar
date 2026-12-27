@@ -85,7 +85,12 @@ def test_old_url_lands(labsite, old, page, query, cond, what):
         assert f == page, (what, f)
         if query is not None:
             assert q == query, (what, q)
-        assert pg.evaluate(f"() => {{ try {{ return !!({cond}); }} catch (e) {{ return 'ERR ' + e; }} }}") is True, what
+        for _ in range(40):                    # 跳段是平滑捲動，機器忙的時候 1.5 秒還沒停（2026-12-27）：最多再等 8 秒，條件不變
+            ok = pg.evaluate(f"() => {{ try {{ return !!({cond}); }} catch (e) {{ return 'ERR ' + e; }} }}")
+            if ok is True:
+                break
+            pg.wait_for_timeout(200)
+        assert ok is True, (what, ok)
         assert not errs, (what, errs)
     finally:
         pg.close()
