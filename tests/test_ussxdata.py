@@ -276,3 +276,35 @@ def test_weekly_workflow_targets_data_branch_only():
     assert "git push origin HEAD:claude/ussx-data" in y and "scripts/backfill_ussx.py --weekly" in y
     assert "SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}" in y
     assert "main" not in y.split("on:")[1].split("jobs:")[0]                  # 不推 main
+
+
+def test_weekly_runs_main_code_on_the_data_branch_files():
+    """2026-12-27：「更新」跑的是資料分支上的舊程式，main 修好的（連不上就停、收盤空值補上）都沒生效。"""
+    y = (ROOT / ".github" / "workflows" / "ussx_weekly.yml").read_text(encoding="utf-8")
+    assert 'USSX_DIR="$GITHUB_WORKSPACE/data/lab/ussx" timeout 6000 python3 mainrepo/scripts/backfill_ussx.py --weekly' in y
+    assert y.index("path: mainrepo") < y.index("backfill_ussx.py --weekly") < y.index("HEAD:claude/ussx-data")
+    assert " python3 scripts/backfill_ussx.py" not in y                         # 不跑資料分支上的程式
+    assert y.count("!inputs.dry") == 1 and y.index('"${{ inputs.dry }}" = true') < y.index("git push origin HEAD:main")   # 試跑什麼都不存
+
+
+def test_weekly_writes_only_into_ussx_dir(tmp_path, monkeypatch):
+    import importlib.util
+    from arm.lab import usstk
+    spec = importlib.util.spec_from_file_location("backfill_ussx", ROOT / "scripts" / "backfill_ussx.py")
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    lab = tmp_path / "data" / "lab"
+    (lab / "ussx").mkdir(parents=True)
+    (lab / "usstk" / "earn").mkdir(parents=True)
+    monkeypatch.setenv("USSX_DIR", str(lab / "ussx"))
+    monkeypatch.setattr(usstk, "DIR", usstk.DIR)                                # 測完還原（point_usstk 會改它）
+    seen = []
+    monkeypatch.setattr(B.UD, "update_screen", lambda: seen.append(("screen", usstk.DIR)))
+    monkeypatch.setattr(usstk, "backfill_earn", lambda **k: seen.append(("earn", usstk.DIR, k["newest"], k["probe"])))
+    monkeypatch.setattr(B.UD, "backfill_px", lambda **k: seen.append(("px", B.UD.data_dir())))
+    monkeypatch.setattr(B.UD, "update_recent", lambda **k: seen.append(("recent", B.UD.data_dir())))
+    monkeypatch.setattr(B.SF, "run", lambda: seen.append(("sec", B.SF.UD.data_dir())))
+    monkeypatch.setattr(B, "line", lambda: "DONE")
+    B.weekly(90 * 60)
+    assert seen == [("screen", lab / "usstk"), ("earn", lab / "usstk", True, 2), ("px", lab / "ussx"),
+                    ("recent", lab / "ussx"), ("sec", lab / "ussx")]

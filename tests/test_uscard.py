@@ -278,7 +278,7 @@ def test_fetch_script_and_workflows_wired():
     lb = (root / ".github" / "workflows" / "lab_backfill.yml").read_text(encoding="utf-8")
     assert '"${MODE#uscard}"' in lb and "fetch_ussx_watch.py --card-force" in lb
     wk = (root / ".github" / "workflows" / "ussx_weekly.yml").read_text(encoding="utf-8")
-    assert "live_only" in wk and wk.count("if: ${{ !inputs.live_only }}") == 2
+    assert "live_only" in wk and wk.count("if: ${{ !inputs.live_only") == 2
 
 
 def test_chart_ver2_weekly_volume_dividends_and_52w_high():

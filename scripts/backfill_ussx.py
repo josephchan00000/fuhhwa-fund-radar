@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""美股飆股研究的資料回補（docs/lab_us_sleeve_plan.md 第 8 節；只在 CI 跑，而且只在資料分支 claude/ussx-data）。
+"""美股飆股研究的資料回補（docs/lab_us_sleeve_plan.md 第 8 節；只在 CI 跑，資料只寫資料分支 claude/ussx-data）。
+每週更新用 main 的程式跑，USSX_DIR 指到資料分支的 data/lab/ussx（財報行事曆跟著寫同一個資料分支的 data/lab/usstk）。
 
   python3 scripts/backfill_ussx.py --budget-min 50   # 篩選器（一天一次）→ 股價（沒抓過的）→ SEC（有 secret、一天一次）
   python3 scripts/backfill_ussx.py --status           # 第一行 DONE／LEFT／STUCK（給 workflow 判斷要不要再派一輪）
@@ -38,8 +39,9 @@ def weekly(budget: float) -> None:
     from arm.lab import usstk
     t0 = time.time()
     left = lambda: budget - (time.time() - t0)
+    UD.point_usstk()
     UD.update_screen()
-    usstk.backfill_earn(budget_s=min(900.0, max(60.0, left() / 4)), newest=True, stop=8)   # 網站連不上：第一批 8 天都失敗就停
+    usstk.backfill_earn(budget_s=min(900.0, max(60.0, left() / 4)), newest=True, stop=8, probe=2)   # 網站連不上：試 2 天就停
     UD.backfill_px(budget_s=max(60.0, min(1200.0, left() / 3)))
     UD.update_recent(budget_s=max(60.0, left() - SEC_MIN * 60))
     if left() >= SEC_MIN * 60:
