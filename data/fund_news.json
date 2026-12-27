@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/27 20:13",
+  "as_of": "2026/12/28 06:57",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -471,7 +471,7 @@
       "channel": "復華投信",
       "url": "https://www.youtube.com/shorts/OOJyhcEIzaU",
       "date": "2026-12-21",
-      "views": 119,
+      "views": 123,
       "official": true,
       "short": true
     },
@@ -481,7 +481,7 @@
       "channel": "米果講財經",
       "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
       "date": "2026-12-22",
-      "views": 8926
+      "views": 9409
     },
     {
       "platform": "youtube",
@@ -489,7 +489,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/sR0EZoPxXQY",
       "date": "2026-12-23",
-      "views": 3202,
+      "views": 3295,
       "short": true
     },
     {
@@ -498,7 +498,7 @@
       "channel": "西西底家",
       "url": "https://www.youtube.com/watch?v=3FUax5U4ObY",
       "date": "2026-12-23",
-      "views": 452
+      "views": 459
     },
     {
       "platform": "youtube",
@@ -506,7 +506,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=OViwKIW8CMo",
       "date": "2026-12-24",
-      "views": 423719,
+      "views": 437547,
       "peer": true,
       "cat": "市值型"
     },
@@ -516,20 +516,9 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=qk4ev7_3kuk",
       "date": "2026-12-24",
-      "views": 294334,
+      "views": 308716,
       "peer": true,
       "cat": "市值型"
-    },
-    {
-      "platform": "youtube",
-      "title": "AI走弱，股價早就反映了？杜大師這樣看 #AI股 #杜金龍 #盧燕俐 #shorts 20261223",
-      "channel": "鈔錢部署–華視優選",
-      "url": "https://www.youtube.com/shorts/11aEBHaHWmM",
-      "date": "2026-12-23",
-      "views": 158964,
-      "peer": true,
-      "short": true,
-      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -537,10 +526,21 @@
       "channel": "凱基投信",
       "url": "https://www.youtube.com/shorts/95ijSuQ71L0",
       "date": "2026-12-24",
-      "views": 149203,
+      "views": 177251,
       "peer": true,
       "short": true,
       "cat": "主動式"
+    },
+    {
+      "platform": "youtube",
+      "title": "AI走弱，股價早就反映了？杜大師這樣看 #AI股 #杜金龍 #盧燕俐 #shorts 20261223",
+      "channel": "鈔錢部署–華視優選",
+      "url": "https://www.youtube.com/shorts/11aEBHaHWmM",
+      "date": "2026-12-23",
+      "views": 164571,
+      "peer": true,
+      "short": true,
+      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -548,19 +548,18 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 124360,
+      "views": 126693,
       "peer": true,
       "cat": "高股息"
     },
     {
       "platform": "youtube",
-      "title": "聖誕會變盤?台股拉高快逃",
-      "channel": "張宇明分析師",
-      "url": "https://www.youtube.com/shorts/n_rN0LkB8LE",
-      "date": "2026-12-23",
-      "views": 123948,
+      "title": "台股跌完了嗎？專業投資人都在看的3個指標，教你判斷買賣時機",
+      "channel": "學吧（LearningPa）",
+      "url": "https://www.youtube.com/watch?v=h-Dotcv8nYw",
+      "date": "2026-12-26",
+      "views": 113936,
       "peer": true,
-      "short": true,
       "cat": "市場趨勢"
     },
     {
@@ -569,7 +568,7 @@
       "channel": "吳秉辰 Ben Wu",
       "url": "https://www.youtube.com/shorts/X9yWVJDypUc",
       "date": "2026-12-23",
-      "views": 106809,
+      "views": 109959,
       "peer": true,
       "short": true,
       "cat": "市場趨勢"
@@ -580,7 +579,7 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=5injdFKijPA",
       "date": "2026-12-23",
-      "views": 83958,
+      "views": 85466,
       "peer": true,
       "cat": "主動式"
     },
@@ -590,7 +589,7 @@
       "channel": "香港01",
       "url": "https://www.youtube.com/watch?v=_fnEMi4wLvo",
       "date": "2026-12-23",
-      "views": 77664,
+      "views": 82629,
       "peer": true,
       "cat": "基金"
     },
@@ -600,7 +599,7 @@
       "channel": "BC 股倉",
       "url": "https://www.youtube.com/watch?v=6g8BZ48WijI",
       "date": "2026-12-26",
-      "views": 68604,
+      "views": 82265,
       "peer": true,
       "cat": "高股息"
     }
@@ -609,6 +608,6 @@
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
     "社群聲量最高：破解「美股跌10％再買」的人性迷思，獲利竟差5倍（0 推）",
-    "YouTube 熱片：0050摔3成 越買越套? 這些熱門ETF絕對別再買 ft. 李永年【 小宇宙大爆發 】（小宇宙大爆發・423,719 次觀看）"
+    "YouTube 熱片：0050摔3成 越買越套? 這些熱門ETF絕對別再買 ft. 李永年【 小宇宙大爆發 】（小宇宙大爆發・437,547 次觀看）"
   ]
 }
