@@ -543,3 +543,71 @@ def test_thermometer_and_print_show_roll_not_change():
     assert ".mdroll{" in fd._CSS
     assert "換月中" in printview._lvl_row(d, "brent", "布蘭特原油", "level", 2, "美元/桶")
     assert "換月中" not in printview._lvl_row(d, "gold", "黃金期貨", "level", 1, "美元/盎司")
+
+
+# 2026-12 實際抓到的三張布蘭特合約（Yahoo）；媒體報的近月結算：12/22 93.90、12/23 90.65、12/24 90.80
+_BZ = {"BZG27.NYM": {"2026-12-21": 90.61, "2026-12-22": 93.9, "2026-12-23": 90.65, "2026-12-24": 90.8, "2026-12-28": 90.22},
+       "BZH27.NYM": {"2026-12-21": 88.59, "2026-12-22": 91.34, "2026-12-23": 88.45, "2026-12-24": 88.22, "2026-12-28": 88.07},
+       "BZ=F": {"2026-12-21": 90.61, "2026-12-22": 93.9, "2026-12-23": 90.65, "2026-12-24": 90.8, "2026-12-28": 88.07}}
+
+
+def _fetch_with(monkeypatch, bars, day, prev=None):
+    from datetime import date, datetime
+    from arm import macrochips as mc
+    monkeypatch.setattr(mc, "_yahoo_series", lambda sym, norm=None, close_only=False: dict(bars.get(sym, {})))
+    monkeypatch.setattr(mc, "_twse_inst_all", lambda d, diag=None: (None, "x"))
+    monkeypatch.setattr(mc, "_twse_margin", lambda d: None)
+    monkeypatch.setattr(mc, "_taifex_tx_foreign", lambda *a, **k: {})
+    monkeypatch.setattr(mc, "_taifex_pc_ratio", lambda *a, **k: {})
+    monkeypatch.setattr(mc.clock, "today_tw", lambda: date.fromisoformat(day))
+    monkeypatch.setattr(mc.clock, "now_tw", lambda: datetime.fromisoformat(day + "T06:00"))
+    monkeypatch.setattr(mc, "load", lambda: prev or {"series": {}})
+    return mc.fetch()
+
+
+def test_brent_front_contract_calendar():
+    from datetime import date
+    from arm import macrochips as mc
+    name = lambda d: (lambda n: f"{mc._MONTH_CODE[n % 12]}{n // 12 % 100}")(mc._front_month(d))
+    assert mc._brent_expiry(2026, 12) == date(2026, 12, 30) and mc._brent_expiry(2026, 11) == date(2026, 11, 30)
+    assert [name(date(2026, 11, 30)), name(date(2026, 12, 1)), name(date(2026, 12, 30)), name(date(2026, 12, 31)),
+            name(date(2027, 1, 29)), name(date(2027, 2, 1))] == ["F27", "G27", "G27", "H27", "H27", "J27"]
+
+
+def test_brent_uses_the_contract_everyone_quotes(monkeypatch):
+    """2026-12-29：連續價格已經換成 3 月合約（88.07），媒體報的是 2 月合約（結算 90.15）→ 抓 2 月合約、漲跌照算、不寫「換月中」。"""
+    from datetime import date
+    from arm import macrochips as mc, usnews
+    doc = _fetch_with(monkeypatch, _BZ, "2026-12-29")
+    assert doc["series"]["brent"]["2026-12-28"] == 90.22 and doc["ct"]["brent"]["2026-12-28"] == ["BZG27", 90.8]
+    assert not mc.rolling(doc, "brent") and mc.day_change(doc, "brent") == -0.58 and mc.change_n(doc, "brent", 3) == -3.68
+    html = fd._macro_data_view(doc)
+    assert "90.22 美元/桶" in html and 'class="mdroll"' not in html and 'class="mdopen"' in html
+    f = usnews.market_flags(date(2026, 12, 29), chips=doc)["brent"]
+    assert not f.get("roll") and f["open"] and "-0.64%" in f["disp"] and "結算 90.80" in f["disp"]
+
+
+def test_brent_roll_day_compares_the_same_contract(monkeypatch):
+    """2 月合約 12/30 到期，12/31 換 3 月合約：價格從 91 變 89，漲跌要和 3 月合約自己的前一天比；近 5 日跨過換約就不寫。"""
+    from arm import macrochips as mc
+    g = {**_BZ["BZG27.NYM"], "2026-12-29": 90.5, "2026-12-30": 91.0}
+    h = {**_BZ["BZH27.NYM"], "2026-12-29": 88.3, "2026-12-30": 88.6, "2026-12-31": 89.1}
+    doc = _fetch_with(monkeypatch, {"BZG27.NYM": g, "BZH27.NYM": h, "BZ=F": h}, "2027-01-01")
+    assert doc["series"]["brent"]["2026-12-30"] == 91.0 and doc["ct"]["brent"]["2026-12-31"] == ["BZH27", 88.6]
+    assert mc.day_change(doc, "brent") == 0.5 and not mc.rolling(doc, "brent") and mc.change_n(doc, "brent", 5) is None
+    # 2 月合約到期後 Yahoo 拿掉：之前存的 2 月價格要留著，不能被 3 月合約或連續價格蓋掉
+    h2 = {**h, "2027-01-04": 90.0}
+    d2 = _fetch_with(monkeypatch, {"BZH27.NYM": h2, "BZ=F": h2}, "2027-01-05", prev=doc)
+    assert d2["series"]["brent"]["2026-12-30"] == 91.0 and mc.day_change(d2, "brent") == 0.9
+    assert d2["ct"]["brent"]["2026-12-28"][0] == "BZG27"
+
+
+def test_brent_falls_back_when_contracts_are_missing(monkeypatch):
+    """單一合約抓不到：新的一天用連續價格、照舊寫「換月中」；已經存好的單一合約價格不被蓋掉。"""
+    from arm import macrochips as mc
+    doc = _fetch_with(monkeypatch, _BZ, "2026-12-29")
+    cont = {**_BZ["BZ=F"], "2026-12-29": 88.4}
+    d2 = _fetch_with(monkeypatch, {"BZ=F": cont}, "2026-12-30", prev=doc)
+    assert d2["series"]["brent"]["2026-12-28"] == 90.22 and d2["series"]["brent"]["2026-12-29"] == 88.4
+    assert mc.rolling(d2, "brent") and mc.day_change(d2, "brent") is None
+

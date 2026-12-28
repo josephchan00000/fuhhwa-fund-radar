@@ -340,6 +340,8 @@ def market_flags(today: date | None = None, chips: dict | None = None) -> dict:
             continue
         last_d, last_v = pts[-1]
         prev_v = pts[-2][1] if len(pts) > 1 else None
+        sp = macrochips.same_prev(ch, key, last_d)     # 油價：同一張合約的前一天（2026-12-29）
+        prev_v = prev_v if sp is None else sp
         fresh = last_d >= (exp_tw if typ == "flow" else exp_us)
         row = {"label": label, "unit": unit, "date": last_d, "last": last_v, "fresh": fresh}
         if typ == "flow":
@@ -352,7 +354,7 @@ def market_flags(today: date | None = None, chips: dict | None = None) -> dict:
             bp = (last_v - prev_v) * 100
             row["disp"] = f"{last_v:.2f}%（{bp:+.0f}bp）"
             row["flag"] = fresh and abs(bp) >= th
-        elif macrochips.roll_dirty(key, pts[-2][0], last_d):
+        elif sp is None and macrochips.roll_dirty(key, pts[-2][0], last_d):
             # 期貨換月（2026-12-09；macrochips.roll_dirty）：價格在近月、次月兩個合約之間跳，價差不是漲跌 → 不算、不旗標
             row["roll"] = True
             row["disp"] = f"{last_v:,.2f}（換月中，漲跌不算）"

@@ -146,10 +146,63 @@ def roll_dirty(key: str, a: str, b: str) -> bool:
     return any(da <= end and db >= st for st, end in roll_windows(key, da, db))
 
 
+# 布蘭特改抓單一合約（2026-12-29；使用者問「油價呢」：網頁寫 88.10，媒體報的 2 月合約結算是 90.15，88.10 是 3 月合約）。
+# Yahoo 有單一合約（BZG27.NYM），12 月每一天都和媒體報的近月結算價相同——所以「每一天」固定用那天的近月合約，
+# 漲跌也和同一張合約的前一天比：doc["ct"]["brent"] = {日期: [合約, 同一張合約前一天的收盤]}。
+# 抓不到單一合約才退回連續價格 BZ=F，那時照舊用 roll_dirty 擋（溫度計寫「換月中」）。黃金還是走舊的（媒體換合約的日子不固定）。
+_FRONT = {"brent": ("BZ", ".NYM")}
+_MONTH_CODE = "FGHJKMNQUVXZ"
+
+
+def _brent_expiry(y: int, m: int) -> date:
+    """在 y 年 m 月到期的布蘭特合約（交割月＝m+2）的最後交易日：當月最後一個平日；
+    ICE 規則：碰到元旦前一個營業日就再往前一天，所以 12 月是倒數第二個平日（2 月合約 2026-12-30 到期）。"""
+    d = _last_weekday(y, m)
+    if m == 12:
+        d -= timedelta(days=1)
+        while d.weekday() >= 5:
+            d -= timedelta(days=1)
+    return d
+
+
+def _front_month(d: date) -> int:
+    """d 這天的近月布蘭特合約，交割月寫成 年×12＋月−1（好加減）。"""
+    return d.year * 12 + d.month - 1 + (2 if d <= _brent_expiry(d.year, d.month) else 3)
+
+
+def _front_series(key: str, today: date) -> tuple[dict[str, float], dict[str, list]]:
+    """→ ({日期: 近月合約收盤}, {日期: [合約, 同一張合約前一個交易日的收盤]})；抓不到的日子不給。
+    只抓兩張（五天前的近月和下一張）：平常第二張用不到，換月那幾天才接得起來。"""
+    root, tail = _FRONT[key]
+    n0 = _front_month(today - timedelta(days=5))
+    bars = {}
+    for n in (n0, n0 + 1):
+        code = f"{root}{_MONTH_CODE[n % 12]}{n // 12 % 100:02d}"
+        bars[n] = (code, {k: v for k, v in _yahoo_series(code + tail).items() if _weekday(k)})
+    vals, ct = {}, {}
+    for day in sorted(set().union(*(b for _, b in bars.values()))):
+        n = _front_month(date.fromisoformat(day))
+        have = bars.get(n, ("", {}))[1]
+        if have and day > max(have):                 # 規則沒算到的假日：近月已經提早到期 → 用下一張
+            n += 1
+        code, b = bars.get(n, ("", {}))
+        before = [k for k in b if k < day]
+        if day in b and before:
+            vals[day], ct[day] = b[day], [code, b[max(before)]]
+    return vals, ct
+
+
+def same_prev(doc: dict | None, key: str, day: str) -> float | None:
+    """同一張合約前一個交易日的收盤；那天不是抓單一合約的回 None（漲跌改走 roll_dirty 那一套）。"""
+    r = (((doc or {}).get("ct") or {}).get(key) or {}).get(day)
+    return r[1] if r else None
+
+
 def rolling(doc: dict | None, key: str) -> bool:
-    """最新一天的日漲跌碰到換月（溫度計改寫「換月中」、新聞錨定不旗標）。"""
+    """最新一天的日漲跌碰到換月、又沒有同一張合約可以比（溫度計改寫「換月中」、新聞錨定不旗標）。"""
     items = _sorted_items(doc, key)
-    return len(items) >= 2 and roll_dirty(key, items[-2][0], items[-1][0])
+    return (len(items) >= 2 and same_prev(doc, key, items[-1][0]) is None
+            and roll_dirty(key, items[-2][0], items[-1][0]))
 
 
 def _open_day(series: dict[str, float]) -> str | None:
@@ -620,6 +673,7 @@ def fetch() -> dict:
                                for k in ALL_KEYS}
     src: dict[str, dict] = dict(prev.get("src") or {})
     opened: dict[str, str] = {}
+    ct: dict[str, dict] = {k: dict(v) for k, v in (prev.get("ct") or {}).items()}
     today = clock.today_tw()
     stamp = clock.stamp_tw()
 
@@ -632,7 +686,14 @@ def fetch() -> dict:
     for key, _label, sym in GLOBAL_SPECS:
         new = _yahoo_series(sym, norm=_norm_yield if key == "us10y" else None,
                             close_only=key in _CLOSE_ONLY)
+        if key in _FRONT:                                 # 近月單一合約蓋掉連續價格；已經有單一合約的日子不再收連續價格
+            vals, c = _front_series(key, today)
+            ct[key] = {**ct.get(key, {}), **c}
+            new = {**{k: v for k, v in new.items() if k not in ct[key]}, **vals}
+            print(f"  {'✓' if vals else '⚠'} {key}: 單一合約 {ct[key][max(vals)][0] if vals else '抓不到，先用連續價格'}")
         series[key] = _merge(series[key], new)
+        if key in ct:
+            ct[key] = {k: v for k, v in ct[key].items() if k in series[key]}
         ob = _OPEN_BAR.get(sym)
         if ob and series[key].pop(ob, None) is not None:  # 先前班次誤收的盤中值 → 剔除，收盤後再補
             print(f"  ⚠ {key}: 剔除 {ob} 盤中值（美股尚未收盤，收盤後班次再寫入）")
@@ -710,7 +771,7 @@ def fetch() -> dict:
     series["pc_ratio"] = _merge(series["pc_ratio"], new)
     _note("pc_ratio", len(new), "taifex:pcRatio")
 
-    return {"as_of": stamp, "series": series, "src": src, "open": opened}
+    return {"as_of": stamp, "series": series, "src": src, "open": opened, "ct": ct}
 
 
 def save(doc: dict) -> None:
@@ -742,8 +803,11 @@ def unsettled(doc: dict | None, key: str) -> bool:
 
 
 def day_change(doc: dict | None, key: str) -> float | None:
-    """最新值 − 前一筆值（相鄰交易日）。序列不足 2 筆、或碰到期貨換月（roll_dirty）回 None。"""
+    """最新值 − 前一筆值（相鄰交易日；抓單一合約的和同一張合約比）。序列不足 2 筆、或碰到期貨換月（roll_dirty）回 None。"""
     items = _sorted_items(doc, key)
+    sp = same_prev(doc, key, items[-1][0]) if items else None
+    if sp is not None:
+        return round(items[-1][1] - sp, 4)
     if len(items) < 2 or roll_dirty(key, items[-2][0], items[-1][0]):
         return None
     return round(items[-1][1] - items[-2][1], 4)
@@ -752,7 +816,11 @@ def day_change(doc: dict | None, key: str) -> float | None:
 def change_n(doc: dict | None, key: str, n: int = 5) -> float | None:
     """最新值 − 往回第 n 筆值（近 n 個交易日變化）。史料不足、或中間碰到期貨換月回 None。"""
     items = _sorted_items(doc, key)
-    if len(items) <= n or roll_dirty(key, items[-1 - n][0], items[-1][0]):
+    if len(items) <= n:
+        return None
+    c = ((doc or {}).get("ct") or {}).get(key) or {}
+    a, b = c.get(items[-1 - n][0]), c.get(items[-1][0])
+    if (a[0] != b[0]) if a and b else roll_dirty(key, items[-1 - n][0], items[-1][0]):
         return None
     return round(items[-1][1] - items[-1 - n][1], 4)
 
