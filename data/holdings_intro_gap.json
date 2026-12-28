@@ -1,29 +1,8 @@
 {
- "as_of": "2026-12-29 05:11",
- "count": 2,
+ "as_of": "2026-12-29 06:57",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 2,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "是方",
-   "ticker": "6561",
-   "count": 1,
-   "etfs": [
-    "00929"
-   ],
-   "weight": 0.01
-  },
-  {
-   "src": "etf",
-   "name": "華立",
-   "ticker": "3010",
-   "count": 1,
-   "etfs": [
-    "00929"
-   ],
-   "weight": 0.0
-  }
- ]
+ "items": []
 }
