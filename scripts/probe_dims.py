@@ -534,6 +534,21 @@ def prevclose() -> None:
             print("   ", sym, type(e).__name__, str(e)[:120])
 
 
+def futc() -> None:
+    """油、金換月：Yahoo 有沒有單一合約（布蘭特 BZG27.NYM 這種代碼）、每天的收盤和連續合約 BZ=F／GC=F 差在哪。只印不存。"""
+    from arm.clock import bar_day
+    head("期貨單一合約對連續合約（最近 12 根日線）")
+    for sym in ("BZ=F", "BZG27.NYM", "BZH27.NYM", "BZJ27.NYM", "CL=F", "CLG27.NYM", "CLH27.NYM", "GC=F", "GCZ26.CMX", "GCG27.CMX", "GCJ27.CMX"):
+        try:
+            r = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1mo&interval=1d", timeout=30)[1])["chart"]["result"][0]
+            m, day = r["meta"], bar_day(r["meta"])
+            cl = r["indicators"]["quote"][0]["close"]
+            print("   ", sym, m.get("shortName"), "｜現價", m.get("regularMarketPrice"), "前收", m.get("chartPreviousClose"), m.get("previousClose"),
+                  [(day(t).isoformat()[5:], None if c is None else round(c, 2)) for t, c in zip(r["timestamp"], cl)][-12:], flush=True)
+        except Exception as e:                                # noqa: BLE001
+            print("   ", sym, type(e).__name__, str(e)[:120], flush=True)
+
+
 def main(argv: list[str]) -> int:
     groups = argv or ["tw", "us"]
     if "nfci" in groups:
@@ -550,6 +565,8 @@ def main(argv: list[str]) -> int:
         blocked()
     if "usgap" in groups:
         usgap()
+    if "futc" in groups:
+        futc()
     if "prevclose" in groups:
         prevclose()
     if "small" in groups:
