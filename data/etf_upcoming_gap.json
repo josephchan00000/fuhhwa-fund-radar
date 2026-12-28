@@ -1,9 +1,27 @@
 {
- "as_of": "2026-12-28 10:55",
+ "as_of": "2026-12-28 22:01",
  "count": 0,
  "items": [],
- "pipeline_n": 2,
+ "pipeline_n": 3,
  "pipeline": [
+  {
+   "code": null,
+   "name": "貝萊德iShares安碩世界台灣科技ETF",
+   "first_seen": null,
+   "kind": "offering",
+   "src": "cnyes",
+   "stage": "applied"
+  },
+  {
+   "code": null,
+   "name": "兆豐美國人工智慧航太安全ETF基金",
+   "first_seen": null,
+   "kind": "offering",
+   "src": "cnyes",
+   "stage": "applied",
+   "cat": "ETF",
+   "approve": "116.2.16申報生效"
+  },
   {
    "code": null,
    "name": "中國信託精選光通訊ETF基金",
@@ -13,16 +31,7 @@
    "stage": "applied",
    "cat": "ETF",
    "approve": "116.2.15申報生效"
-  },
-  {
-   "code": null,
-   "name": "兆豐美國人工智慧航太安全ETF基金",
-   "first_seen": null,
-   "kind": "offering",
-   "src": "cnyes",
-   "stage": "applied",
-   "cat": "ETF"
   }
  ],
- "offer_as_of": "2026-12-28 10:55"
+ "offer_as_of": "2026-12-28 22:01"
 }
