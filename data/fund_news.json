@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/28 08:12",
+  "as_of": "2026/12/28 10:52",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -98,16 +98,23 @@
       ],
       "items": [
         {
-          "title": "怕股價跌、又怕配息縮水？00983T出新招 股息債息都要、景氣低迷還能自動加碼",
-          "url": "https://n.yam.com/Article/20261228707752",
-          "source": "蕃新聞",
-          "date": "2026-12-28 08:00",
-          "datetime": "2026-12-28T08:00:04+08:00"
+          "title": "存股新選！00983T結合台美股債「攻守兼備」 專攻除息空窗期與震盪盤勢",
+          "url": "https://inews.setn.com/news/1962638",
+          "source": "三立新聞",
+          "date": "2026-12-28 10:14",
+          "datetime": "2026-12-28T10:14:51+08:00"
+        },
+        {
+          "title": "高股息逾7成靠價差！台股回檔怎麼辦？00983T股債雙收 穩息兼搶反彈",
+          "url": "https://news.cnyes.com/news/id/6703890",
+          "source": "鉅亨網",
+          "date": "2026-12-28 09:40",
+          "datetime": "2026-12-28T09:40:02+08:00"
         },
         {
           "title": "高股息ETF配息縮水怎麼辦？股魚點名00983T：納債息 配息不單看台股臉色",
           "url": "https://www.yesmedia.com.tw/%E9%AB%98%E8%82%A1%E6%81%AFetf%E9%85%8D%E6%81%AF%E7%B8%AE%E6%B0%B4%E6%80%8E%E9%BA%BC%E8%BE%A6%EF%BC%9F%E8%82%A1%E9%AD%9A%E9%BB%9E%E5%90%8D00983t%EF%BC%9A%E7%B4%8D%E5%82%B5%E6%81%AF-%E9%85%8D%E6%81%AF/",
-          "source": "觀傳媒",
+          "source": "ShareLife 台灣旅行趣",
           "date": "2026-12-22 00:00",
           "datetime": "2026-12-22T00:00:15+08:00"
         },
@@ -418,6 +425,13 @@
   "social": [
     {
       "platform": "fundhot",
+      "board": "股票",
+      "title": "輝達2027年最大的威脅，就是台積電的利多",
+      "url": "https://fundhot.com/forum/%E8%82%A1%E7%A5%A8/%E8%BC%9D%E9%81%942027%E5%B9%B4%E6%9C%80%E5%A4%A7%E7%9A%84%E5%A8%81%E8%84%85%EF%BC%8C%E5%B0%B1%E6%98%AF%E5%8F%B0%E7%A9%8D%E9%9B%BB%E7%9A%84%E5%88%A9%E5%A4%9A/14145",
+      "date": "2026-12-28"
+    },
+    {
+      "platform": "fundhot",
       "board": "總經觀點",
       "title": "破解「美股跌10％再買」的人性迷思，獲利竟差5倍",
       "url": "https://fundhot.com/forum/%E7%B8%BD%E7%B6%93%E8%A7%80%E9%BB%9E/%E7%A0%B4%E8%A7%A3%E3%80%8C%E7%BE%8E%E8%82%A1%E8%B7%8C10%EF%BC%85%E5%86%8D%E8%B2%B7%E3%80%8D%E7%9A%84%E4%BA%BA%E6%80%A7%E8%BF%B7%E6%80%9D%EF%BC%8C%E7%8D%B2%E5%88%A9%E7%AB%9F%E5%B7%AE5%E5%80%8D/14137",
@@ -466,29 +480,12 @@
       "first_seen": "2026-12-21"
     },
     {
-      "platform": "fundhot",
-      "board": "股票基金",
-      "title": "統一全球新科技該轉換到其他境外科技基金嗎？",
-      "url": "https://fundhot.com/forum/%E8%82%A1%E7%A5%A8%E5%9F%BA%E9%87%91/%E7%B5%B1%E4%B8%80%E5%85%A8%E7%90%83%E6%96%B0%E7%A7%91%E6%8A%80%E8%A9%B2%E8%BD%89%E6%8F%9B%E5%88%B0%E5%85%B6%E4%BB%96%E5%A2%83%E5%A4%96%E7%A7%91%E6%8A%80%E5%9F%BA%E9%87%91%E5%97%8E%EF%BC%9F/14127",
-      "first_seen": "2026-12-21"
-    },
-    {
-      "platform": "youtube",
-      "title": "想提升收益策略，快加入股債息新游牧一族🐑🌿",
-      "channel": "復華投信",
-      "url": "https://www.youtube.com/shorts/OOJyhcEIzaU",
-      "date": "2026-12-21",
-      "views": 123,
-      "official": true,
-      "short": true
-    },
-    {
       "platform": "youtube",
       "title": "7 檔高股息大對決！00918 殖利率 18.43% 是真的嗎？0056/00878/00919/00929/00713/00915 配息報酬成分股全比較",
       "channel": "米果講財經",
       "url": "https://www.youtube.com/watch?v=SgvTOcA-0cI",
       "date": "2026-12-22",
-      "views": 9433
+      "views": 9456
     },
     {
       "platform": "youtube",
@@ -496,16 +493,17 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/sR0EZoPxXQY",
       "date": "2026-12-23",
-      "views": 3296,
+      "views": 3300,
       "short": true
     },
     {
       "platform": "youtube",
-      "title": "0050竟然輸給高股息？00939、00878、00929績效大勝的3個原因！",
-      "channel": "西西底家",
-      "url": "https://www.youtube.com/watch?v=3FUax5U4ObY",
-      "date": "2026-12-23",
-      "views": 459
+      "title": "0050 大戰 00929：2023/6 投入 100 萬，3.5 年後誰贏？",
+      "channel": "slowrich",
+      "url": "https://www.youtube.com/shorts/4f48BKHVs6c",
+      "date": "2026-12-27",
+      "views": 468,
+      "short": true
     },
     {
       "platform": "youtube",
@@ -513,7 +511,7 @@
       "channel": "小宇宙大爆發",
       "url": "https://www.youtube.com/watch?v=OViwKIW8CMo",
       "date": "2026-12-24",
-      "views": 438365,
+      "views": 443167,
       "peer": true,
       "cat": "市值型"
     },
@@ -523,7 +521,7 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=qk4ev7_3kuk",
       "date": "2026-12-24",
-      "views": 309181,
+      "views": 311989,
       "peer": true,
       "cat": "市值型"
     },
@@ -533,7 +531,7 @@
       "channel": "凱基投信",
       "url": "https://www.youtube.com/shorts/95ijSuQ71L0",
       "date": "2026-12-24",
-      "views": 178408,
+      "views": 184157,
       "peer": true,
       "short": true,
       "cat": "主動式"
@@ -544,7 +542,7 @@
       "channel": "鈔錢部署–華視優選",
       "url": "https://www.youtube.com/shorts/11aEBHaHWmM",
       "date": "2026-12-23",
-      "views": 164990,
+      "views": 166590,
       "peer": true,
       "short": true,
       "cat": "綜合"
@@ -555,9 +553,19 @@
       "channel": "中天財經頻道",
       "url": "https://www.youtube.com/watch?v=ZmJwsiSILAs",
       "date": "2026-12-23",
-      "views": 126693,
+      "views": 126953,
       "peer": true,
       "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "比特幣三大防線全告急！價格血崩65%、ETF失血85億、空頭喊殺1萬美元 Claude補上致命一刀！量子致命漏洞毀滅加密神話！【#環球大戰線】20261224-P3 葉思敏 賴岳謙 楊永明 栗正傑",
+      "channel": "寰宇新聞 頻道",
+      "url": "https://www.youtube.com/watch?v=aaytAzwlWv0",
+      "date": "2026-12-24",
+      "views": 118090,
+      "peer": true,
+      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -565,7 +573,7 @@
       "channel": "學吧（LearningPa）",
       "url": "https://www.youtube.com/watch?v=h-Dotcv8nYw",
       "date": "2026-12-26",
-      "views": 114331,
+      "views": 116565,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -575,7 +583,7 @@
       "channel": "吳秉辰 Ben Wu",
       "url": "https://www.youtube.com/shorts/X9yWVJDypUc",
       "date": "2026-12-23",
-      "views": 110039,
+      "views": 110424,
       "peer": true,
       "short": true,
       "cat": "市場趨勢"
@@ -586,19 +594,9 @@
       "channel": "【CMoney理財寶】官方頻道",
       "url": "https://www.youtube.com/watch?v=5injdFKijPA",
       "date": "2026-12-23",
-      "views": 85576,
+      "views": 85909,
       "peer": true,
       "cat": "主動式"
-    },
-    {
-      "platform": "youtube",
-      "title": "【4K】強積金供款｜2027年點部署？專家拆解平均成本法  美股基金點揀 【同你搵錢】強積金｜退休規劃｜強積金全自由行｜積金易｜永明｜SunLife｜劉以浩｜慳錢｜01經濟",
-      "channel": "香港01",
-      "url": "https://www.youtube.com/watch?v=_fnEMi4wLvo",
-      "date": "2026-12-23",
-      "views": 82895,
-      "peer": true,
-      "cat": "基金"
     },
     {
       "platform": "youtube",
@@ -606,7 +604,7 @@
       "channel": "BC 股倉",
       "url": "https://www.youtube.com/watch?v=6g8BZ48WijI",
       "date": "2026-12-26",
-      "views": 82577,
+      "views": 84127,
       "peer": true,
       "cat": "高股息"
     }
@@ -614,7 +612,7 @@
   "highlights": [
     "近 7 天有專屬報導的基金／ETF：00929、00991A、00983T（詳下方新聞標籤）",
     "品牌焦點：高股息ETF也有淡旺季？財經主播葉子菁揭存股新思維復華投信00983T股債雙引擎迎高股息3.0時代（壹蘋新聞網）",
-    "社群聲量最高：破解「美股跌10％再買」的人性迷思，獲利竟差5倍（0 推）",
-    "YouTube 熱片：0050摔3成 越買越套? 這些熱門ETF絕對別再買 ft. 李永年【 小宇宙大爆發 】（小宇宙大爆發・438,365 次觀看）"
+    "社群聲量最高：輝達2027年最大的威脅，就是台積電的利多（0 推）",
+    "YouTube 熱片：0050摔3成 越買越套? 這些熱門ETF絕對別再買 ft. 李永年【 小宇宙大爆發 】（小宇宙大爆發・443,167 次觀看）"
   ]
 }
