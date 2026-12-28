@@ -24,8 +24,8 @@ TW = timezone(timedelta(hours=8))
 HOP = 30                       # 分；要和 GitHub 環境 clock 的等待計時器一樣
 LATE = 120                     # 分；睡過頭多久以內還補觸發
 WD = {1, 2, 3, 4, 5}
-SLOTS = [                      # 台北時間、星期（1＝週一）、要觸發的 workflow
-    ("05:08", {2, 3, 4, 5}, ("afterhours_refresh.yml", "etf_holdings.yml")),
+SLOTS = [                      # 台北時間、星期（1＝週一）、要觸發的 workflow；兩班要隔 HOP+3 分鐘以上，不然後面那班會晚
+    ("05:32", {2, 3, 4, 5}, ("afterhours_refresh.yml", "etf_holdings.yml")),    # VIX 冬天 05:15 才收盤、報價又延遲 15 分鐘；05:08 抓的話那天的 VIX 一定缺
     ("07:52", WD, ("fut_preopen.yml",)),
     ("15:33", WD, ("afterhours_refresh.yml",)),
     ("21:47", WD, ("afterhours_refresh.yml", "etf_holdings.yml")),

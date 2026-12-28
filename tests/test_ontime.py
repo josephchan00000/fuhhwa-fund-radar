@@ -56,6 +56,12 @@ def test_late_wake_still_fires_once():
     assert max((real - t) for t, real, _ in got) <= timedelta(minutes=62)
 
 
+def test_morning_refresh_waits_for_vix_close():
+    """VIX 收在紐約 16:15（冬天＝台北 05:15）、Yahoo 延遲 15 分鐘；06:35 晨報前要跑完（一輪約 16 分鐘）。"""
+    hm = [h for h, _, w in C.SLOTS if h < "07:00" and "afterhours_refresh.yml" in w]
+    assert len(hm) == 1 and "05:30" <= hm[0] <= "06:10"
+
+
 def test_too_old_slots_are_skipped():
     assert C.due(T("2026-12-28T00:00"), T("2026-12-28T13:00")) == []               # 07:52 已過 5 小時 → 不補
     assert [t.strftime("%H:%M") for t, _ in C.due(T("2026-12-28T00:00"), T("2026-12-28T09:30"))] == ["07:52"]
