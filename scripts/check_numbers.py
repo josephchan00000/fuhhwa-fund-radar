@@ -34,7 +34,6 @@ def _prev_verified() -> bool:
 def run(day: str | None = None, strict: bool = False) -> int:
     d = day or f"{clock.today_tw():%Y-%m-%d}"
     files = [ROOT / "reports" / "usnews" / f"{d}_v1.md",
-             ROOT / "reports" / "usnews" / f"{d}_v2.md",
              ROOT / "reports" / "twnews" / f"{d}.md",
              ROOT / "reports" / "macronews" / f"{d}.md",
              ROOT / "reports" / "macrocal" / f"{d}.md"]

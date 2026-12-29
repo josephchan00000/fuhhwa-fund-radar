@@ -2,7 +2,7 @@
 """當日新聞報告「內容 QA 閘門」——結構性把關（合規掃描之外的即時正確性檢查）。
 
 檢查（任一不過 exit 1，供每日自動更新流程擋下不完整的產出）：
-  · 檔案齊全：usnews v1/v2、twnews、macronews、macrocal 皆有「今日」檔
+  · 檔案齊全：usnews（_v1）、twnews、macronews、macrocal 皆有「今日」檔
   · 卡數下限：每報新聞卡 ≥4（macrocal 改查表格資料列 ≥10）
   · 連結：每張卡至少 1 條 markdown 可點連結 [標題](http…)
   · 詳細分析：每張卡摘要／影響分析欄位須至少一項非空（2026-07-31 踩坑：twnews 子代理
@@ -510,12 +510,10 @@ def _check_calendar_late(md: str, rel: str, date_iso: str) -> list[str]:
 def run(date: str) -> int:
     errs: list[str] = []
     errs += _check_cards(ROOT / f"reports/usnews/{date}_v1.md", date)
-    errs += _check_cards(ROOT / f"reports/usnews/{date}_v2.md", date)
     errs += _check_cards(ROOT / f"reports/twnews/{date}.md", date)
     errs += _check_cards(ROOT / f"reports/macronews/{date}.md", date)
     errs += _check_calendar(ROOT / f"reports/macrocal/{date}.md", date)
-    _reports = (f"reports/usnews/{date}_v1.md", f"reports/usnews/{date}_v2.md",
-                f"reports/twnews/{date}.md", f"reports/macronews/{date}.md")
+    _reports = (f"reports/usnews/{date}_v1.md", f"reports/twnews/{date}.md", f"reports/macronews/{date}.md")
     if date >= HEAD_SINCE:                     # 頭段總覽／速覽須抽得到（網頁總覽卡＋列印版 ③）
         errs += _check_head_sections(date)
     if date >= BRIEF_SINCE:                    # 速覽／總覽文風（長度／版型標籤／粗體落點）
@@ -545,7 +543,7 @@ def run(date: str) -> int:
         for e in errs:
             print(f"  ✗ {e}")
         return 1
-    print(f"[內容 QA] 🟢 {date} 通過：五檔齊全、卡數/連結/重要度/行事曆結構皆合格")
+    print(f"[內容 QA] 🟢 {date} 通過：四檔齊全、卡數/連結/重要度/行事曆結構皆合格")
     return 0
 
 

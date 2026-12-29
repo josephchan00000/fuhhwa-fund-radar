@@ -67,6 +67,6 @@ TZ=Asia/Taipei timeout 300 python3 scripts/run_calfill.py || true   # 行事曆�
 echo "[4/4] 產儀表板（今日重點 + 新聞 + 總經政策 + 總覽 + 持股介紹）→ dashboard/index.html …"
 python3 scripts/gen_fund_dashboard.py || echo "  ⚠ 儀表板產製失敗"
 
-echo "✅ 完成。持股 data/funds/*.json；美股新聞 reports/usnews/{date}_v1|_v2.md；"
+echo "✅ 完成。持股 data/funds/*.json；美股新聞 reports/usnews/{date}_v1.md；"
 echo "   台股新聞 reports/twnews/{date}.md；總經政策 reports/macronews/{date}.md；儀表板 dashboard/index.html"
 echo "   合規掃描：gen_usnews.py --check ＆ gen_twnews.py --check ＆ gen_macronews.py --check"

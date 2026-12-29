@@ -60,7 +60,6 @@ def test_check_reports_pass_and_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(check, "ROOT", tmp_path)
     d = "2026-07-18"
     _write_ok_report(tmp_path / f"reports/usnews/{d}_v1.md")
-    _write_ok_report(tmp_path / f"reports/usnews/{d}_v2.md")
     _write_ok_report(tmp_path / f"reports/twnews/{d}.md")
     _write_ok_report(tmp_path / f"reports/macronews/{d}.md")
     _write_cal(tmp_path / f"reports/macrocal/{d}.md", "2026/07/18")
@@ -95,8 +94,7 @@ def test_check_reports_move_and_depth_gate(tmp_path, monkeypatch):
 
     def write_all(card_lines: list[str]) -> None:
         body = "\n".join(["# 報告"] + card_lines)
-        for rel in (f"reports/usnews/{d}_v1.md", f"reports/usnews/{d}_v2.md",
-                    f"reports/twnews/{d}.md", f"reports/macronews/{d}.md"):
+        for rel in (f"reports/usnews/{d}_v1.md", f"reports/twnews/{d}.md", f"reports/macronews/{d}.md"):
             p = tmp_path / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(body, encoding="utf-8")
