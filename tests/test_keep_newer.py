@@ -66,3 +66,19 @@ def test_every_retry_loop_uses_it():
         s = (ROOT / ".github/workflows" / w).read_text(encoding="utf-8")
         a = [m.end() for m in re.finditer(r"git pull --rebase --autostash -X theirs origin main[^\n]*\n", s)]
         assert a and all(s[i:i + 200].lstrip().startswith("timeout 120 python3 scripts/keep_newer.py") for i in a), w
+
+
+def test_intro_gap_is_recounted_after_the_merge(monkeypatch):
+    """2026-12-29 21:59：兩班各寫一份缺口檔，被逐行拼成「count 0、items 有 TIMKEN」→ 換完檔案以後要重算、放進同一筆 commit。"""
+    done = []
+    monkeypatch.setattr(K, "pick", lambda ref: done.append("pick") or [])
+    monkeypatch.setattr(K, "add_missing", lambda ref: done.append("add") or [])
+    monkeypatch.setattr(K.subprocess, "run", lambda a, **k: done.append(" ".join(a[1:])))
+    monkeypatch.setattr(K.sys, "argv", ["keep_newer.py"])
+    K.main()
+    assert done == ["pick", "add", "scripts/check_holdings_intro.py", "add -f data/holdings_intro_gap.json"]
+
+    def slow(a, **k):
+        raise subprocess.TimeoutExpired(a, 60)
+    monkeypatch.setattr(K.subprocess, "run", slow)
+    K.recount_gap()                                                            # 逾時不擋推送
