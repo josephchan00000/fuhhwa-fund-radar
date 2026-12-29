@@ -1,49 +1,8 @@
 {
- "as_of": "2026-12-29 12:42",
- "count": 4,
+ "as_of": "2026-12-29 15:39",
+ "count": 0,
  "fund_count": 0,
- "etf_count": 4,
+ "etf_count": 0,
  "usqm_count": 0,
- "items": [
-  {
-   "src": "etf",
-   "name": "史塔屋資產信託",
-   "ticker": "STWD",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 2.02
-  },
-  {
-   "src": "etf",
-   "name": "蘭嶼資本公司",
-   "ticker": "ORC",
-   "count": 1,
-   "etfs": [
-    "00998A"
-   ],
-   "weight": 1.6
-  },
-  {
-   "src": "etf",
-   "name": "切尼爾能源公司",
-   "ticker": "LNG",
-   "count": 1,
-   "etfs": [
-    "00409A"
-   ],
-   "weight": 0.4
-  },
-  {
-   "src": "etf",
-   "name": "塔倫能源公司",
-   "ticker": "TLN",
-   "count": 1,
-   "etfs": [
-    "00409A"
-   ],
-   "weight": 0.28
-  }
- ]
+ "items": []
 }

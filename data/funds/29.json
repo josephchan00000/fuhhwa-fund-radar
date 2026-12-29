@@ -12,9 +12,9 @@
   "mgmt_fee": "2.00%",
   "size_twd": 1043150275.0,
   "nav": 12.32,
-  "nav_date": "2026/12/24",
-  "nav_change": 0.23,
-  "nav_change_pct": "1.90%",
+  "nav_date": "2026/12/28",
+  "nav_change": 0.0,
+  "nav_change_pct": "0.00%",
   "returns": {
     "ytd": "34.46%",
     "3m": "-26.27%",
@@ -135,7 +135,7 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-29 12:40",
+  "fetched_at": "2026-12-29 15:35",
   "returns_daily": {
     "1m": -9.47832,
     "3m": -42.15962,
