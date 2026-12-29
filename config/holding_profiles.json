@@ -5814,6 +5814,30 @@
    "ticker": "3010",
    "country": "台灣",
    "verified": "2026-12-29"
+  },
+  "史塔屋資產信託": {
+   "intro": "美國 喜達屋房地產信託（Starwood Property Trust），商用不動產貸款的不動產投資信託（REIT）；承作美國、歐洲與澳洲的商用不動產貸款，也做基礎建設貸款並持有出租不動產，由 Starwood Capital 旗下公司管理",
+   "ticker": "STWD",
+   "country": "美國",
+   "verified": "2026-12-29"
+  },
+  "蘭嶼資本公司": {
+   "intro": "美國 蘭花島資本（Orchid Island Capital），抵押債權型不動產投資信託（REIT）；投資房利美、房地美、吉利美擔保的住宅房貸抵押證券，由 Bimini Capital 旗下公司管理",
+   "ticker": "ORC",
+   "country": "美國",
+   "verified": "2026-12-29"
+  },
+  "切尼爾能源公司": {
+   "intro": "美國 切尼爾能源（Cheniere Energy），液化天然氣生產與出口；在路易斯安那州 Sabine Pass 與德州 Corpus Christi 經營液化出口廠，總部在休士頓",
+   "ticker": "LNG",
+   "country": "美國",
+   "verified": "2026-12-29"
+  },
+  "塔倫能源公司": {
+   "intro": "美國 塔倫能源（Talen Energy），獨立發電業者；主力是賓州 Susquehanna 核電廠，另有天然氣等電廠，和亞馬遜簽有供電給資料中心的長約，總部在休士頓",
+   "ticker": "TLN",
+   "country": "美國",
+   "verified": "2026-12-29"
   }
  }
 }
