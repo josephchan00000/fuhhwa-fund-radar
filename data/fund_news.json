@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/29 22:44",
+  "as_of": "2026/12/30 06:49",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -42,11 +42,11 @@
           "datetime": "2026-12-29T21:06:00+08:00"
         },
         {
-          "title": "00929換股倒貨潮來襲！「這4檔剔除股」全遭投信出清 致伸慘遭連19賣再被抽回2.15億元",
-          "url": "https://tw.stock.yahoo.com/news/00929%E6%8F%9B%E8%82%A1%E5%80%92%E8%B2%A8%E6%BD%AE%E4%BE%86%E8%A5%B2-%E9%80%994%E6%AA%94%E5%89%94%E9%99%A4%E8%82%A1-%E5%85%A8%E9%81%AD%E6%8A%95%E4%BF%A1%E5%87%BA%E6%B8%85-%E8%87%B4%E4%BC%B8%E6%85%98%E9%81%AD%E9%80%A319%E8%B3%A3%E5%86%8D%E8%A2%AB%E6%8A%BD%E5%9B%9E2-15%E5%84%84%E5%85%83-113000423.html",
-          "source": "Yahoo股市",
-          "date": "2026-12-29 19:30",
-          "datetime": "2026-12-29T19:30:00+08:00"
+          "title": "00929 換股 16 進 16 出！台積電重返、鴻海、聯電剔除，12 月配息 0.38 元與成分股一次看",
+          "url": "https://www.managertoday.com.tw/articles/view/73055",
+          "source": "經理人",
+          "date": "2026-12-29 09:30",
+          "datetime": "2026-12-29T09:30:00+08:00"
         },
         {
           "title": "〈台股盤前要聞〉景氣燈號連12紅惟明年需觀察三大變數、00929換血聚焦半導體",
@@ -55,14 +55,6 @@
           "date": "2026-12-29 05:10",
           "datetime": "2026-12-29T05:10:03+08:00",
           "summary": "台股盤前要聞&nbsp;  1.國發會28日公布2026年11月景氣對策信號，綜合判斷分數月減1分，仍穩守39分，燈號續亮紅燈並寫下連12紅佳績。本月僅M1B受資金淨匯出變燈，領先指標亦轉為下滑。展望…"
-        },
-        {
-          "title": "〈ETF成分股調整〉00929換股聚焦半導體！台積電、群聯入列 鴻海、廣達遭剔除",
-          "url": "https://news.cnyes.com/news/id/6706734",
-          "source": "鉅亨網",
-          "date": "2026-12-28 18:13",
-          "datetime": "2026-12-28T18:13:05+08:00",
-          "summary": "臺灣指數公司今(28)日公布3檔台股指數成分股定期審核結果，其中，復華台灣科技優息ETF(00929-TW)追蹤的「特選臺灣上市上櫃科技優息指數」大換血，成分股16進、16出，最大亮點是台積電(233…"
         }
       ]
     },
@@ -125,7 +117,15 @@
       "short_names": [
         "00418A"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "00418AETF持倉清單 — TWSE:00418A",
+          "url": "https://tw.tradingview.com/symbols/TWSE-00418A/holdings/",
+          "source": "TradingView",
+          "date": "2026-12-23 16:00",
+          "datetime": "2026-12-23T16:00:00+08:00"
+        }
+      ]
     },
     {
       "base": "復華台美策略精準高息股債平衡ETF基金",
@@ -531,7 +531,7 @@
       "channel": "張貽程分析師-摩爾證券投顧-外資超錢線",
       "url": "https://www.youtube.com/watch?v=uePwxiw8PRQ",
       "date": "2026-12-29",
-      "views": 12647
+      "views": 18097
     },
     {
       "platform": "youtube",
@@ -539,7 +539,7 @@
       "channel": "Smart智富月刊",
       "url": "https://www.youtube.com/shorts/sR0EZoPxXQY",
       "date": "2026-12-23",
-      "views": 3444,
+      "views": 3469,
       "short": true
     },
     {
@@ -548,7 +548,7 @@
       "channel": "一分鐘懂",
       "url": "https://www.youtube.com/shorts/RWA5Iy90jS4",
       "date": "2026-12-28",
-      "views": 637,
+      "views": 726,
       "short": true
     },
     {
@@ -557,7 +557,7 @@
       "channel": "學吧（LearningPa）",
       "url": "https://www.youtube.com/watch?v=h-Dotcv8nYw",
       "date": "2026-12-26",
-      "views": 127357,
+      "views": 128028,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -567,29 +567,19 @@
       "channel": "芒向編輯部",
       "url": "https://www.youtube.com/watch?v=EVElJ-P6k0Q",
       "date": "2026-12-27",
-      "views": 120008,
+      "views": 126352,
       "peer": true,
       "cat": "綜合"
     },
     {
       "platform": "youtube",
-      "title": "【#台股達人秀】ep356 大反彈行情 現在該停損還是加碼？｜#游庭皓｜#王兆立【#GMoney X #金臨天下】20261225",
-      "channel": "TVBS財經",
-      "url": "https://www.youtube.com/watch?v=PcVGP3sk6LA",
-      "date": "2026-12-25",
-      "views": 106092,
+      "title": "【台股三變數】台股又V轉，這次來真的嗎？封關前就看這件事！║陳昆仁、楊惠宇、林昌興║#台股盤後",
+      "channel": "瘋狂股市福利社Free Free Free!",
+      "url": "https://www.youtube.com/watch?v=3ZetJo80fVo",
+      "date": "2026-12-28",
+      "views": 125883,
       "peer": true,
       "cat": "市場趨勢"
-    },
-    {
-      "platform": "youtube",
-      "title": "0050.0056回本先賣再買低?! 【#財經風向球】精華版 ft.蕭碧燕 20261225 @中天電視CtiTv @中天財經頻道CtiFinance",
-      "channel": "中天財經頻道",
-      "url": "https://www.youtube.com/watch?v=GXmV8C8Wd00",
-      "date": "2026-12-25",
-      "views": 103814,
-      "peer": true,
-      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -597,7 +587,27 @@
       "channel": "BC 股倉",
       "url": "https://www.youtube.com/watch?v=6g8BZ48WijI",
       "date": "2026-12-26",
-      "views": 103245,
+      "views": 105542,
+      "peer": true,
+      "cat": "高股息"
+    },
+    {
+      "platform": "youtube",
+      "title": "0050.0056回本先賣再買低?! 【#財經風向球】精華版 ft.蕭碧燕 20261225 @中天電視CtiTv @中天財經頻道CtiFinance",
+      "channel": "中天財經頻道",
+      "url": "https://www.youtube.com/watch?v=GXmV8C8Wd00",
+      "date": "2026-12-25",
+      "views": 104624,
+      "peer": true,
+      "cat": "市值型"
+    },
+    {
+      "platform": "youtube",
+      "title": "2027年一定要買的最佳高股息ETF組合",
+      "channel": "晨星 DayStar Brilliant",
+      "url": "https://www.youtube.com/watch?v=4RUH88MwZ84",
+      "date": "2026-12-29",
+      "views": 97765,
       "peer": true,
       "cat": "高股息"
     },
@@ -607,29 +617,9 @@
       "channel": "阳光财经",
       "url": "https://www.youtube.com/watch?v=ffWKRhz9Rk0",
       "date": "2026-12-25",
-      "views": 77140,
+      "views": 77535,
       "peer": true,
       "cat": "綜合"
-    },
-    {
-      "platform": "youtube",
-      "title": "2027年一定要買的最佳高股息ETF組合",
-      "channel": "晨星 DayStar Brilliant",
-      "url": "https://www.youtube.com/watch?v=4RUH88MwZ84",
-      "date": "2026-12-29",
-      "views": 75037,
-      "peer": true,
-      "cat": "高股息"
-    },
-    {
-      "platform": "youtube",
-      "title": "【週末鈔能力】台股漲到過年安啦？0050+這兩檔ETF年領近百萬股息！ft.安爸、施雅棠｜趙慶翔 #財經鈔能力",
-      "channel": "TVBS財經",
-      "url": "https://www.youtube.com/watch?v=mChfayD2g84",
-      "date": "2026-12-27",
-      "views": 54677,
-      "peer": true,
-      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -637,10 +627,20 @@
       "channel": "陳昆仁分析師-摩爾證券投顧",
       "url": "https://www.youtube.com/shorts/oui6twckWnk",
       "date": "2026-12-25",
-      "views": 54163,
+      "views": 55286,
       "peer": true,
       "short": true,
       "cat": "基金"
+    },
+    {
+      "platform": "youtube",
+      "title": "【週末鈔能力】台股漲到過年安啦？0050+這兩檔ETF年領近百萬股息！ft.安爸、施雅棠｜趙慶翔 #財經鈔能力",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=mChfayD2g84",
+      "date": "2026-12-27",
+      "views": 55085,
+      "peer": true,
+      "cat": "市值型"
     },
     {
       "platform": "youtube",
@@ -648,15 +648,15 @@
       "channel": "一綺聊股",
       "url": "https://www.youtube.com/watch?v=Xb6II4TIymU",
       "date": "2026-12-27",
-      "views": 41696,
+      "views": 42094,
       "peer": true,
       "cat": "主動式"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00929、00991A、00986D、00983T（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00929、00991A、00986D、00418A、00983T（詳下方新聞標籤）",
     "品牌焦點：00983T 復華台美策略精準高息股債平衡ETF｜成分股？配息？優缺點？（StockFeel 股感）",
     "社群聲量最高：[情報] 00929成分股定期審核結果（47 推）",
-    "YouTube 熱片：台股跌完了嗎？專業投資人都在看的3個指標，教你判斷買賣時機（學吧（LearningPa）・127,357 次觀看）"
+    "YouTube 熱片：台股跌完了嗎？專業投資人都在看的3個指標，教你判斷買賣時機（學吧（LearningPa）・128,028 次觀看）"
   ]
 }
