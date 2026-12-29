@@ -1,6 +1,6 @@
 ---
 name: news-writer
-description: 「全部更新」步驟 2 寫當日新聞報告或行事曆的子代理（美股 v1／v2、台股、總經、行事曆各一個）。只載入需要的工具與規則，不載入專案的總規則檔。
+description: 「全部更新」步驟 2 寫當日新聞報告或行事曆的子代理（美股、台股、總經、行事曆各一個）。只載入需要的工具與規則，不載入專案的總規則檔。
 tools: Read, Write, Edit, Bash, Grep, Glob, WebSearch, WebFetch
 omitClaudeMd: true
 ---

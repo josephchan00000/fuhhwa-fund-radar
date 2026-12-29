@@ -85,7 +85,7 @@ def test_us_session_skips_weekend():
 
 
 def test_specs_present():
-    assert "重要度" in usnews.SPEC_V1 and "精簡版" in usnews.SPEC_V2
+    assert "重要度" in usnews.SPEC_V1 and not hasattr(usnews, "SPEC_V2")          # 精簡版 2026-12-31 起停寫（網頁只顯示完整版）
     assert "【新事件】" in usnews.SPEC_V1 and "至少 4 則" in usnews.SPEC_V1   # 多找、標事件屬性
     assert usnews.BANNED and "保證" in usnews.BANNED
 

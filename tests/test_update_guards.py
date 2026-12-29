@@ -206,9 +206,9 @@ def test_specs_require_deep_pick():
 
 def test_specs_carry_depth_and_move_rules():
     # 2026-08-19 使用者：排程模型內容不夠深入＋每卡加「漲跌分析」欄——
-    # 深度與漲跌分析規則須注入五份版型（提示包是子代理唯一輸入，掉了規則＝白改）
+    # 深度與漲跌分析規則須注入四份版型（提示包是子代理唯一輸入，掉了規則＝白改）
     from arm import macronews, twnews, usnews
-    for spec in (usnews.SPEC_V1, usnews.SPEC_V2, twnews.SPEC_PRE, twnews.SPEC_POST,
+    for spec in (usnews.SPEC_V1, twnews.SPEC_PRE, twnews.SPEC_POST,
                  macronews.SPEC_MACRO):
         assert "漲跌分析" in spec                      # 欄位＋move_note 規格
         assert "後續觀察" in spec and "因果鏈" in spec   # depth_note 硬性深度要求
@@ -219,9 +219,9 @@ def test_specs_carry_depth_and_move_rules():
 
 def test_specs_carry_selection_rules():
     # 選題邏輯由上而下（2026-08-19 使用者：「要真的篩到熱門、市場真正重要的新聞」）：
-    # 選題五步＋評分校準注入五份版型；「清單外異常照抓」的開放式判準必須在（防閘門限縮選題範圍）
+    # 選題五步＋評分校準注入四份版型；「清單外異常照抓」的開放式判準必須在（防閘門限縮選題範圍）
     from arm import macronews, twnews, usnews
-    for spec in (usnews.SPEC_V1, usnews.SPEC_V2, twnews.SPEC_PRE, twnews.SPEC_POST,
+    for spec in (usnews.SPEC_V1, twnews.SPEC_PRE, twnews.SPEC_POST,
                  macronews.SPEC_MACRO):
         assert "選題流程" in spec and "補漏自查" in spec       # pick_note 五步
         assert "評分校準" in spec and "湊卡工具" in spec       # SEV_RUBRIC 證據錨定
@@ -384,24 +384,24 @@ def test_yt_watch_chip_flags_zero_youtube(tmp_path, monkeypatch):
 
 
 def test_brief_style_in_all_five_templates():
-    """速覽／總覽文風規格要進五份版型（美股 v1/v2、台股盤前/盤後、總經）——
+    """速覽／總覽文風規格要進四份版型（美股、台股盤前/盤後、總經）——
     生效條件同其他提示包規則：merge 進 main 後做一次「排程搬家」。"""
     from arm import macronews, twnews, usnews
     assert "≤ 220 字" in usnews.BRIEF_STYLE and "粗體要有落點" in usnews.BRIEF_STYLE
     assert "段名與內規說明一律不寫" in usnews.BRIEF_STYLE      # 「一句帶過」那類標籤
-    for spec in (usnews.SPEC_V1, usnews.SPEC_V2, twnews.SPEC_PRE, twnews.SPEC_POST,
+    for spec in (usnews.SPEC_V1, twnews.SPEC_PRE, twnews.SPEC_POST,
                  macronews.SPEC_MACRO):
         assert "速覽／總覽段的寫法" in spec
 
 
 def test_card_read_rule_in_all_five_templates():
-    """卡片可讀性規格要進五份版型；同時確認 HILITE_RULE 的粗體上限已放寬
+    """卡片可讀性規格要進四份版型；同時確認 HILITE_RULE 的粗體上限已放寬
     （原本「每欄至多 2 處」正是台股卡只有 0–3 處粗體的來源）。"""
     from arm import macronews, twnews, usnews
     assert "每句 ≤40 字" in usnews.READ_RULE and "結論詞組也要標" in usnews.READ_RULE
     assert "每欄 **2–3 處**" in usnews.HILITE_RULE
     assert "每欄至多 2 處" not in usnews.HILITE_RULE   # 舊上限指令已移除（註解裡的引述不算）
-    for spec in (usnews.SPEC_V1, usnews.SPEC_V2, twnews.SPEC_PRE, twnews.SPEC_POST,
+    for spec in (usnews.SPEC_V1, twnews.SPEC_PRE, twnews.SPEC_POST,
                  macronews.SPEC_MACRO):
         assert "卡片可讀性" in spec
 

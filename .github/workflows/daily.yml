@@ -6,7 +6,7 @@ name: 復華基金追蹤版本 每日 routine
 # 新聞「內容」採「半自動・用訂閱額度」：CI 只自動刷新 NAV／持股快照／提示包＋重建儀表板；
 # 新聞內容由「會上網查證的 Claude（你的訂閱額度）」產出——每天早上請 Claude 依當日提示包
 # （reports/usnews/prompts/{date}.md、reports/twnews/prompts/{date}.md）上網查證後回存：
-#   · reports/usnews/{date}_v1.md、_v2.md（昨夜美股）
+#   · reports/usnews/{date}_v1.md（昨夜美股）
 #   · reports/twnews/{date}.md（台股，盤前/盤後自適應）
 # 未補當日新聞時，儀表板自動退回最近一份並標合規燈，不會壞。
 # （備註：訂閱制 OAuth 權杖不適合放 CI 無人值守自動跑——官方 Action 有已知標頭 bug，
@@ -96,7 +96,7 @@ jobs:
           if [ -z "$REF" ]; then echo "無今日新聞來源（NEWS_REF 空、無分支含今日報告）——僅重刷資料"; exit 0; fi
           REF=$(git rev-parse "$REF")      # 固定成 commit 編號：後面再抓別的東西會蓋掉 FETCH_HEAD
           # 只取「今日」檔案——整目錄 checkout 會把分支上的舊日期檔倒灌覆蓋 main（審查 #4）
-          for f in "reports/usnews/${TODAY}_v1.md" "reports/usnews/${TODAY}_v2.md" \
+          for f in "reports/usnews/${TODAY}_v1.md" \
                    "reports/twnews/${TODAY}.md" "reports/macronews/${TODAY}.md" \
                    "reports/macrocal/${TODAY}.md" \
                    "reports/usnews/prompts/${TODAY}.md" "reports/twnews/prompts/${TODAY}.md" \
