@@ -5,6 +5,8 @@
 一天一個檔的分片（data/lab/mkt、pos…）兩邊日期一定一樣，改看內容：main 有、本班沒有的那幾塊（例如櫃買行情 q_tp）併進本班的檔
 （同一天 15:49 那次，977 檔櫃買行情也是這樣不見的，19:07 才補回來）。
 
+最後重算持股簡介缺口檔（recount_gap）。
+
 用法：python3 scripts/keep_newer.py [main 的位置，預設 origin/main]
 """
 from __future__ import annotations
@@ -100,6 +102,16 @@ def pick(ref: str = "origin/main", today: str | None = None) -> list[tuple[str, 
     return out
 
 
+def recount_gap() -> None:
+    """持股簡介缺口檔是算出來的，兩班各寫一份會被逐行拼成「數量用這班的、清單用那班的」
+    （2026-12-29 21:59：清單有 TIMKEN、數量寫 0，補簡介那一步看到 0 就跳過）→ 用合併後的持股重算一次。"""
+    try:
+        subprocess.run([sys.executable, "scripts/check_holdings_intro.py"], cwd=ROOT, check=False, timeout=60)
+        subprocess.run(["git", "add", "-f", "data/holdings_intro_gap.json"], cwd=ROOT, check=False)
+    except subprocess.TimeoutExpired:
+        print("[挑新的] 持股簡介缺口重算逾時，沿用合併後的檔")
+
+
 def main() -> None:
     ref = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
     for f, a, b in pick(ref):
@@ -107,6 +119,7 @@ def main() -> None:
         print(f"[挑新的] {f}：本班到 {a}、main 到 {b} → 用 main 的")
     for f, ks in add_missing(ref):
         print(f"[挑新的] {f}：本班少了 {'、'.join(ks)} → 從 main 併進來")
+    recount_gap()
 
 
 if __name__ == "__main__":
