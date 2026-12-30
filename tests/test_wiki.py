@@ -212,19 +212,24 @@ def test_claude_md_is_slim_and_imports_index():
 
 
 def test_routine_prompts_targets_still_in_claude_md():
-    """排程 prompt 指名引用的指令與步驟（排程搬家照抄原文，改不了 prompt）。①～⑦ 原文在 CLAUDE.md；
-    ⑧ 盤前重估觸發（2026-11-13）CLAUDE.md 放不下（字數上限），原文只在 wiki/ops/routines.md、CLAUDE.md 那一行指過去。"""
-    prompts = [s for s in TEXT.split("\n") if s.startswith("> （排程自動觸發）")]
-    assert len(prompts) == 6                          # 2026-12-25：③ 併進 ⑨，只留一行說明
-    for n in "①②③④⑤⑥⑦":
-        assert f"Routine prompt 原文{n}" in TEXT
+    """排程 prompt 指名引用的指令與步驟（排程搬家照抄原文，改不了 prompt）。在用的 ①⑤⑥⑦ 原文在 CLAUDE.md；
+    ②④⑧⑨ 2026-12-31 起停用（準時鐘觸發），原文只在 wiki/ops/routines.md、CLAUDE.md 一行指過去——要改回來時得找得到。"""
     rt = (ROOT / "wiki" / "ops" / "routines.md").read_text(encoding="utf-8")
+    active = [s for s in TEXT.split("\n") if s.startswith("> （排程自動觸發）")]
+    prompts = [s for s in rt.split("\n") if s.startswith("> （排程自動觸發）")]
+    assert len(active) == 4 and len(prompts) == 8 and set(active) <= set(prompts)      # ③ 2026-12-25 併進 ⑨，沒有原文
+    for n in "①⑤⑥⑦":
+        assert f"Routine prompt 原文{n}" in TEXT
+    assert "Routine prompt 原文②③④⑧⑨——（2026-12-31 起停用" in TEXT and "要改回 Routine 時原文在 wiki/ops/routines.md" in TEXT
+    for n, nm in (("②", "盤後籌碼即時更新(台北 15:33)"), ("④", "美股收盤序列更新(台北週二～五 05:08)"),
+                  ("⑧", "盤前重估觸發(台北 07:52)"), ("⑨", "晚間更新(台北 21:47)")):
+        assert f"### Routine prompt 原文{n}" in rt and f"{n} `復華基金雷達 {nm}`｜`" in rt
     p8 = rt.split("### Routine prompt 原文⑧", 1)[1]
-    assert "prompt＝wiki/ops/routines.md 原文⑧" in TEXT and "workflow_id=fut_preopen.yml" in p8
+    assert "workflow_id=fut_preopen.yml" in p8
     assert (ROOT / ".github" / "workflows" / "fut_preopen.yml").exists()
     p9 = rt.split("### Routine prompt 原文⑨", 1)[1]
-    assert "prompt＝wiki/ops/routines.md 原文⑨" in TEXT and "afterhours_refresh.yml、etf_holdings.yml" in p9
-    p5 = next(s for s in prompts if "ETF 募集週掃——" in s)
+    assert "afterhours_refresh.yml、etf_holdings.yml" in p9
+    p5 = next(s for s in active if "ETF 募集週掃——" in s)
     assert "當月第一個週一" in p5 and "原文⑥" in p5 and p5 in rt        # 策略探勘沒有自己的 Routine，由 ⑤ 排
     for f in (".claude/skills/equity-report/SKILL.md", "scripts/eq_queue.py", "scripts/eq_facts.py", "scripts/check_eq.py"):
         assert f in "\n".join(prompts) and (ROOT / f).exists(), f"⑦ 引用的 {f} 不見了"
