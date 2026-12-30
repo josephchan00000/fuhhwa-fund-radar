@@ -11,6 +11,9 @@ on:
         default: ""
   schedule:
     - cron: "11 3,9,15,21 * * *"     # 遲到也沒關係：只看接力有沒有斷，斷了就重新開始
+  workflow_run:                      # 這幾支不管怎麼開跑的，跑完都順便看一次接力有沒有斷（2026-12-31 起四個 Routine 停用，只剩這支負責準時）
+    workflows: ['復華基金追蹤版本 每日 routine', '盤後數據刷新（籌碼／ETF 績效／NAV 當晚更新）', 'ETF 每日持股（彙整站雙源）', '台指期早盤 盤前取樣']
+    types: [completed]
 
 permissions:
   contents: read
@@ -36,9 +39,12 @@ jobs:
       - run: python3 scripts/ontime.py tick --last "$LAST"
 
   revive:
-    if: github.event_name == 'schedule'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: clock-revive            # 一個一個看，免得兩個同時重新開始、變成兩條接力
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

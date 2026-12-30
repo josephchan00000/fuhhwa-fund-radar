@@ -8,11 +8,11 @@
 
 ## 現在怎麼運作
 
-基金前十大持股每一檔都要在 `config/holding_profiles.json` 有一段簡介。持股在 CI 每天抓，缺的簡介由三道防呆抓出來、每天下午補上：
+基金前十大持股每一檔都要在 `config/holding_profiles.json` 有一段簡介。持股在 CI 每天抓，缺的簡介由三道防呆抓出來、每天早上補上：
 
 1. **CI 端即時偵測**：`daily_fund.sh` 在建表前跑 `scripts/check_holdings_intro.py`，把缺口寫 `data/holdings_intro_gap.json`（入庫），
    儀表板「網頁更新時間」列顯示 🔴「N 檔缺簡介」警示章。
-2. **每日固定補齊迴路**：主責＝15:33 盤後籌碼 Routine 步驟②；晨間 9⑤ 只讀、連兩天紅才 backstop。讀 gap 檔見 🔴 → WebSearch 補 `config/holding_profiles.json` 並 push。
+2. **每日固定補齊迴路**：06:35「全部更新」開場檢查看到缺口，就在子代理寫新聞時補（2026-12-31 起；之前是 15:33 那班）。讀 gap 檔見 🔴 → WebSearch 補 `config/holding_profiles.json` 並 push。
    **push 就落地**：該檔已入 daily.yml 自動併檔通道（`scripts/merge_channel.py` 逐筆合併＋有簡介筆數不得減少，沒過就保 main 版），不需 PR/merge/dispatch/監看。
 3. **pytest 守覆蓋**：`tests/test_holdings_intro.py` 斷言「已入庫的基金快照前十大 100% 有簡介」，容器端一旦看到含新標的的快照就會紅、逼在發佈前補齊。
 

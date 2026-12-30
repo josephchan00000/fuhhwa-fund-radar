@@ -131,6 +131,14 @@ def test_guard_晚間窗不受午後籌碼已在影響():
     assert af.guard_decision(_tw(2026, 8, 3, 18, 58), c, trading=True) == "RUN"
 
 
+def test_guard_深夜回頭看_都到了就SKIP_缺一樣就RUN():
+    ok = _chips(inst_days=("2026-08-03",), margin_days=("2026-08-03",), as_of="2026-08-03 21:50")
+    at = _tw(2026, 8, 3, 22, 51)
+    assert af.guard_decision(at, ok, True, _index(nav="2026/08/03")) == "SKIP"
+    assert af.guard_decision(at, _chips(inst_days=("2026-08-03",), as_of="2026-08-03 21:50"), True, _index(nav="2026/08/03")) == "RUN"
+    assert af.guard_decision(at, ok, True, _index(nav="2026/07/30")) == "RUN" and af.guard_decision(at, ok, True, {}) == "RUN"
+
+
 # ── 警示檔寫/清（不製造空 commit） ──────────────────────────
 
 def test_write_alert_健康且本來乾淨不動檔(tmp_path, monkeypatch):

@@ -17,7 +17,7 @@
   --assert  缺口非空 → exit 1（放在 workflow 最後一步：run 標 ❌、GitHub 寄 failure 信）。
 
 時窗規則（交易日才斷言；15:05 前與時窗間為 grace 不斷言）：
-  16:30 後：inst_total（三大法人）序列須含今日（證交所 ~15:00 公布、15:33 Routine 觸發）。
+  16:30 後：inst_total（三大法人）序列須含今日（證交所 ~15:00 公布、準時鐘 15:33 觸發）。
   22:45 後：margin_bal（融資融券，~21:30 公布）須含今日；全基金最新 nav_date
             不得早於上一交易日（境內 NAV 傍晚公布、海外 T+1——只驗「沒有連兩天斷更」，
             避免對正常 T+1 誤報）。
@@ -144,16 +144,18 @@ def _parse_asof(chips: dict | None) -> datetime | None:
         return None
 
 
-def guard_decision(now: datetime, chips: dict | None, trading: bool) -> str:
+def guard_decision(now: datetime, chips: dict | None, trading: bool, index_doc: dict | None = None) -> str:
     """盤後場次抓取前守門：SKIP＝目標數據已到位／剛抓過，本場次零請求早退。"""
     hm = _HHMM(now.hour, now.minute)
     series = (chips or {}).get("series") or {}
     if trading and _HHMM(15, 5) <= hm < _HHMM(18, 0) \
             and now.date().isoformat() in (series.get("inst_total") or {}):
-        return "SKIP"                      # 午後窗：當日籌碼已在（15:33 場次已成功）
+        return "SKIP"                      # 午後窗：當日籌碼已在（15:33 場次已成功；準時鐘 16:20 回頭看也走這裡）
     asof = _parse_asof(chips)
     if hm >= _HHMM(18, 0) and asof and (now - asof) <= timedelta(minutes=_GUARD_FRESH_MIN):
-        return "SKIP"                      # 晚間窗：30 分鐘內剛有場次跑完（如 18:58 dispatch）
+        return "SKIP"                      # 晚間窗：30 分鐘內剛有場次跑完
+    if index_doc is not None and hm >= _HHMM(22, 45) and not compute_missing(now, chips, index_doc, trading):
+        return "SKIP"                      # 準時鐘 22:50 回頭看：融資融券、淨值都到了就不用再跑（休市日也不用）
     return "RUN"
 
 
@@ -184,7 +186,7 @@ def main() -> int:
     trading = is_trading_day(today, _macrocal_text(today))
 
     if args.guard:
-        print(guard_decision(now, chips, trading))
+        print(guard_decision(now, chips, trading, _load(INDEX_FP) or {}))
         return 0
 
     missing = compute_missing(now, chips, _load(INDEX_FP), trading)

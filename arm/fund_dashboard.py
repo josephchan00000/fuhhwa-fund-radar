@@ -428,7 +428,7 @@ def _factcheck_chip(today=None) -> str:
 def _intro_gap_chip() -> str:
     """持股簡介缺口警示章（讀 data/holdings_intro_gap.json；scripts/check_holdings_intro.py 產）。
     2026-07-23 使用者需求：前十大簡介一再漏掉——缺口>0 時在網頁更新時間列顯示紅色 ⚠，
-    列出缺簡介的持股名，15:33 盤後班見到即 WebSearch 補進 holding_profiles.json。
+    列出缺簡介的持股名，06:35 那班見到即 WebSearch 補進 holding_profiles.json。
     2026-10-21 起缺口檔也含 ETF 持股（items 的 src＝"etf"）；2026-10-24 起也含配置頁美股列的股票（src＝"usqm"）。
     全覆蓋（count=0）或無檔＝不顯示。"""
     fp = ROOT_DIR / "data" / "holdings_intro_gap.json"

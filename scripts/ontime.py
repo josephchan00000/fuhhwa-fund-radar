@@ -28,7 +28,9 @@ SLOTS = [                      # 台北時間、星期（1＝週一）、要觸�
     ("05:32", {2, 3, 4, 5}, ("afterhours_refresh.yml", "etf_holdings.yml")),    # VIX 冬天 05:15 才收盤、報價又延遲 15 分鐘；05:08 抓的話那天的 VIX 一定缺
     ("07:52", WD, ("fut_preopen.yml",)),
     ("15:33", WD, ("afterhours_refresh.yml",)),
+    ("16:20", WD, ("afterhours_refresh.yml",)),                       # 回頭看：三大法人已經有就自己早退（check_afterhours_fresh.py --guard）
     ("21:47", WD, ("afterhours_refresh.yml", "etf_holdings.yml")),
+    ("22:50", WD, ("afterhours_refresh.yml",)),                       # 回頭看：融資融券、淨值都有就自己早退
 ]
 
 
@@ -95,15 +97,23 @@ def tick(last: str, dry: bool = False) -> int:
     return 1 if bad else 0
 
 
+def running(wf: str) -> int:
+    """這支 workflow 用指令觸發、還沒跑完的有幾輪。"""
+    return sum(json.loads(_api(f"{_wf(wf)}/runs?event=workflow_dispatch&status={s}&per_page=1"))["total_count"]
+               for s in ("waiting", "queued", "pending", "in_progress"))
+
+
 def revive() -> int:
-    n = 0
-    for s in ("waiting", "queued", "pending", "in_progress"):
-        n += json.loads(_api(f"{_wf('clock.yml')}/runs?event=workflow_dispatch&status={s}&per_page=1"))["total_count"]
-    if n:
-        print(f"接力還在（{n} 棒），不用管")
-        return 0
+    for i in range(2):                       # 看兩次：剛好在交棒的那一兩秒會看不到人，隔一下再看才算數
+        n = running("clock.yml")
+        if n:
+            print(f"接力還在（{n} 棒），不用管")
+            return 0
+        if i == 0:
+            time.sleep(20)
+    last = datetime.now(TW) - timedelta(minutes=LATE - HOP)      # 第一棒 HOP 分鐘後才醒：斷掉的這段時間錯過的班一起補
     print("沒有人在接力——重新開始")
-    return 0 if fire("clock.yml") else 1
+    return 0 if fire("clock.yml", "-f", f"inputs[last]={last.isoformat(timespec='seconds')}") else 1
 
 
 def main() -> int:
