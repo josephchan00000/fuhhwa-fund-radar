@@ -92,6 +92,44 @@ def test_recheck_slots_follow_each_afterhours_run():
     assert min(b - a for a, b in zip(al, al[1:])) >= C.HOP + 3                   # 太近的話後面那班會晚
 
 
+def test_recheck_fires_only_when_something_is_missing(monkeypatch, capsys):
+    """2026-12-30 22:50 第一次實跑：資料都到了還是空跑 6 分鐘、多部署一次 → 先看 main，都有就不觸發。"""
+    assert C.RECHECK <= {h for h, _, _ in C.SLOTS}
+    for hm, need in (("22:50", False), ("22:50", True), ("21:47", False)):
+        fired = []
+        monkeypatch.setattr(C, "fire", lambda *a: fired.append(a[0]) or True)
+        monkeypatch.setattr(C, "waited_min", lambda: 30.2)
+        monkeypatch.setattr(C, "due", lambda *a, **k: [(T(f"2026-12-30T{hm}"), ("afterhours_refresh.yml",))])
+        monkeypatch.setattr(C, "missing", lambda now: ["當日融資融券餘額"] if need else [])
+        assert C.tick("") == 0
+        assert fired == (["clock.yml"] if hm in C.RECHECK and not need else ["afterhours_refresh.yml", "clock.yml"])
+
+
+def test_missing_uses_the_watchdog_rules(monkeypatch):
+    import json
+    docs = {"macro_chips": {"series": {"inst_total": {"2026-12-30": 1}, "margin_bal": {"2026-12-29": 1}}}, "_index": {"funds": [{"nav_date": "2026/12/29"}]}}
+    monkeypatch.setenv("GITHUB_REPOSITORY", "a/b")
+    monkeypatch.setattr(C, "_api", lambda *a: json.dumps(docs[a[-1].rsplit("/", 1)[1][:-5]]))
+    assert C.missing(T("2026-12-30T16:31")) == [] and C.missing(T("2026-12-30T22:50")) == ["當日融資融券餘額"]
+    assert len(C.missing(T("2026-12-31T16:31"))) == 1 and C.missing(T("2027-01-01T22:50")) == []      # 1/1 台股休市
+    monkeypatch.setattr(C, "_api", lambda *a: "not json")
+    assert C.missing(T("2026-12-30T22:50"))[0].startswith("檢查不了")                                  # 讀不到 → 照樣觸發
+
+
+def test_clock_checks_out_what_recheck_needs():
+    y = (ROOT / ".github/workflows/clock.yml").read_text(encoding="utf-8")
+    tick = y.split("  revive:")[0]
+    files = re.search(r"sparse-checkout: \|.*\n((?: {12}\S+\n)+)", tick).group(1).split()
+    assert "scripts/ontime.py" in files and all((ROOT / f).exists() for f in files)
+    import shutil, subprocess, tempfile                                                             # 只有這幾個檔也要跑得動
+    with tempfile.TemporaryDirectory() as d:
+        for f in files:
+            (Path(d) / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / f, Path(d) / f)
+        r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0,'scripts'); import check_afterhours_fresh as a, datetime as D; print(a.is_trading_day(D.date(2026,12,30),None), a.is_trading_day(D.date(2027,1,1),None))"], cwd=d, capture_output=True, text=True)
+    assert r.stdout.split() == ["True", "False"], r.stderr
+
+
 def _revive(monkeypatch, seen):
     fired, seq = [], iter(seen)
     monkeypatch.setattr(C, "running", lambda wf: next(seq))

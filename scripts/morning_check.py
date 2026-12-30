@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """06:35「全部更新」開場檢查（2026-12-31 起）：昨天盤後到清晨的資料齊不齊、準時鐘還在不在；有缺就當場補觸發。
 
-05:08／07:52／15:33／21:47 四個 Routine 停用後，平日沒有人在班後回頭看：當天由準時鐘多跑一次補（scripts/ontime.py 16:20、22:50），
+05:08／07:52／15:33／21:47 四個 Routine 停用後，平日沒有人在班後回頭看：當天由準時鐘多跑一次補（scripts/ontime.py 16:31、22:50），
 隔天早上由這一支總檢查一次。只讀 origin/main 與 GitHub 的執行紀錄，不抓資料。
 
   TZ=Asia/Taipei python3 scripts/morning_check.py          缺的會補觸發

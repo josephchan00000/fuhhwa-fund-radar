@@ -150,12 +150,12 @@ def guard_decision(now: datetime, chips: dict | None, trading: bool, index_doc: 
     series = (chips or {}).get("series") or {}
     if trading and _HHMM(15, 5) <= hm < _HHMM(18, 0) \
             and now.date().isoformat() in (series.get("inst_total") or {}):
-        return "SKIP"                      # 午後窗：當日籌碼已在（15:33 場次已成功；準時鐘 16:20 回頭看也走這裡）
+        return "SKIP"                      # 午後窗：當日籌碼已在（15:33 場次已成功）
     asof = _parse_asof(chips)
     if hm >= _HHMM(18, 0) and asof and (now - asof) <= timedelta(minutes=_GUARD_FRESH_MIN):
         return "SKIP"                      # 晚間窗：30 分鐘內剛有場次跑完
     if index_doc is not None and hm >= _HHMM(22, 45) and not compute_missing(now, chips, index_doc, trading):
-        return "SKIP"                      # 準時鐘 22:50 回頭看：融資融券、淨值都到了就不用再跑（休市日也不用）
+        return "SKIP"                      # 融資融券、淨值都到了就不用再抓（休市日也不用）
     return "RUN"
 
 

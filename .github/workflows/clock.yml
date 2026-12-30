@@ -11,7 +11,7 @@ on:
         default: ""
   schedule:
     - cron: "11 3,9,15,21 * * *"     # 遲到也沒關係：只看接力有沒有斷，斷了就重新開始
-  workflow_run:                      # 這幾支不管怎麼開跑的，跑完都順便看一次接力有沒有斷（2026-12-31 起四個 Routine 停用，只剩這支負責準時）
+  workflow_run:                      # 這幾支由 GitHub 定時或推送開跑的，跑完都順便看一次接力有沒有斷（準時鐘自己觸發的不會引發這個，那時接力本來就在）
     workflows: ['復華基金追蹤版本 每日 routine', '盤後數據刷新（籌碼／ETF 績效／NAV 當晚更新）', 'ETF 每日持股（彙整站雙源）', '台指期早盤 盤前取樣']
     types: [completed]
 
@@ -35,7 +35,16 @@ jobs:
       LAST: ${{ inputs.last }}
     steps:
       - uses: actions/checkout@v4
-        with: {ref: main, sparse-checkout: scripts/ontime.py, sparse-checkout-cone-mode: false}
+        with:
+          ref: main
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |           # 後面幾個是「回頭看」用的（判斷當天資料缺不缺、是不是交易日）
+            scripts/ontime.py
+            scripts/check_afterhours_fresh.py
+            arm/__init__.py
+            arm/clock.py
+            arm/twholidays.py
+            data/tw_holidays.json
       - run: python3 scripts/ontime.py tick --last "$LAST"
 
   revive:
