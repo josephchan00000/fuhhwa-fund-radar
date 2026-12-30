@@ -83,6 +83,40 @@ def test_next_leg_is_called_with_the_mark(monkeypatch):
     assert C.tick("") == 0 and len(fired) == 1 and fired[0][0] == "clock.yml" and fired[0][2].startswith("inputs[last]=20")
 
 
+def test_recheck_slots_follow_each_afterhours_run():
+    """四個 Routine 停用後沒有人在班後回頭看：下午、晚上各多跑一次，缺了才會真的抓（早退條件在 check_afterhours_fresh）。"""
+    hm = [int(h[:2]) * 60 + int(h[3:]) for h, _, w in C.SLOTS if "afterhours_refresh.yml" in w and h > "12:00"]
+    assert len(hm) == 4 and hm == sorted(hm)
+    assert hm[1] - hm[0] >= 40 and hm[1] < 18 * 60 and hm[3] - hm[2] >= 40 and hm[3] >= 22 * 60 + 45
+    al = sorted(int(h[:2]) * 60 + int(h[3:]) for h, _, _ in C.SLOTS)
+    assert min(b - a for a, b in zip(al, al[1:])) >= C.HOP + 3                   # 太近的話後面那班會晚
+
+
+def _revive(monkeypatch, seen):
+    fired, seq = [], iter(seen)
+    monkeypatch.setattr(C, "running", lambda wf: next(seq))
+    monkeypatch.setattr(C, "fire", lambda *a: fired.append(a) or True)
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    assert C.revive() == 0
+    return fired
+
+
+def test_revive_looks_twice_and_covers_the_gap(monkeypatch):
+    assert _revive(monkeypatch, [1]) == [] and _revive(monkeypatch, [0, 1]) == []       # 交棒那一兩秒看不到人 → 再看一次
+    f = _revive(monkeypatch, [0, 0])
+    assert len(f) == 1 and f[0][0] == "clock.yml"
+    last = datetime.fromisoformat(f[0][2].split("=", 1)[1])
+    woke = datetime.now(C.TW) + timedelta(minutes=C.HOP)
+    assert timedelta(minutes=C.LATE - 1) < woke - last < timedelta(minutes=C.LATE + 1)  # 錯過的班補得回來
+
+
+def test_watched_workflow_names_exist():
+    y = (ROOT / ".github/workflows/clock.yml").read_text(encoding="utf-8")
+    want = re.findall(r"'([^']+)'", re.search(r"workflows: \[(.+)\]", y).group(1))
+    have = {re.search(r"^name: (.+)$", p.read_text(encoding="utf-8"), re.M).group(1).strip() for p in (ROOT / ".github/workflows").glob("*.yml")}
+    assert len(want) == 4 and set(want) <= have
+
+
 def test_workflow_matches_script():
     y = (ROOT / ".github/workflows/clock.yml").read_text(encoding="utf-8")
     assert f"Wait timer＝{C.HOP} 分" in y and "name: clock\n" in y

@@ -147,7 +147,7 @@ def test_儀表板簡介鍵分開_缺口檢查列名稱待補(profs, tmp_path, m
     assert intro["@6861"] == "基恩斯簡介"              # 日股 6861
     assert "6861" not in intro                          # 台股 6861 睿生光電沒有簡介，不會拿到 Keyence
     assert "@1605" not in intro and intro["2330"] == "台積電簡介"
-    # 缺口檢查：名稱待補的列用「代號（國別股票，名稱待補）」＋ country，15:33 班照代號查日本公司
+    # 缺口檢查：名稱待補的列用「代號（國別股票，名稱待補）」＋ country，補簡介時照代號查日本公司
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "etf_holdings.json").write_text(json.dumps(doc, ensure_ascii=False),
                                                        encoding="utf-8")

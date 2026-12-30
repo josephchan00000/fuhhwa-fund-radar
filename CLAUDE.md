@@ -68,6 +68,9 @@
 > 內容），把資料抓取＋權威版儀表板整包丟給正式區，最後**讀 CI 入庫的 `dashboard/index.html` 驗證線上內容**
 > （截圖 Vercel 線上頁被同一套 proxy 政策擋、做不到，詳見步驟 9）。這樣可省下每次約 25 分鐘的空轉。
 
+0. **開場檢查**（秒級；2026-12-31 起，平日只有這一班會叫醒對話）：先把 origin/main 合併進本會話分支，再跑
+   `TZ=Asia/Taipei python3 scripts/morning_check.py`——昨天盤後到清晨的資料到齊沒有（缺的它自己補觸發，約 16 分鐘後進 main，晨報先照「媒體兩來源一致」寫）、
+   準時鐘還在不在、持股簡介與新 ETF 有沒有缺。**缺的簡介趁子代理寫新聞時補**（步驟 9⑤ 的極簡迴路），和新聞同一次 push。
 1. **產提示包**（本地、秒級，是 WebSearch 的輸入，**要跑**）：
    `TZ=Asia/Taipei python3 scripts/gen_usnews.py && TZ=Asia/Taipei python3 scripts/gen_twnews.py && TZ=Asia/Taipei python3 scripts/gen_macronews.py`
 2. **上網查證產新聞內容**（**Claude 專屬、不可省、~10 分**；純 Python 不杜撰新聞，此步用 WebSearch 補；可派平行子代理，各自嚴守提示包版型）：
@@ -163,7 +166,7 @@
      05:08 收盤班那天沒跑到 → 06:35 晨報照抄 02:00 的 12,617.21（+1.48%），實際收盤 12,689.82
      （+2.06%）、ADR 448.97 vs 452.00。修法＝`macrochips._CLOSE_ONLY`（sox／tsm_adr／vix）依 Yahoo
      `meta.currentTradingPeriod.regular` 判斷「仍在交易時段」→ 當日 bar 不收、且把先前誤收的同日值
-     剔除（日誌印「剔除 … 盤中值」）；收盤後的班次才寫入。**所以美股收盤後、05:08 班之前，落檔最新
+     剔除（日誌印「剔除 … 盤中值」）；收盤後的班次才寫入。**所以美股收盤後、05:32 班之前，落檔最新
      一天可能是「前一交易日」——這是正確的，不是缺資料**；晨報仍須確認最新日＝昨夜美股交易日。
    - **費半／台積電 ADR 收盤同走官方落檔（2026-08-04 新增，根治「收盤稿互斥查無一致值」）**：
      `macrochips.GLOBAL_SPECS` 已加 `sox`（^SOX）／`tsm_adr`（TSM）兩序列，CI 每日自 Yahoo 官方
@@ -345,19 +348,18 @@
          `afterhours_refresh.yml`／`etf_holdings.yml` 的同一步有 `if: steps.guard.outputs.changed == 'true'`，
          資料沒變動的空轉輪會**整步跳過**，拿那種 run 驗會什麼都看不到、誤以為沒生效。
      - Vercel `vercel.json` 已設 `Cache-Control: no-cache`（2026-08-14 多人化 Phase 1 由 no-store 改，**兩支 vercel.json 根目錄與 dashboard/ 都要一致**）：瀏覽器可存但**每次都必須向伺服器 revalidate**——內容沒變回 304（~1KB）、變了才全量下載，多人重複造訪省流（規劃時以 100–300 人上限估，實際約 30 人）；**「線上看到舊的一律是「沒部署」而非快取」的診斷鐵則不變**（每次都 revalidate，瀏覽器快取不可能是原因），別叫使用者清快取白忙。304 是否生效看對時哨兵日誌的「（記錄）帶 If-None-Match 重打」行。
-   - **⑤ 前十大簡介缺口（2026-07-23 使用者：一再漏掉；2026-08-12 全自動落地；同日改「主責＝15:33 盤後班」）**：讀
-     `git show origin/main:data/holdings_intro_gap.json`。**晨間本步驟只讀不補**（使用者 2026-08-12：
-     不佔早上、跟最簡單的那班）——count>0 → 成功推播裡帶一句「缺 N 檔簡介，15:33 班會補」即可；
-     **補齊主責＝15:33 盤後籌碼 Routine 步驟②**（該班最輕、又在晨間持股抓取之後，缺口當天下午清）。
-     **連兩天 count>0**（昨天下午沒清＝排程搬家前過渡期或該班失效）才在晨間親自跑下列迴路並查原因。
+   - **⑤ 前十大簡介缺口（2026-07-23 使用者：一再漏掉；2026-08-12 全自動落地；2026-12-31 起由 06:35 這班補）**：讀
+     `git show origin/main:data/holdings_intro_gap.json`。步驟 0 看到 count>0 就在子代理寫新聞的
+     那十分鐘照下面的迴路補，和新聞同一次 push，**不可拖慢新聞**（使用者 2026-08-12：不佔早上；15:33 那班停用前由它補）——來不及就新聞先推、補完再推一次。
+     新聞這輪 CI 抓完持股又冒出來的新缺口，留給隔天早上；**同一檔連兩天還在**＝沒併進 main，查原因。
      **2026-10-21 起缺口檔也含 ETF 持股**（`items[].src`＝`fund` 基金前十大／`etf` ETF 完整持股；
      ETF 那幾筆另帶 `ticker`＝補進 profiles 的代號、`etfs`＝哪幾檔持有）——ETF 持股原本只有測試的
      95% 門檻守，主動式天天換股、滑到 97%（72 檔）沒人發現；`etf_holdings.yml` 抓完持股也跑一次檢查。
      **2026-10-24 起也含美股三成**（`src`＝`usqm`：配置頁美股列的股票＝手上的、要買的、名單前 5 名裡手上沒有的；2026-10-28 起是選股頁美股強勢品質股那張卡列的同一批，
      `fund_intro.uncovered_us_qm`；`name`＝每週紀錄的英文公司名、`ticker`＝代號）——使用者：「美股那些公司誰知道你是什麼公司…
      台股不都有列嗎？比照著做」。美股簡介**照「美國 公司名（中文名若有），本業；細節」寫**：頁面上取「；」前那一段，
-     「，」前＝公司名（去掉「美國」與結尾括號）、後＝本業一行（`corepage.us_label`）。名單每週六換，新進前 5 名的公司週一下午這班補。
-     **極簡迴路**（15:33 班與晨間 backstop 共用；全程 ~5 分鐘、不跑任何抓取腳本）：
+     「，」前＝公司名（去掉「美國」與結尾括號）、後＝本業一行（`corepage.us_label`）。名單每週六換，新進前 5 名的公司週一早上補。
+     **極簡迴路**（全程 ~5 分鐘、不跑任何抓取腳本）：
      ① gap 檔 `items[].name` 就是快照原字串（已還原 `&amp;` 等實體）——**每檔 1 次 WebSearch** 查證（公司本業／代號／國別）；
      ② 補進 `config/holding_profiles.json`（`{原字串: {intro, ticker, country, verified, url?}}`，
         intro 純事實、避開禁用詞；country＝公司母國，如英飛凌→德國；**`url` 選填＝
@@ -377,7 +379,7 @@
      push 後 main 的 profiles 沒動：補救＝`mcp__github__actions_run_trigger` dispatch daily.yml
      （ref=main、news_ref=本分支——dispatch 用 main 的 workflow 檔，併檔段必有通道）；根治＝排程搬家。
    - **⑥ 盤後完整性警示（2026-08-03 新增）**：讀 `git show origin/main:data/afterhours_alert.json`——
-     `date`＝昨日且 `missing` 非空＝昨天盤後有缺口且到深夜都沒自癒（夜檢 Routine 應已推播過）；
+     `date`＝昨日且 `missing` 非空＝昨天盤後有缺口且到深夜都沒自癒（準時鐘 22:50 那次也沒補到，GitHub 會寄失敗信）；
      早上這班會把缺口補齊，但請在推播裡帶一句、並查 afterhours run 日誌找根因。
    - **⑦ 社群 YouTube 驗證（2026-08-07 使用者：「每次更新都順便查一下 YouTube」）**：讀
      `git show origin/main:data/fund_news.json`，`social` 內 `platform=="youtube"` 支數須 ≥1
@@ -407,7 +409,7 @@
      機制與坑見 wiki/main/etf-upcoming.md「新 ETF『自動發現』層」。
    - **⑨ 籌碼雷達推播行（2026-10-15 使用者同意：「06:35 推播多帶兩行」；現在最多十二行，Routine prompt ① 仍叫「兩行」，指的就是 `push` 欄全部）**：成功推播在 3 條市場重點之後，附上
      `git show origin/main:data/lab/val_log.json` 最新資料日（`days` 最後一個鍵）的 `push` 欄**原文照貼**：
-     第一行＝下一個交易日開盤／收盤要做的買賣（例「10/16（五）沒有排定的買賣。」），第二行＝盤前作戰圖（例「盤前 11/12（四）：預估 09:01 約 44,740（平常差 ±206）｜開盤八成在 44,325～45,155｜正常波動 ±901。」，2026-11-05 起；2026-11-12 起不帶壓力支撐；清晨 05:08 那班算好、資料日對得上才帶，見 wiki/lab/txo.md），盤前自我檢討一行（「盤前檢討（M/D）：…」，2026-11-20 起），台股新飆股有要賣要買時多一行（例「新飆股：11/2（一）開盤賣 奇鋐、買 金像電。」，2026-10-24 起），美股強勢品質股有要賣要買時多一行（例「美股強勢品質股：10/26（一）開盤賣 INSW、買 PAYC。」；2026-10-28 前叫「美股三成」），少見但勝率高的策略接下來 2 個交易日要買或賣時多一行（例「少見機會：11/3（二）收盤 S&P 500 買進（期中選舉後抱一年，抱到 2027/11/2）。」，2026-10-27 起），策略候選第一次有結果時多一行（「策略候選：新增…」，見 wiki/lab/candidates.md「新策略候選」），每週計算核對有不一致、或超過兩週沒跑時多一行（「計算核對：…」，2026-10-31 起，見 wiki/lab/chip-ui.md「後台自我驗證」），資料停住多一行，每年 1 月新指標重驗名單有變、還沒換上時 30 天內多一行（「新指標年度重驗（1/10）：…回「好」才重跑整套研究換上」，2026-11-09 起，見 wiki/lab/heat-tw.md「新項目過關」），策略熔斷有暫停、恢復、落後很久的新事件時多一行（「策略熔斷：…」，2026-11-04 起，見 wiki/lab/killswitch.md），
+     第一行＝下一個交易日開盤／收盤要做的買賣（例「10/16（五）沒有排定的買賣。」），第二行＝盤前作戰圖（例「盤前 11/12（四）：預估 09:01 約 44,740（平常差 ±206）｜開盤八成在 44,325～45,155｜正常波動 ±901。」，2026-11-05 起；2026-11-12 起不帶壓力支撐；清晨那班算好、資料日對得上才帶，見 wiki/lab/txo.md），盤前自我檢討一行（「盤前檢討（M/D）：…」，2026-11-20 起），台股新飆股有要賣要買時多一行（例「新飆股：11/2（一）開盤賣 奇鋐、買 金像電。」，2026-10-24 起），美股強勢品質股有要賣要買時多一行（例「美股強勢品質股：10/26（一）開盤賣 INSW、買 PAYC。」；2026-10-28 前叫「美股三成」），少見但勝率高的策略接下來 2 個交易日要買或賣時多一行（例「少見機會：11/3（二）收盤 S&P 500 買進（期中選舉後抱一年，抱到 2027/11/2）。」，2026-10-27 起），策略候選第一次有結果時多一行（「策略候選：新增…」，見 wiki/lab/candidates.md「新策略候選」），每週計算核對有不一致、或超過兩週沒跑時多一行（「計算核對：…」，2026-10-31 起，見 wiki/lab/chip-ui.md「後台自我驗證」），資料停住多一行，每年 1 月新指標重驗名單有變、還沒換上時 30 天內多一行（「新指標年度重驗（1/10）：…回「好」才重跑整套研究換上」，2026-11-09 起，見 wiki/lab/heat-tw.md「新項目過關」），策略熔斷有暫停、恢復、落後很久的新事件時多一行（「策略熔斷：…」，2026-11-04 起，見 wiki/lab/killswitch.md），
      最後一行＝策略驗證事件（有事件才有）。
      檔案讀不到或沒有 `push` 就省略這幾行、**不擋推播**。這幾行由 CI 重建籌碼雷達時產生（`arm/lab/valog.py`，順序與條件見 `valog.push_lines`；見 wiki/lab/chip-ui.md「版面 v4」），
      不必自己算、也不要改寫內容。
@@ -503,32 +505,27 @@
 路徑規則 `.claude/rules/*.md`＝讀到某些檔時自動載入的提醒（開頭 `paths:` 列檔案樣式，內容＝該先讀哪一頁＋幾條不能改的規則）；
 頁改名或拆頁時要一起改規則（體檢會擋）。
 
-## 指令：「排程搬家」（2026-07-24 建立，個數歷史見 wiki/ops/routines.md；2026-12-25 起**七個 Routine 一起搬**）
+## 指令：「排程搬家」（2026-07-24 建立，個數歷史見 wiki/ops/routines.md；2026-12-31 起**三個 Routine 一起搬**）
 
-使用者在**任何**對話窗打**「排程搬家」**（或「搬排程」）＝把**全部七個** Routine（每日：06:35 全部更新、07:52 盤前重估、
-15:33 盤後籌碼、週二～五 05:08 美股收盤序列、20:47 個股報告、21:47 晚間更新；每週：週一 08:05 ETF 募集週掃，每月第一個週一由它排 09:47 策略探勘；週末不跑）改綁到**當前**
-對話窗。**不要詢問、不要查證其他東西、不改任何檔案、不 commit**——固定「list → 建七個 → 刪舊的」收工（最省 token）：
+使用者在**任何**對話窗打**「排程搬家」**（或「搬排程」）＝把**全部三個** Routine（每日：06:35 全部更新、20:47 個股報告；每週：週一 08:05 ETF 募集週掃，每月第一個週一由它排 09:47 策略探勘；週末不跑）改綁到**當前**
+對話窗。**不要詢問、不要查證其他東西、不改任何檔案、不 commit**——固定「list → 建三個 → 刪舊的」收工（最省 token）：
 
 1. `list_triggers`（先用預設 limit；找不到再用 cursor 翻頁）→ 找**名稱以「復華基金雷達」開頭且
-   `enabled:true`** 的 Routine（正常應有 7 個；**2026-11-04 起 ⑦ 個股報告暫停＝6 個**；多出 18:58 或 09:47 那兩個＝還沒合併的舊版，刪掉、不重建）。
+   `enabled:true`** 的 Routine（正常應有 3 個；**2026-11-04 起 ⑦ 個股報告暫停＝2 個**；05:08、07:52、15:33、21:47 那四個 2026-12-31 起由 GitHub 上的「準時鐘」觸發、Routine 停用，18:58、09:47 已合併——都不建、不刪、不啟用）。
    全部的 `persistent_session_id` 都已是本會話 → 回一句「排程已綁本視窗」結束。
    · **⚠ 輸出會超過工具上限**（2026-08-07 實測 70KB／一行）：帳號裡累積數十個 `send_later` 一次性
      trigger，`list_triggers` 回應會被截斷並存成檔案。**別開子代理讀全文**——直接
      `python3 -c` 讀那支檔 `json.loads` 後只印 `id｜name｜cron_expression｜enabled｜persistent_session_id`
      一行一個，秒級收斂。要看某支的 prompt 原文則印
      `job_config.ccr.events[*].data.message.content`（**頂層沒有 `prompt` 欄位**，只有這裡有）。
-2. `create_trigger` ×7（預設自綁本會話，**不帶** `persistent_session_id`／`create_new_session_on_fire`；
+2. `create_trigger` ×3（預設自綁本會話，**不帶** `persistent_session_id`／`create_new_session_on_fire`；
    prompt 用下方各自的原文照抄、一字不改）：
    - `復華基金雷達 每日全部更新(台北週一～五 06:35・07:03 前完成)`｜cron `35 22 * * 0-4`
-   - `復華基金雷達 盤後籌碼即時更新(台北 15:33)`｜cron `33 7 * * 1-5`
-   - `復華基金雷達 美股收盤序列更新(台北週二～五 05:08)`｜cron `8 21 * * 1-4`
    - `復華基金雷達 ETF募集週掃(台北週一 08:05)`｜cron `5 0 * * 1`
    - `復華基金雷達 個股報告(台北每天 20:47)`｜cron `47 12 * * *`（**2026-11-04 起暫停**：使用者「先暫停，我不想吃太多 token」→ 搬家時**不建**這一個；使用者說恢復才照原文⑦建）
-   - `復華基金雷達 盤前重估觸發(台北 07:52)`｜cron `52 23 * * 0-4`（prompt＝wiki/ops/routines.md 原文⑧）
-   - `復華基金雷達 晚間更新(台北 21:47)`｜cron `47 13 * * 1-5`（prompt＝wiki/ops/routines.md 原文⑨；2026-12-25 起併入原本 18:58 那班）
 3. `delete_trigger` 逐一刪掉步驟 1 找到的舊 Routine（機制備忘：`update_trigger` 改不了綁定會話、跨會話
    update 也被組織政策擋，但**跨會話 delete 可行**——2026-07-24 實證；所以搬家＝建新＋刪舊，不是改舊）。
-4. 一句話回報：七個（暫停 ⑦ 時六個）新 trigger id＋各自下次觸發時間。create_trigger 若警告「no MCP connectors」**可忽略**
+4. 一句話回報：三個（暫停 ⑦ 時兩個）新 trigger id＋各自下次觸發時間。create_trigger 若警告「no MCP connectors」**可忽略**
    （SOP 第 7 步走 push 自動觸發、驗證用 git，不依賴 MCP）。
    · **步驟 1 若查到「本檔沒記載」的復華 Routine**（2026-08-07 就是這樣發現 05:08 那支）：照樣搬，
      prompt 從舊 trigger 的 `job_config` 原文照抄，並在回報時提一句「本檔要補記」。
@@ -548,15 +545,7 @@ Routine prompt 原文①——每日全部更新（06:35）：
 
 > （排程自動觸發）全部更新。依 repo CLAUDE.md「指令：全部更新」SOP 完整執行：產提示包 → 平行子代理 WebSearch 產當日新聞（美股、台股、總經、行事曆；嚴守提示包版型——含分析深度六條與每卡 **漲跌分析** 欄（粗體標籤）／禁用詞／每卡連結）→ gen_*.py --check 與 check_reports.py 全 🟢 → 重建儀表板 → pytest 全綠 → commit+push 到本會話指定分支（push 動到 reports/** 會自動觸發 daily.yml）→ 等 main 前進後驗證（新聞今日、產表時戳為 CI、nav_date 推進）。完成或失敗都用 PushNotification 推播一句話結果給使用者（成功：當日 3 條市場重點摘要＋籌碼雷達兩行——git show origin/main:data/lab/val_log.json 取 days 最後一天的 push 欄原文照貼（今天開盤／收盤要做的買賣；有驗證事件才有第二行），讀不到就省略、不擋推播；失敗：卡在哪一步＋影響）。不可宣稱「線上已生效」（本環境看不到 Vercel）。若工作樹有未完成的其他工作，先 stash 或用獨立分支，勿混入每日更新 commit。
 
-Routine prompt 原文②——盤後籌碼即時更新（15:33）：
-
-> （排程自動觸發）盤後籌碼即時更新——GitHub cron 實測遲 1~3 小時，本 Routine 負責準時；全程只做三件事、不跑任何資料抓取腳本、不動 reports/**：① 用 mcp__github__actions_run_trigger（method=run_workflow、workflow_id=afterhours_refresh.yml、ref=main）觸發盤後刷新，成功觸發即收工、不等它跑完；MCP 不可用時備援＝在本會話指定分支寫 .ping/afterhours（內容任意）後 git add -f、commit、push——該路徑 push 會自動觸發同一 workflow。② 前十大簡介缺口順手補（使用者 2026-08-12：不佔早上、掛在本班——本班最輕且在晨間持股抓取之後）：git fetch origin main 讀 data/holdings_intro_gap.json，count=0 → 跳過；count>0 → 依 CLAUDE.md 步驟 9⑤ 極簡迴路：每檔 1 次 WebSearch 查證（公司本業／代號／國別）→ 補 config/holding_profiles.json（{原字串:{intro,ticker,country,verified}}，intro 純事實、避開禁用詞）→ python3 -m pytest -q tests/test_holdings_intro.py → commit「chore: 補持股簡介 N 檔」push 本會話指定分支——push 自動觸發 daily.yml 併檔＋重建上線，不需 PR、不需監看。③ send_later 排 60 分鐘後自驗：git fetch origin main 讀 data/macro_chips.json，若為交易日（以證交所官方休市表為準：python3 -c "from arm import twholidays,clock; print(twholidays.is_closed(clock.today_tw()))" 印 False 才是交易日）而 inst_total 仍缺今日 → 補 dispatch 一次、再 send_later 25 分鐘後檢查，仍缺才 PushNotification 一句話（缺什麼＋afterhours run 日誌看到的原因）；資料已到或休市 → 安靜結束、不推播、不留言（使用者 2026-08-03 指定「失敗才推播」）；若②有補簡介，同回合加驗 origin/main 的 data/holdings_intro_gap.json 已歸 0，仍 >0（分支 workflow 檔太舊、併檔通道沒生效）→ mcp__github__actions_run_trigger dispatch daily.yml（ref=main、news_ref=本會話指定分支）一次即可修復。send_later／create_trigger 若回 MCP error -32003（需審批、無人值守無法核准）：勿跳過自驗、也勿只推播「排程失敗」了事——改用 Bash run_in_background 背景 until 迴圈（每 5 分鐘 git fetch origin main 檢查一次直到自驗時點）等到時點喚醒後照樣自驗與後續處置，機制見 CLAUDE.md「已知環境限制與防呆」-32003 條。
-
-Routine prompt 原文③——（2026-12-25 併入原文⑨：基金淨值、ETF 當日持股和融資融券改在 21:47 一次做完）
-
-Routine prompt 原文④——美股收盤序列更新（05:08，2026-08-05 建立、2026-08-07 補記本檔）：
-
-> （排程自動觸發）美股收盤序列更新（費半 ^SOX／台積電 ADR 昨夜收盤入檔，供 06:35 晨報引用；台北 05:08＝美東收盤後，夏令 17:08／冬令 16:08）——全程不跑任何資料抓取腳本、不動 reports/**：① 用 mcp__github__actions_run_trigger（method=run_workflow、workflow_id=afterhours_refresh.yml、ref=main）觸發刷新，再同樣 dispatch 一次 etf_holdings.yml（ref=main）把 ETF 持股的海外收盤價補上（美股已收盤，網頁才不會一直標「待收盤」；被動式 PCF 這時還沒出，照舊等 06:15 班），兩個都成功觸發即收工、不等它跑完；MCP 不可用時備援＝在本會話指定分支寫 .ping/afterhours（內容任意）後 git add -f、commit、push——該路徑 push 會自動觸發同一 workflow。② send_later 排 35 分鐘後自驗：git fetch origin main 讀 data/macro_chips.json，series.sox 與 series.tsm_adr 須含最近一個美股交易日（以前一美東平日為準；美股休市日無新 bar 屬正常、勿誤報——休市日以 arm/usnews._US_MKT_HOLIDAYS（NYSE 公告表）為準）；缺 → 補 dispatch 一次、再 send_later 20 分鐘後檢查，仍缺才 PushNotification 一句話（缺什麼＋afterhours run 日誌看到的原因）；已到或休市 → 安靜結束、不推播（失敗才推播）。send_later／create_trigger 若回 MCP error -32003（需審批、無人值守無法核准）：勿跳過自驗、也勿只推播「排程失敗」了事——改用 Bash run_in_background 背景 until 迴圈（每 5 分鐘 git fetch origin main 檢查一次直到自驗時點）等到時點喚醒後照樣自驗與後續處置，機制見 CLAUDE.md「已知環境限制與防呆」-32003 條。
+Routine prompt 原文②③④⑧⑨——（2026-12-31 起停用：盤後籌碼 15:33、美股收盤 05:08、盤前重估 07:52、晚間更新 21:47 由「準時鐘」觸發，見 wiki/ops/schedule.md；要改回 Routine 時原文在 wiki/ops/routines.md）
 
 Routine prompt 原文⑤——ETF 募集週掃（週一 08:05，2026-08-10 建立）：
 

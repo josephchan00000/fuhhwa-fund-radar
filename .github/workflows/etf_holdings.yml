@@ -87,7 +87,7 @@ jobs:
         if: inputs.probe != true
         run: TZ=Asia/Taipei timeout 240 python3 scripts/fetch_lab.py --extra || true
 
-      - name: 持股簡介缺口（新換進的 ETF 持股缺簡介 → 缺口檔＋儀表板紅章，15:33 班補；不擋發佈）
+      - name: 持股簡介缺口（新換進的 ETF 持股缺簡介 → 缺口檔＋儀表板紅章，隔天 06:35 那班補；不擋發佈）
         if: inputs.probe != true
         run: TZ=Asia/Taipei python3 scripts/check_holdings_intro.py || true
 

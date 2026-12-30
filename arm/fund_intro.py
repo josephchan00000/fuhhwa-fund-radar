@@ -127,7 +127,7 @@ def uncovered_etf_holdings() -> list[dict]:
 
     2026-07-31 使用者「當然要另外補資料啊」後 ETF 持股補到 100%，但守門只有測試的 95% 門檻、
     沒有每日缺口檢查——主動式 ETF 天天換股，2026-10-21 已滑到 97%（72 檔，含本家 00998A 19 檔）。
-    與基金前十大同一份缺口檔、同一條 15:33 補簡介迴路。查法同儀表板（`intro_lookup`：
+    與基金前十大同一份缺口檔、同一條每天早上的補簡介迴路。查法同儀表板（`intro_lookup`：
     代號原樣、剝字尾，再用名稱）。回 [{name, ticker, sid, etfs, count, weight}]，
     依「幾檔 ETF 持有」、權重排序；name＝補進 profiles 時用的鍵（快照原字串、已還原實體）。"""
     fp = ROOT / "data" / "etf_holdings.json"
@@ -152,7 +152,7 @@ def uncovered_etf_holdings() -> list[dict]:
                 continue
             ov = ovs and etfholdings.bare_code(sid)
             if ov and nm == etfholdings.NAME_TBD:
-                # 名稱待補：鍵用「代號（國別股票，名稱待補）」，15:33 班照代號＋國別查公司，
+                # 名稱待補：鍵用「代號（國別股票，名稱待補）」，補簡介時照代號＋國別查公司，
                 # 補進 profiles 時鍵寫查到的公司名、ticker 填代號、country 填國別
                 nm = f"{sid}（{country or '海外'}股票，名稱待補）"
             slot = seen.setdefault(("@" if ov else "") + tk, {
@@ -192,7 +192,7 @@ def qm_codes(doc: dict | None, k: int = US_QM_SHOW) -> tuple[list[str], dict]:
 
 def uncovered_us_qm() -> list[dict]:
     """美股三成（美股強勢品質股）在配置頁會列的股票缺簡介的清單（2026-10-24 使用者：「美股那些公司誰知道你是什麼公司…
-    台股不都有列嗎？比照著做」）。與基金前十大、ETF 持股同一份缺口檔、同一條 15:33 補簡介迴路；依代號查（`intro_lookup`）。
+    台股不都有列嗎？比照著做」）。與基金前十大、ETF 持股同一份缺口檔、同一條每天早上的補簡介迴路；依代號查（`intro_lookup`）。
     回 [{name, ticker}]；name＝每週紀錄的英文公司名（沒有就是代號），補進 profiles 時當鍵、ticker 填代號。"""
     codes, names = us_qm_codes()
     by_tk, by_nm = intro_lookup()

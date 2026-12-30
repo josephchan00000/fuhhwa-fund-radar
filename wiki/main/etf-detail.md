@@ -74,7 +74,7 @@
     2026-07-31 使用者「當然要另外補資料啊」後，分三批 WebSearch 查證補到 **372 筆**，ETF 持股 **1102/1102 列全有簡介**。
     防呆：①`tests/test_holdings_intro.py::test_etf_持股簡介覆蓋率不倒退`（權重覆蓋 < 95% 即紅——CI 抓到新持股時容器端下一輪就會逼補）；
     ②同檔既有的 `test_all_committed_funds_top10_have_intro` 顧基金前十大；
-    ③**每日缺口檢查**：`fund_intro.uncovered_etf_holdings()` 併進同一份缺口檔（`src: "etf"`），走同一條 15:33 補簡介迴路；`etf_holdings.yml` 抓完也跑一次。
+    ③**每日缺口檢查**：`fund_intro.uncovered_etf_holdings()` 併進同一份缺口檔（`src: "etf"`），走同一條每天早上的補簡介迴路；`etf_holdings.yml` 抓完也跑一次。
     補的格式與注意事項見 [持股簡介補齊](holdings-intro.md)（原 CLAUDE.md「前十大持股『簡介一再漏掉』」專節，2026-10-29 起就是那一頁；key 須是快照內原字串、含 `*` 等後綴）。
 
 ### 前端資料與產業別
