@@ -28,10 +28,11 @@ SLOTS = [                      # 台北時間、星期（1＝週一）、要觸�
     ("05:32", {2, 3, 4, 5}, ("afterhours_refresh.yml", "etf_holdings.yml")),    # VIX 冬天 05:15 才收盤、報價又延遲 15 分鐘；05:08 抓的話那天的 VIX 一定缺
     ("07:52", WD, ("fut_preopen.yml",)),
     ("15:33", WD, ("afterhours_refresh.yml",)),
-    ("16:20", WD, ("afterhours_refresh.yml",)),                       # 回頭看：三大法人已經有就自己早退（check_afterhours_fresh.py --guard）
+    ("16:31", WD, ("afterhours_refresh.yml",)),                       # 回頭看：三大法人還沒有才觸發
     ("21:47", WD, ("afterhours_refresh.yml", "etf_holdings.yml")),
-    ("22:50", WD, ("afterhours_refresh.yml",)),                       # 回頭看：融資融券、淨值都有就自己早退
+    ("22:50", WD, ("afterhours_refresh.yml",)),                       # 回頭看：融資融券、淨值還缺才觸發
 ]
+RECHECK = {"16:31", "22:50"}   # 這兩班先看 main 上當天的資料，都到了就不觸發（時間要晚於看門狗開始檢查的 16:30、22:45）
 
 
 def due(last: datetime, now: datetime, slots=SLOTS) -> list[tuple[datetime, tuple[str, ...]]]:
@@ -67,6 +68,16 @@ def fire(name: str, *extra: str) -> bool:
     return False
 
 
+def missing(now: datetime) -> list[str]:
+    """回頭看：main 上當天該有的還缺什麼（和看門狗同一套判斷）。讀不到就當作缺——多跑一次不會怎樣。"""
+    try:
+        import check_afterhours_fresh as af
+        get = lambda p: json.loads(_api("-H", "Accept: application/vnd.github.raw", f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{p}"))  # noqa: E731
+        return af.compute_missing(now, get("data/macro_chips.json"), get("data/funds/_index.json"), af.is_trading_day(now.date(), None))
+    except Exception as e:
+        return [f"檢查不了（{type(e).__name__}：{str(e)[:120]}）"]
+
+
 def waited_min() -> float:
     run = json.loads(_api(f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"))
     t = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
@@ -85,6 +96,12 @@ def tick(last: str, dry: bool = False) -> int:
         if s > 0 and not dry:
             print(f"等到 {t:%H:%M}（{s / 60:.0f} 分鐘）", flush=True)
             time.sleep(s)
+        if f"{t:%H:%M}" in RECHECK:
+            miss = [] if dry else missing(datetime.now(TW))
+            print(f"{t:%m/%d %H:%M} 回頭看：" + ("缺 " + "、".join(miss) if miss else "當天的資料都到了，不用再跑"), flush=True)
+            if not miss:
+                mark = t
+                continue
         for w in wfs:
             ok = dry or fire(w)
             bad += not ok
