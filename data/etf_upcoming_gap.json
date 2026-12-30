@@ -1,9 +1,18 @@
 {
- "as_of": "2026-12-30 06:51",
+ "as_of": "2026-12-30 11:41",
  "count": 0,
  "items": [],
- "pipeline_n": 3,
+ "pipeline_n": 4,
  "pipeline": [
+  {
+   "code": null,
+   "name": "統一質量嚴選主動式ETF基金",
+   "first_seen": null,
+   "kind": "offering",
+   "src": "cnyes",
+   "stage": "applied",
+   "cat": "主動式ETF"
+  },
   {
    "code": null,
    "name": "貝萊德iShares安碩世界台灣科技ETF",
@@ -33,5 +42,5 @@
    "approve": "116.2.15申報生效"
   }
  ],
- "offer_as_of": "2026-12-30 06:51"
+ "offer_as_of": "2026-12-30 11:41"
 }

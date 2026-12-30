@@ -161,7 +161,7 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2026-12-30 06:49",
+  "fetched_at": "2026-12-30 11:32",
   "returns_daily": {
     "1m": -1.90355,
     "3m": -39.65652,
@@ -169,5 +169,5 @@
     "1y": -15.24123,
     "ytd": -14.20644
   },
-  "returns_daily_asof": "2026/12/24"
+  "returns_daily_asof": "2026/12/28"
 }

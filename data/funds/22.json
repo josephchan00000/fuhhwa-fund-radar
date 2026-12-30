@@ -89,7 +89,7 @@
   "country_alloc": [],
   "sector_alloc": [],
   "group": "global_fof",
-  "fetched_at": "2026-12-30 06:50",
+  "fetched_at": "2026-12-30 11:32",
   "returns_daily": {
     "1m": 1.41962,
     "3m": -10.53407,
@@ -97,5 +97,5 @@
     "1y": 11.2689,
     "ytd": 11.78095
   },
-  "returns_daily_asof": "2026/12/24"
+  "returns_daily_asof": "2026/12/28"
 }
