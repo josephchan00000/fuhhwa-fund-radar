@@ -1,19 +1,10 @@
 {
  "date": "2026-12-30",
- "as_of": "2026-12-30 06:49",
- "green": 6,
+ "as_of": "2026-12-30 11:31",
+ "green": 5,
  "red": 0,
  "skipped": 0,
  "items": [
-  {
-   "status": "🟢",
-   "file": "2026-12-30_v2.md",
-   "kind": "us_ndq_chg",
-   "claimed": 0.6,
-   "official": -0.6149659169185306,
-   "day": "12/29",
-   "sentence": "Nasdaq 綜合指數跌約 0.6%"
-  },
   {
    "status": "🟢",
    "file": "2026-12-30.md",
