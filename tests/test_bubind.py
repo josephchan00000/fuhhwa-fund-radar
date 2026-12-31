@@ -7,6 +7,7 @@ import random
 import re
 import shutil
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -206,8 +207,17 @@ def _R():
     return {"ver": BI.VER, "ff": ff, "tw": tw}
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _day():
+    """假資料是 2026 年 10 月的；過了年頁面會把「今年、明年」改寫成年份（fwd.year_words），所以日期固定（2027-01-01 才發現）。"""
+    from arm import clock
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(clock, "today_tw", lambda: date(2026, 10, 18))
+        yield
+
+
 @pytest.fixture(scope="module")
-def sec():
+def sec(_day):
     I = _I()
     data, keys = IP.hist_data(I)
     return I, data, keys, IP.section(I, _R(), keys)

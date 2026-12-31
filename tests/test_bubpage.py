@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import date
 
 import pytest
 
@@ -66,8 +67,17 @@ def _research():
     return {"ver": BS.VER, "tw": {"main": main, "ext": ext}, "spx": {"main": main, "robust": main}}
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _day():
+    """假資料是 2026 年 10 月的；過了年頁面會把「今年、明年」改寫成年份（fwd.year_words），所以日期固定（2027-01-01 才發現）。"""
+    from arm import clock
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(clock, "today_tw", lambda: date(2026, 10, 18))
+        yield
+
+
 @pytest.fixture(scope="module")
-def page():
+def page(_day):
     V = {"asof": "2026-10-16", "M": {"tw": _market("台股", "加權指數", 3, ["P1", "P2", "E"]),
                                      "spx": _market("S&P 500", "S&P 500", 3, ["P3", "V"], val=True,
                                                     e={"pe": _e("pe", 0, cyc={"per": "2026-03", "z": 2.4})})},

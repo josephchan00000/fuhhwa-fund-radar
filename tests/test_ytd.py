@@ -1,6 +1,7 @@
 """今年逐月、逐筆表（ytdspec VER 2；docs/lab_review_plan.md 第 9.2 節）：每月報酬、上線後的紀錄、頁面用字、美股做法名稱。"""
 import json
 import re
+from datetime import date
 
 import pytest
 
@@ -68,7 +69,8 @@ def _row(m, a, b, c):
     return {"m": m, "to": f"2026-{m:02d}-28", "full": True, "nolook": a, "hold": b, "live": c}
 
 
-def test_ytd_html_tw_plain_words():
+def test_ytd_html_tw_plain_words(monkeypatch):
+    monkeypatch.setattr(CF, "today_tw", lambda: date(S.YEAR, 10, 28))         # 過了年標題會改寫成年份（下面另有一個測試）
     Y = {"mk": "tw", "days": ["2025-12-31", "2026-10-28"], "w": S.TW_W, "live_from": "2026-10-27", "take": "2026-10-22",
          "rows": [_row(1, [0.05, 0.05], [0.03, 0.03], None), _row(10, [0.02, 0.4], [0.01, 0.3], [0.004, 0.004])],
          "tot": {"nolook": 0.4, "hold": 0.3, "live": 0.004},
@@ -84,7 +86,8 @@ def test_ytd_html_tw_plain_words():
     assert "10/27 起" in h
 
 
-def test_ytd_html_us_plain_words_and_missing():
+def test_ytd_html_us_plain_words_and_missing(monkeypatch):
+    monkeypatch.setattr(CF, "today_tw", lambda: date(S.YEAR, 10, 28))
     Y = {"mk": "us", "days": ["2025-12-31", "2026-10-23"], "L": 5, "k": 3, "rank": 13, "live_from": "2026-10-23",
          "data_last": "2026-10-23", "picks": ["強勢｜50日線（最多一年）｜5檔｜不看大盤"],
          "range": {"min": -0.1, "med": 0.2, "max": 0.5},
@@ -155,7 +158,6 @@ def test_us_table_stops_at_year_end_and_live_uses_the_same_day(monkeypatch):
 
 
 def test_ytd_html_says_the_year_after_new_year(monkeypatch):
-    from datetime import date
     monkeypatch.setattr(ytd.store, "read_json", lambda n, d=None: _us_doc(1))
     y = ytd.us(None)
     monkeypatch.setattr(CF, "today_tw", lambda: date(S.YEAR, 12, 31))
