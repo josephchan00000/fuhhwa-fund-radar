@@ -154,3 +154,8 @@
 - 12/28～12/30 三天該觸發的 16 次全部開出、最慢 2 秒，接力 95 棒沒斷。05:08、07:52、15:33、21:47 四個 Routine 停用（沒有刪），平日只剩 06:35 叫醒對話。
 - 補上原本靠自驗的三件事：準時鐘 16:31、22:50 回頭看（先讀 main，缺了才觸發）；接力斷了由 GitHub 定時或推送的流程跑完時、它自己的 cron、06:35 三邊重新開始；06:35 開場跑 `scripts/morning_check.py`，補簡介也改在那時做。
 - 改了 [時點地圖](ops/schedule.md)、[排程](ops/routines.md)、[全部更新](ops/daily-update.md)、[持股簡介](main/holdings-intro.md)、CLAUDE.md 的步驟 0、9⑤、9⑥ 與「排程搬家」。
+
+## [2027-01-01] 整理 | 過年第一天 3 項測試沒過：頁面沒錯，是測試沒固定日期
+
+- 頁面過了年會把「今年、明年」改寫成年份（`fwd.year_words`、`cfgpage.ytd_html`），這是設計好的；`tests/test_bubpage.py`、`tests/test_bubind.py`、`tests/test_ytd.py` 的假資料是 2026 年的，卻用真的今天去比，所以 1/1 起沒過。三支都把日期固定在假資料那一年。
+- 寫測試時：句子裡有「今年」就要固定日期，跨年的寫法另外有測試守（`tests/test_fwd.py`、`test_ytd_html_says_the_year_after_new_year`）。
