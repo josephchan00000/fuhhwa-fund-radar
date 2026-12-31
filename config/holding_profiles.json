@@ -5844,6 +5844,18 @@
    "ticker": "TKR",
    "country": "美國",
    "verified": "2026-12-29"
+  },
+  "Tenable控股公司": {
+   "intro": "美國 Tenable，資安公司；替企業找出電腦、雲端與工控設備的安全漏洞並排定修補先後，代表產品是弱點掃描工具 Nessus，總部在馬里蘭州",
+   "ticker": "TENB",
+   "country": "美國",
+   "verified": "2027-01-01"
+  },
+  "IRON MTN INC REIT COM USD.010000000": {
+   "intro": "美國 鐵山公司（Iron Mountain），文件保管與資料中心業者；替企業保管紙本檔案、備份與銷毀資料，2014 年轉為不動產投資信託，近年擴建資料中心",
+   "ticker": "IRM",
+   "country": "美國",
+   "verified": "2027-01-01"
   }
  }
 }

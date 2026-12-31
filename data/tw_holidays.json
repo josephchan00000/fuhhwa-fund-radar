@@ -1,6 +1,6 @@
 {
- "as_of": "2026-12-31 11:46",
- "source": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule；https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?date=20270101&response=json",
+ "as_of": "2027-01-01 06:55",
+ "source": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule",
  "years": {
   "2026": {
    "2026-01-01": "中華民國開國紀念日",
