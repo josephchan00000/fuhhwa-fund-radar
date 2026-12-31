@@ -1,9 +1,27 @@
 {
- "as_of": "2026-12-31 06:56",
+ "as_of": "2026-12-31 11:46",
  "count": 0,
  "items": [],
- "pipeline_n": 4,
+ "pipeline_n": 6,
  "pipeline": [
+  {
+   "code": null,
+   "name": "景順Qtech納斯達克100科技ETF基金",
+   "first_seen": null,
+   "kind": "offering",
+   "src": "cnyes",
+   "stage": "applied",
+   "cat": "ETF"
+  },
+  {
+   "code": null,
+   "name": "第一金璞玉中小精選主動式ETF基金",
+   "first_seen": null,
+   "kind": "offering",
+   "src": "cnyes",
+   "stage": "applied",
+   "cat": "主動式ETF"
+  },
   {
    "code": null,
    "name": "統一質量嚴選主動式ETF基金",
@@ -42,5 +60,5 @@
    "approve": "116.2.15申報生效"
   }
  ],
- "offer_as_of": "2026-12-31 06:56"
+ "offer_as_of": "2026-12-31 11:46"
 }

@@ -1,5 +1,5 @@
 {
-  "as_of": "2026/12/31 06:55",
+  "as_of": "2026/12/31 11:43",
   "window_days": 7,
   "source": "Google News（品牌＋自家ETF＋各基金）＋鉅亨網/Yahoo股市/股感 RSS＋PTT 股票板/基金板＋強基金討論區＋YouTube 影片・自動擷取",
   "brand": [
@@ -70,7 +70,15 @@
       "short_names": [
         "00409A"
       ],
-      "items": []
+      "items": [
+        {
+          "title": "主動復華全球50(00409A)配息、現金股利發放日總覽 | 口袋證券台股ETF",
+          "url": "https://www.pocket.tw/etf/tw/00409A/cashdividend?parent=",
+          "source": "口袋證券",
+          "date": "2026-12-28 16:00",
+          "datetime": "2026-12-28T16:00:00+08:00"
+        }
+      ]
     },
     {
       "base": "主動復華台灣新星",
@@ -435,7 +443,7 @@
       "board": "天使",
       "title": "2027年美股起漲關鍵日曝光！過去6次有5次大漲逾兩成",
       "url": "https://fundhot.com/forum/%E5%A4%A9%E4%BD%BF/2027%E5%B9%B4%E7%BE%8E%E8%82%A1%E8%B5%B7%E6%BC%B2%E9%97%9C%E9%8D%B5%E6%97%A5%E6%9B%9D%E5%85%89%EF%BC%81%E9%81%8E%E5%8E%BB6%E6%AC%A1%E6%9C%895%E6%AC%A1%E5%A4%A7%E6%BC%B2%E9%80%BE%E5%85%A9%E6%88%90/14153",
-      "date": "2026-12-30"
+      "first_seen": "2026-12-31"
     },
     {
       "platform": "fundhot",
@@ -485,16 +493,7 @@
       "channel": "張貽程分析師-摩爾證券投顧-外資超錢線",
       "url": "https://www.youtube.com/watch?v=uePwxiw8PRQ",
       "date": "2026-12-29",
-      "views": 153598
-    },
-    {
-      "platform": "youtube",
-      "title": "00929今天大換股！#台積電 入列、鴻海遭刪 16進16出分8天調整【理周FUN新聞】20261229 #00929 #高股息ETF #鴻海 #聯電 #台股",
-      "channel": "理周FUN財經",
-      "url": "https://www.youtube.com/shorts/bb9wvtDM2VI",
-      "date": "2026-12-29",
-      "views": 1106,
-      "short": true
+      "views": 154590
     },
     {
       "platform": "youtube",
@@ -502,8 +501,16 @@
       "channel": "無邊落木蕭蕭下",
       "url": "https://www.youtube.com/shorts/iPL_0t6jMbw",
       "date": "2026-12-29",
-      "views": 978,
+      "views": 979,
       "short": true
+    },
+    {
+      "platform": "youtube",
+      "title": "00929換股納入環球晶 群聯　股價有戲？ #金臨天下 #黃斐瑜  @TVBSFinanceLive  20261229",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=G-FFo6_vR5Y",
+      "date": "2026-12-30",
+      "views": 591
     },
     {
       "platform": "youtube",
@@ -511,7 +518,7 @@
       "channel": "晨星 DayStar Brilliant",
       "url": "https://www.youtube.com/watch?v=4RUH88MwZ84",
       "date": "2026-12-29",
-      "views": 145360,
+      "views": 152938,
       "peer": true,
       "cat": "高股息"
     },
@@ -521,7 +528,7 @@
       "channel": "芒向編輯部",
       "url": "https://www.youtube.com/watch?v=EVElJ-P6k0Q",
       "date": "2026-12-27",
-      "views": 135483,
+      "views": 136033,
       "peer": true,
       "cat": "綜合"
     },
@@ -531,7 +538,7 @@
       "channel": "瘋狂股市福利社Free Free Free!",
       "url": "https://www.youtube.com/watch?v=3ZetJo80fVo",
       "date": "2026-12-28",
-      "views": 131874,
+      "views": 131888,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -541,7 +548,7 @@
       "channel": "學吧（LearningPa）",
       "url": "https://www.youtube.com/watch?v=h-Dotcv8nYw",
       "date": "2026-12-26",
-      "views": 129452,
+      "views": 129539,
       "peer": true,
       "cat": "市場趨勢"
     },
@@ -551,7 +558,7 @@
       "channel": "BC 股倉",
       "url": "https://www.youtube.com/watch?v=6g8BZ48WijI",
       "date": "2026-12-26",
-      "views": 111012,
+      "views": 111381,
       "peer": true,
       "cat": "高股息"
     },
@@ -561,7 +568,7 @@
       "channel": "辣媽Shania",
       "url": "https://www.youtube.com/watch?v=qpX-8IRehD8",
       "date": "2026-12-28",
-      "views": 58366,
+      "views": 61263,
       "peer": true,
       "cat": "市值型"
     },
@@ -571,19 +578,9 @@
       "channel": "TVBS財經",
       "url": "https://www.youtube.com/watch?v=mChfayD2g84",
       "date": "2026-12-27",
-      "views": 56189,
+      "views": 56375,
       "peer": true,
       "cat": "市值型"
-    },
-    {
-      "platform": "youtube",
-      "title": "6百萬滾到1千5百萬 美台ETF這樣挑就對？｜#黃斐瑜｜#超馬芭樂｜#金臨天下 20261226 美股金週報  @TVBSFinanceLive #ETF #美股 #台股",
-      "channel": "TVBS財經",
-      "url": "https://www.youtube.com/watch?v=Dp-3o5qQORY",
-      "date": "2026-12-26",
-      "views": 50604,
-      "peer": true,
-      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -591,10 +588,20 @@
       "channel": "Mr.m財富研究室",
       "url": "https://www.youtube.com/shorts/H-ZzH0YNGL4",
       "date": "2026-12-30",
-      "views": 48506,
+      "views": 53285,
       "peer": true,
       "short": true,
       "cat": "主動式"
+    },
+    {
+      "platform": "youtube",
+      "title": "6百萬滾到1千5百萬 美台ETF這樣挑就對？｜#黃斐瑜｜#超馬芭樂｜#金臨天下 20261226 美股金週報  @TVBSFinanceLive #ETF #美股 #台股",
+      "channel": "TVBS財經",
+      "url": "https://www.youtube.com/watch?v=Dp-3o5qQORY",
+      "date": "2026-12-26",
+      "views": 50697,
+      "peer": true,
+      "cat": "綜合"
     },
     {
       "platform": "youtube",
@@ -602,15 +609,15 @@
       "channel": "寶得富Fun投資",
       "url": "https://www.youtube.com/watch?v=-_GPtfaVXWE",
       "date": "2026-12-28",
-      "views": 40472,
+      "views": 40506,
       "peer": true,
       "cat": "基金"
     }
   ],
   "highlights": [
-    "近 7 天有專屬報導的基金／ETF：00929、00983T（詳下方新聞標籤）",
+    "近 7 天有專屬報導的基金／ETF：00929、00409A、00983T（詳下方新聞標籤）",
     "品牌焦點：00983T 復華台美策略精準高息股債平衡ETF｜成分股？配息？優缺點？（StockFeel 股感）",
     "社群聲量最高：[情報] 00929成分股定期審核結果（47 推）",
-    "YouTube 熱片：00929踢掉鴻海? 川普出兵台股飆千點! 長鑫移除黑名單! 廣達卻獨憔悴? 台積電/聯發科/聯電/南電 張貽程分析師 主持人 葉蕙菱 有字幕 2026.12.29（張貽程分析師-摩爾證券投顧-外資超錢線・153,598 次觀看）"
+    "YouTube 熱片：00929踢掉鴻海? 川普出兵台股飆千點! 長鑫移除黑名單! 廣達卻獨憔悴? 台積電/聯發科/聯電/南電 張貽程分析師 主持人 葉蕙菱 有字幕 2026.12.29（張貽程分析師-摩爾證券投顧-外資超錢線・154,590 次觀看）"
   ]
 }
