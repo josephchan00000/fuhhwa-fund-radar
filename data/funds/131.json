@@ -17,12 +17,12 @@
   "nav_change_pct": "-0.79%",
   "returns": {
     "ytd": "0.00%",
-    "3m": "-1.17%",
-    "6m": "0.00%",
+    "3m": "1.82%",
+    "6m": "0.70%",
     "1y": "0.00%",
     "2y": "0.00%",
     "3y": "0.00%",
-    "since": "1.80%"
+    "since": "0.70%"
   },
   "managers": [
     "廖崇文"
@@ -30,7 +30,7 @@
   "co_managers": [],
   "strategy": "主要投資於與未來金融及數位支付等主題相關之公司，及其他一般金融機構之股票。 基金追蹤指數操作，投資人較易於根據指數內容評估投資機會與風險。",
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/131.pdf",
-  "dist_date": "2026/11/30",
+  "dist_date": "2026/12/31",
   "dist_rate": "—",
   "as_of": "2026/11/30",
   "top_holdings": [
@@ -143,5 +143,5 @@
     }
   ],
   "group": "global_equity",
-  "fetched_at": "2027-01-01 11:50"
+  "fetched_at": "2027-01-01 21:51"
 }

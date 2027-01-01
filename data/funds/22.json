@@ -16,13 +16,13 @@
   "nav_change": 0.01,
   "nav_change_pct": "0.04%",
   "returns": {
-    "ytd": "12.75%",
-    "3m": "-8.99%",
-    "6m": "-11.42%",
-    "1y": "13.74%",
-    "2y": "21.95%",
-    "3y": "44.88%",
-    "since": "145.00%"
+    "ytd": "12.06%",
+    "3m": "-9.88%",
+    "6m": "-14.41%",
+    "1y": "12.06%",
+    "2y": "21.81%",
+    "3y": "40.59%",
+    "since": "143.50%"
   },
   "managers": [
     "朱展志"
@@ -30,7 +30,7 @@
   "co_managers": [],
   "strategy": "分散投資於多元的全球各大類市場，兼顧資本利得和股息債息收益，提供多元獲利來源 充分分析並掌握各市場的中長期趨勢及風險變化，以利動態調整配置、汰弱換強，提升投資效率",
   "monthly_report": "https://www.fhtrust.com.tw/docUpload/FundMonRPT/22.pdf",
-  "dist_date": "2026/11/30",
+  "dist_date": "2026/12/31",
   "dist_rate": "—",
   "as_of": "2026/11/30",
   "top_holdings": [
@@ -89,7 +89,7 @@
   "country_alloc": [],
   "sector_alloc": [],
   "group": "global_fof",
-  "fetched_at": "2027-01-01 11:50",
+  "fetched_at": "2027-01-01 21:50",
   "returns_daily": {
     "1m": -0.61224,
     "3m": -9.88157,
